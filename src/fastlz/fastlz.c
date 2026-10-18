@@ -349,6 +349,7 @@ int fastlz1_decompress(const void* input, int length, void* output, int maxout) 
         FASTLZ_BOUND_CHECK(ip <= ip_bound);
         len += *ip++;
       }
+      FASTLZ_BOUND_CHECK(ip < ip_limit);
       ref -= *ip++;
       len += 3;
       FASTLZ_BOUND_CHECK(op + len <= op_limit);
@@ -498,6 +499,7 @@ int fastlz2_decompress(const void* input, int length, void* output, int maxout) 
           code = *ip++;
           len += code;
         } while (code == 255);
+      FASTLZ_BOUND_CHECK(ip < ip_limit);
       code = *ip++;
       ref -= code;
       len += 3;
@@ -540,6 +542,9 @@ int fastlz_compress(const void* input, int length, void* output) {
 }
 
 int fastlz_decompress(const void* input, int length, void* output, int maxout) {
+  /* A nonempty block needs a literal control and at least one literal byte.
+     Reject shorter input before reading the level or forming ip_limit - 2. */
+  if (length < 2 || maxout < 1) return 0;
   /* magic identifier for compression level */
   int level = ((*(const uint8_t*)input) >> 5) + 1;
 

@@ -159,7 +159,50 @@ START_TEST( storage_rejection )
                                                  xrif_unreorder_bitpack };
     for( size_t i = 0; i < sizeof( operations ) / sizeof( operations[0] ); ++i )
         ck_assert_int_eq( operations[i]( h ), XRIF_ERROR_INSUFFICIENT_SIZE );
-    ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR ); /* Original F02 failed here under ASan. */
+    ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR ); /* Rejected operations must leave storage safe to delete. */
+}
+END_TEST
+
+/// \test F02: \ref xrif_allocate_compressed preserves owned storage on LZ4 size rejection.
+START_TEST( compressed_allocation_rejection )
+{
+    xrif_t h             = sized_handle();
+    h->m_compress_on_raw = 0;
+    ck_assert_int_eq( xrif_allocate( h ), XRIF_NOERROR );
+    ck_assert_int_eq( h->m_own_compressed, 1 );
+    ck_assert_ptr_nonnull( h->m_compressed_buffer );
+    char  *buffer   = h->m_compressed_buffer;
+    size_t capacity = h->m_compressed_buffer_size;
+    memset( buffer, 0x5a, capacity );
+
+    /* This metadata fits 32-bit size_t, but LZ4 rejects it before allocation. */
+    ck_assert_int_eq( xrif_set_size( h, 1073741824, 1, 1, 1, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
+    for( int attempt = 0; attempt < ( _i == 0 ? 1 : 2 ); ++attempt )
+    {
+        ck_assert_int_eq( xrif_allocate_compressed( h ), XRIF_ERROR_INVALID_SIZE );
+        ck_assert_ptr_eq( h->m_compressed_buffer, buffer );
+        ck_assert( h->m_compressed_buffer_size == capacity );
+        ck_assert_int_eq( h->m_own_compressed, 1 );
+        for( size_t i = 0; i < capacity; ++i )
+            ck_assert_int_eq( (unsigned char)buffer[i], 0x5a );
+    }
+    if( _i == 1 )
+    {
+        ck_assert_int_eq( xrif_reset( h ), XRIF_NOERROR );
+        ck_assert_ptr_null( h->m_compressed_buffer );
+        ck_assert( h->m_compressed_buffer_size == 0 );
+        ck_assert_int_eq( h->m_own_compressed, 0 );
+        ck_assert_int_eq( xrif_reset( h ), XRIF_NOERROR );
+    }
+    else if( _i == 2 )
+    {
+        ck_assert_int_eq( xrif_set_size( h, 3, 5, 1, 2, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_allocate_compressed( h ), XRIF_NOERROR );
+        ck_assert_ptr_nonnull( h->m_compressed_buffer );
+        ck_assert( h->m_compressed_buffer_size == xrif_min_compressed_size( h ) );
+        ck_assert_int_eq( h->m_own_compressed, 1 );
+    }
+    ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
 }
 END_TEST
 
@@ -442,6 +485,10 @@ int main( void )
     tcase_add_test( tests, parallel_transforms );
 #endif
     suite_add_tcase( suite, tests );
+    /* Keep the F02 production-library cases selectable for focused sanitizer runs. */
+    TCase *allocations = tcase_create( "allocation_rejection" );
+    tcase_add_loop_test( allocations, compressed_allocation_rejection, 0, 3 );
+    suite_add_tcase( suite, allocations );
     SRunner *runner = srunner_create( suite );
     srunner_run_all( runner, CK_NORMAL );
     int failures = srunner_ntests_failed( runner );

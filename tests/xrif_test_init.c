@@ -283,58 +283,39 @@ START_TEST (set_raw_noerrors)
 }
 END_TEST
 
-START_TEST (set_raw_errors)
+/// \test Rejected \ref xrif_set_raw attachments preserve owned storage in both buffer modes.
+START_TEST( set_raw_errors )
 {
-   //Verfiy that the raw buffer returns expected errors.
-   
-   xrif_error_t rv = xrif_set_raw(NULL,0,0);
-   ck_assert( rv == XRIF_ERROR_NULLPTR );
-   
-   xrif_handle hand;
-   
-   rv = xrif_initialize_handle(&hand);
-   
-   ck_assert( rv == XRIF_NOERROR );
-   
-   rv = xrif_set_size(&hand, 120,120,3,120, XRIF_TYPECODE_INT16);
-   
-   ck_assert( rv == XRIF_NOERROR );
- 
-   // Test case where buffer is not null, but size is 0
-   int16_t * buff = (uint16_t *) 10;
-   
-   rv = xrif_set_raw( &hand, buff, 0); 
-   
-   ck_assert( rv == XRIF_ERROR_INVALID_SIZE );
-   
-   buff = NULL;
-   
-   rv = xrif_set_raw( &hand, buff, 10); 
-   
-   ck_assert( rv == XRIF_ERROR_INVALID_SIZE );
-   
-   //--Now test errors on wrong sizes
-   //First do this with m_compress_on_raw == false
-   hand.m_compress_on_raw = 0;
-   
-   rv = xrif_set_raw( &hand, buff, 0.5*120*120*3*120*sizeof(int16_t));
-   
-   ck_assert( hand.m_own_raw == 0 );
-   ck_assert( hand.m_raw_buffer == (char *) buff );
-   ck_assert( hand.m_raw_buffer_size = 0.5*120*120*3*120*sizeof(int16_t) );
-   
-   ck_assert( rv == XRIF_ERROR_INSUFFICIENT_SIZE );
-   
-   //And then do this with m_compress_on_raw == true
-   hand.m_compress_on_raw = 1;
-   
-   rv = xrif_set_raw( &hand, buff,  0.5*120*120*3*120*sizeof(int16_t) );
-   
-   ck_assert( hand.m_own_raw == 0 );
-   ck_assert( hand.m_raw_buffer == (char *) buff );
-   ck_assert( hand.m_raw_buffer_size = 0.5*120*120*3*120*sizeof(int16_t)  );
-   
-   ck_assert( rv == XRIF_ERROR_INSUFFICIENT_SIZE );
+    ck_assert_int_eq( xrif_set_raw( NULL, NULL, 0 ), XRIF_ERROR_NULLPTR );
+    for( int on_raw = 0; on_raw <= 1; ++on_raw )
+    {
+        xrif_t handle;
+        ck_assert_int_eq( xrif_new( &handle ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_set_size( handle, 4, 1, 1, 1, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
+        handle->m_compress_on_raw = on_raw;
+        ck_assert_int_eq( xrif_allocate_raw( handle ), XRIF_NOERROR );
+        char  *buffer   = handle->m_raw_buffer;
+        size_t capacity = handle->m_raw_buffer_size;
+        char   byte     = 0;
+        memset( buffer, 0x5a, capacity );
+
+        void        *candidates[] = { &byte, NULL, NULL, &byte };
+        size_t       sizes[]      = { 0, 1, 0, sizeof( byte ) };
+        xrif_error_t errors[]     = { XRIF_ERROR_INVALID_SIZE,
+                                      XRIF_ERROR_INVALID_SIZE,
+                                      XRIF_ERROR_INSUFFICIENT_SIZE,
+                                      XRIF_ERROR_INSUFFICIENT_SIZE };
+        for( size_t i = 0; i < sizeof( candidates ) / sizeof( candidates[0] ); ++i )
+        {
+            ck_assert_int_eq( xrif_set_raw( handle, candidates[i], sizes[i] ), errors[i] );
+            ck_assert_ptr_eq( handle->m_raw_buffer, buffer );
+            ck_assert( handle->m_raw_buffer_size == capacity );
+            ck_assert_int_eq( handle->m_own_raw, 1 );
+            for( size_t j = 0; j < capacity; ++j )
+                ck_assert_int_eq( (unsigned char)buffer[j], 0x5a );
+        }
+        ck_assert_int_eq( xrif_delete( handle ), XRIF_NOERROR );
+    }
 }
 END_TEST
 
@@ -837,7 +818,7 @@ Suite * initandalloc_suite(void)
     tcase_add_test(tc_core, setup_nullptr );
     tcase_add_test(tc_core, allocate_raw_noerrors);
     tcase_add_test(tc_core, set_raw_noerrors);
-    tcase_add_test(tc_core, set_raw_noerrors);
+    tcase_add_test( tc_core, set_raw_errors );
     tcase_add_test(tc_core, set_reordered_noerrors);
     tcase_add_test(tc_core, set_reordered_errors);
     tcase_add_test(tc_core, set_compressed_noerrors);

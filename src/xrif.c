@@ -105,24 +105,22 @@ matter of this Agreement.
 #define BIT00 (1)
 
 // Allocate an xrif_handle object, which is pointed to by an xrif_t
-xrif_error_t xrif_new(xrif_t * handle_ptr)
+xrif_error_t xrif_new( xrif_t *handle_ptr )
 {
-   if( handle_ptr == NULL) 
-   {
-      XRIF_ERROR_PRINT("xrif_new", "can not allocate null pointer");
-      return XRIF_ERROR_NULLPTR;
-   }
-   
-   *handle_ptr = (xrif_t) malloc( sizeof(xrif_handle) );
-   
-   if( *handle_ptr == NULL) 
-   {
-      XRIF_ERROR_PRINT("xrif_new", "error in malloc");
-      XRIF_ERROR_MALLOC;
-   }
-   
-   return xrif_initialize_handle(*handle_ptr);
-   
+    if( handle_ptr == NULL )
+    {
+        XRIF_ERROR_PRINT( "xrif_new", "can not allocate null pointer" );
+        return XRIF_ERROR_NULLPTR;
+    }
+
+    *handle_ptr = malloc( sizeof( xrif_handle ) );
+    if( *handle_ptr == NULL )
+    {
+        XRIF_ERROR_PRINT( "xrif_new", "error in malloc" );
+        return XRIF_ERROR_MALLOC;
+    }
+
+    return xrif_initialize_handle( *handle_ptr );
 }
 
 // Set the basic parameters of an xrif handle

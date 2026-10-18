@@ -87,6 +87,7 @@ matter of this Agreement.
 #include "xrif.h"
 #include "xrif_size_internal.h"
 
+/// Difference 8-bit pixel chains serially within independently scheduled planes.
 xrif_error_t xrif_difference_pixel0_sint8( xrif_t handle )
 {
     xrif_geometry geometry;
@@ -95,37 +96,25 @@ xrif_error_t xrif_difference_pixel0_sint8( xrif_t handle )
         return size_rv;
 
     size_t npix = geometry.m_plane_pixels;
+    size_t planes = geometry.m_total_pixels / npix;
 
-    for( size_t n = 0; n < handle->m_frames; ++n )
+    /* Each plane is independent; the in-place pixel chain within it must stay serial. */
+#ifndef XRIF_NO_OMP
+    #pragma omp parallel for if( handle->m_omp_parallel > 0 && planes > 1 ) schedule( static )
+#endif
+    for( size_t plane = 0; plane < planes; ++plane )
     {
-        for( size_t kk = 0; kk < handle->m_depth; ++kk )
+        int8_t *rboff = (int8_t *)handle->m_raw_buffer + plane * npix;
+        for( size_t nn = 0; nn < npix - 1; ++nn )
         {
-            int8_t *rboff = (int8_t *)handle->m_raw_buffer + n * npix * handle->m_depth + kk * npix;
-         
-         #ifndef XRIF_NO_OMP
-         #pragma omp parallel if (handle->m_omp_parallel > 0) 
-         {
-         #endif
-   
-         #ifndef XRIF_NO_OMP
-         #pragma omp for
-         #endif
-
-         for(size_t nn = 0; nn < npix-1; ++nn)
-         {
             rboff[npix - nn - 1] -= rboff[npix - nn - 2];
-         }   
-         
-         #ifndef XRIF_NO_OMP
-         }
-         #endif
-      }
-   }  
-   
-   return XRIF_NOERROR;
-   
+        }
+    }
+
+    return XRIF_NOERROR;
 } //xrif_difference_pixel0_sint8
 
+/// Difference 16-bit pixel chains serially within independently scheduled planes.
 xrif_error_t xrif_difference_pixel0_sint16( xrif_t handle )
 {
     xrif_geometry geometry;
@@ -134,37 +123,25 @@ xrif_error_t xrif_difference_pixel0_sint16( xrif_t handle )
         return size_rv;
 
     size_t npix = geometry.m_plane_pixels;
+    size_t planes = geometry.m_total_pixels / npix;
 
-    for( size_t n = 0; n < handle->m_frames; ++n )
+    /* Each plane is independent; the in-place pixel chain within it must stay serial. */
+#ifndef XRIF_NO_OMP
+    #pragma omp parallel for if( handle->m_omp_parallel > 0 && planes > 1 ) schedule( static )
+#endif
+    for( size_t plane = 0; plane < planes; ++plane )
     {
-        for( size_t kk = 0; kk < handle->m_depth; ++kk )
+        int16_t *rboff = (int16_t *)handle->m_raw_buffer + plane * npix;
+        for( size_t nn = 0; nn < npix - 1; ++nn )
         {
-            int16_t *rboff = (int16_t *)handle->m_raw_buffer + n * npix * handle->m_depth + kk * npix;
-         
-         #ifndef XRIF_NO_OMP
-         #pragma omp parallel if (handle->m_omp_parallel > 0) 
-         {
-         #endif
-   
-         #ifndef XRIF_NO_OMP
-         #pragma omp for
-         #endif
-
-         for(size_t nn = 0; nn < npix-1; ++nn)
-         {
             rboff[npix - nn - 1] -= rboff[npix - nn - 2];
-         }   
-         
-         #ifndef XRIF_NO_OMP
-         }
-         #endif
-      }
-   }  
-   
-   return XRIF_NOERROR;
-   
+        }
+    }
+
+    return XRIF_NOERROR;
 } //xrif_difference_pixel0_sint16
 
+/// Difference 32-bit pixel chains serially within independently scheduled planes.
 xrif_error_t xrif_difference_pixel0_sint32( xrif_t handle )
 {
     xrif_geometry geometry;
@@ -173,37 +150,25 @@ xrif_error_t xrif_difference_pixel0_sint32( xrif_t handle )
         return size_rv;
 
     size_t npix = geometry.m_plane_pixels;
+    size_t planes = geometry.m_total_pixels / npix;
 
-    for( size_t n = 0; n < handle->m_frames; ++n )
+    /* Each plane is independent; the in-place pixel chain within it must stay serial. */
+#ifndef XRIF_NO_OMP
+    #pragma omp parallel for if( handle->m_omp_parallel > 0 && planes > 1 ) schedule( static )
+#endif
+    for( size_t plane = 0; plane < planes; ++plane )
     {
-        for( size_t kk = 0; kk < handle->m_depth; ++kk )
+        int32_t *rboff = (int32_t *)handle->m_raw_buffer + plane * npix;
+        for( size_t nn = 0; nn < npix - 1; ++nn )
         {
-            int32_t *rboff = (int32_t *)handle->m_raw_buffer + n * npix * handle->m_depth + kk * npix;
-         
-         #ifndef XRIF_NO_OMP
-         #pragma omp parallel if (handle->m_omp_parallel > 0) 
-         {
-         #endif
-   
-         #ifndef XRIF_NO_OMP
-         #pragma omp for
-         #endif
-
-         for(size_t nn = 0; nn < npix-1; ++nn)
-         {
             rboff[npix - nn - 1] -= rboff[npix - nn - 2];
-         }   
-         
-         #ifndef XRIF_NO_OMP
-         }
-         #endif
-      }
-   }  
-   
-   return XRIF_NOERROR;
-   
+        }
+    }
+
+    return XRIF_NOERROR;
 } //xrif_difference_pixel0_sint32
 
+/// Difference 64-bit pixel chains serially within independently scheduled planes.
 xrif_error_t xrif_difference_pixel0_sint64( xrif_t handle )
 {
     xrif_geometry geometry;
@@ -212,35 +177,22 @@ xrif_error_t xrif_difference_pixel0_sint64( xrif_t handle )
         return size_rv;
 
     size_t npix = geometry.m_plane_pixels;
+    size_t planes = geometry.m_total_pixels / npix;
 
-    for( size_t n = 0; n < handle->m_frames; ++n )
+    /* Each plane is independent; the in-place pixel chain within it must stay serial. */
+#ifndef XRIF_NO_OMP
+    #pragma omp parallel for if( handle->m_omp_parallel > 0 && planes > 1 ) schedule( static )
+#endif
+    for( size_t plane = 0; plane < planes; ++plane )
     {
-        for( size_t kk = 0; kk < handle->m_depth; ++kk )
+        int64_t *rboff = (int64_t *)handle->m_raw_buffer + plane * npix;
+        for( size_t nn = 0; nn < npix - 1; ++nn )
         {
-            int64_t *rboff = (int64_t *)handle->m_raw_buffer + n * npix * handle->m_depth + kk * npix;
-         
-         #ifndef XRIF_NO_OMP
-         #pragma omp parallel if (handle->m_omp_parallel > 0) 
-         {
-         #endif
-   
-         #ifndef XRIF_NO_OMP
-         #pragma omp for
-         #endif
-
-         for(size_t nn = 0; nn < npix-1; ++nn)
-         {
             rboff[npix - nn - 1] -= rboff[npix - nn - 2];
-         }   
-         
-         #ifndef XRIF_NO_OMP
-         }
-         #endif
-      }
-   }  
-   
-   return XRIF_NOERROR;
-   
+        }
+    }
+
+    return XRIF_NOERROR;
 } //xrif_difference_pixel0_sint64
 
 
@@ -285,7 +237,7 @@ xrif_error_t xrif_difference_pixel0( xrif_t handle )
 // undifferencing
 //+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
-
+/// Reconstruct 8-bit pixel chains serially within independently scheduled planes.
 xrif_error_t xrif_undifference_pixel0_sint8( xrif_t handle )
 {
     xrif_geometry geometry;
@@ -294,37 +246,25 @@ xrif_error_t xrif_undifference_pixel0_sint8( xrif_t handle )
         return size_rv;
 
     size_t npix = geometry.m_plane_pixels;
+    size_t planes = geometry.m_total_pixels / npix;
 
-    for( size_t n = 0; n < handle->m_frames; ++n )
+    /* Each plane is independent; the in-place pixel chain within it must stay serial. */
+#ifndef XRIF_NO_OMP
+    #pragma omp parallel for if( handle->m_omp_parallel > 0 && planes > 1 ) schedule( static )
+#endif
+    for( size_t plane = 0; plane < planes; ++plane )
     {
-        for( size_t kk = 0; kk < handle->m_depth; ++kk )
+        int8_t *rboff = (int8_t *)handle->m_raw_buffer + plane * npix;
+        for( size_t nn = 1; nn < npix; ++nn )
         {
-            int8_t *rboff = (int8_t *)handle->m_raw_buffer + n * npix * handle->m_depth + kk * npix;
-         
-         #ifndef XRIF_NO_OMP
-         #pragma omp parallel if (handle->m_omp_parallel > 0) 
-         {
-         #endif
-   
-         #ifndef XRIF_NO_OMP
-         #pragma omp for
-         #endif
+            rboff[nn] += rboff[nn - 1];
+        }
+    }
 
-             for( size_t nn = 1; nn < npix; ++nn )
-             {
-                 rboff[nn] += rboff[nn - 1];
-             }
-         
-         #ifndef XRIF_NO_OMP
-         }
-         #endif
-      }
-   }
-   
-   return XRIF_NOERROR;
-   
+    return XRIF_NOERROR;
 }//xrif_undifference_pixel0_sint8
 
+/// Reconstruct 16-bit pixel chains serially within independently scheduled planes.
 xrif_error_t xrif_undifference_pixel0_sint16( xrif_t handle )
 {
     xrif_geometry geometry;
@@ -333,37 +273,25 @@ xrif_error_t xrif_undifference_pixel0_sint16( xrif_t handle )
         return size_rv;
 
     size_t npix = geometry.m_plane_pixels;
+    size_t planes = geometry.m_total_pixels / npix;
 
-    for( size_t n = 0; n < handle->m_frames; ++n )
+    /* Each plane is independent; the in-place pixel chain within it must stay serial. */
+#ifndef XRIF_NO_OMP
+    #pragma omp parallel for if( handle->m_omp_parallel > 0 && planes > 1 ) schedule( static )
+#endif
+    for( size_t plane = 0; plane < planes; ++plane )
     {
-        for( size_t kk = 0; kk < handle->m_depth; ++kk )
+        int16_t *rboff = (int16_t *)handle->m_raw_buffer + plane * npix;
+        for( size_t nn = 1; nn < npix; ++nn )
         {
-            int16_t *rboff = (int16_t *)handle->m_raw_buffer + n * npix * handle->m_depth + kk * npix;
-         
-         #ifndef XRIF_NO_OMP
-         #pragma omp parallel if (handle->m_omp_parallel > 0) 
-         {
-         #endif
-   
-         #ifndef XRIF_NO_OMP
-         #pragma omp for
-         #endif
+            rboff[nn] += rboff[nn - 1];
+        }
+    }
 
-             for( size_t nn = 1; nn < npix; ++nn )
-             {
-                 rboff[nn] += rboff[nn - 1];
-             }
-         
-         #ifndef XRIF_NO_OMP
-         }
-         #endif
-      }
-   }
-   
-   return XRIF_NOERROR;
-   
+    return XRIF_NOERROR;
 }//xrif_undifference_pixel0_sint16
 
+/// Reconstruct 32-bit pixel chains serially within independently scheduled planes.
 xrif_error_t xrif_undifference_pixel0_sint32( xrif_t handle )
 {
     xrif_geometry geometry;
@@ -372,37 +300,25 @@ xrif_error_t xrif_undifference_pixel0_sint32( xrif_t handle )
         return size_rv;
 
     size_t npix = geometry.m_plane_pixels;
+    size_t planes = geometry.m_total_pixels / npix;
 
-    for( size_t n = 0; n < handle->m_frames; ++n )
+    /* Each plane is independent; the in-place pixel chain within it must stay serial. */
+#ifndef XRIF_NO_OMP
+    #pragma omp parallel for if( handle->m_omp_parallel > 0 && planes > 1 ) schedule( static )
+#endif
+    for( size_t plane = 0; plane < planes; ++plane )
     {
-        for( size_t kk = 0; kk < handle->m_depth; ++kk )
+        int32_t *rboff = (int32_t *)handle->m_raw_buffer + plane * npix;
+        for( size_t nn = 1; nn < npix; ++nn )
         {
-            int32_t *rboff = (int32_t *)handle->m_raw_buffer + n * npix * handle->m_depth + kk * npix;
-         
-         #ifndef XRIF_NO_OMP
-         #pragma omp parallel if (handle->m_omp_parallel > 0) 
-         {
-         #endif
-   
-         #ifndef XRIF_NO_OMP
-         #pragma omp for
-         #endif
+            rboff[nn] += rboff[nn - 1];
+        }
+    }
 
-             for( size_t nn = 1; nn < npix; ++nn )
-             {
-                 rboff[nn] += rboff[nn - 1];
-             }
-         
-         #ifndef XRIF_NO_OMP
-         }
-         #endif
-      }
-   }
-   
-   return XRIF_NOERROR;
-   
+    return XRIF_NOERROR;
 } //xrif_undifference_pixel0_sint32
 
+/// Reconstruct 64-bit pixel chains serially within independently scheduled planes.
 xrif_error_t xrif_undifference_pixel0_sint64( xrif_t handle )
 {
     xrif_geometry geometry;
@@ -411,35 +327,22 @@ xrif_error_t xrif_undifference_pixel0_sint64( xrif_t handle )
         return size_rv;
 
     size_t npix = geometry.m_plane_pixels;
+    size_t planes = geometry.m_total_pixels / npix;
 
-    for( size_t n = 0; n < handle->m_frames; ++n )
+    /* Each plane is independent; the in-place pixel chain within it must stay serial. */
+#ifndef XRIF_NO_OMP
+    #pragma omp parallel for if( handle->m_omp_parallel > 0 && planes > 1 ) schedule( static )
+#endif
+    for( size_t plane = 0; plane < planes; ++plane )
     {
-        for( size_t kk = 0; kk < handle->m_depth; ++kk )
+        int64_t *rboff = (int64_t *)handle->m_raw_buffer + plane * npix;
+        for( size_t nn = 1; nn < npix; ++nn )
         {
-            int64_t *rboff = (int64_t *)handle->m_raw_buffer + n * npix * handle->m_depth + kk * npix;
-         
-         #ifndef XRIF_NO_OMP
-         #pragma omp parallel if (handle->m_omp_parallel > 0) 
-         {
-         #endif
-   
-         #ifndef XRIF_NO_OMP
-         #pragma omp for
-         #endif
+            rboff[nn] += rboff[nn - 1];
+        }
+    }
 
-             for( size_t nn = 1; nn < npix; ++nn )
-             {
-                 rboff[nn] += rboff[nn - 1];
-             }
-         
-         #ifndef XRIF_NO_OMP
-         }
-         #endif
-      }
-   }
-   
-   return XRIF_NOERROR;
-   
+    return XRIF_NOERROR;
 }//xrif_undifference_pixel0_sint64
 
 

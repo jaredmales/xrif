@@ -407,68 +407,65 @@ xrif_error_t xrif_set_reorder_method( xrif_t handle,
 }
 
 // Set the compress method with direction if needed.
-xrif_error_t xrif_set_compress_method_direction( xrif_t handle,
-                                                 xrif_int_t compress_method,
-                                                 xrif_int_t compress_direction
-                                               )
+xrif_error_t
+xrif_set_compress_method_direction( xrif_t handle, xrif_int_t compress_method, xrif_int_t compress_direction )
 {
-   int rv;
+    if( handle == NULL )
+        return XRIF_ERROR_NULLPTR;
+    if( compress_direction != XRIF_DIRECTION_COMPRESS && compress_direction != XRIF_DIRECTION_DECOMPRESS )
+        return XRIF_ERROR_BADARG;
+    switch( compress_method )
+    {
+    case XRIF_COMPRESS_NONE:
+    case XRIF_COMPRESS_DEFAULT:
+    case XRIF_COMPRESS_LZ4HC:
+    case XRIF_COMPRESS_FASTLZ:
+        break;
+    case XRIF_COMPRESS_ZLIB:
+        if( !XRIF_HAVE_ZLIB )
+            return XRIF_ERROR_NOTIMPL;
+        break;
+    case XRIF_COMPRESS_ZSTD:
+        if( !XRIF_HAVE_ZSTD )
+            return XRIF_ERROR_NOTIMPL;
+        break;
+    default:
+        return XRIF_ERROR_BADARG;
+    }
 
-   if( handle == NULL)
-   {
-      XRIF_ERROR_PRINT("xrif_set_method", "can not configure null pointer");
-      return XRIF_ERROR_NULLPTR;
-   }
-   
-   //If anything is setup, we reset and de-allocate.
-
-   if( (rv = xrif_shutdown_zlib(handle)) < 0)
-   {
-      XRIF_ERROR_PRINT("xrif_set_compress_method_direction", "error from xrif_shutdown_zlib");
-      return rv;
-   }
-
-   if( (rv = xrif_shutdown_zstd(handle)) < 0)
-   {
-      XRIF_ERROR_PRINT("xrif_set_compress_method_direction", "error from xrif_shutdown_zstd");
-      return rv;
-   }
-
-   if(compress_direction != XRIF_DIRECTION_COMPRESS && compress_direction != XRIF_DIRECTION_DECOMPRESS)
-   {
-      handle->m_compress_method = XRIF_COMPRESS_DIRECTION_DEFAULT;
-      XRIF_ERROR_PRINT("xrif_set_compress_method", "unrecognized compress direction.  Setting default");
-   }
-
-   handle->m_compress_direction = compress_direction;
-
-   if( compress_method == XRIF_COMPRESS_NONE ) handle->m_compress_method = XRIF_COMPRESS_NONE;
-   else if( compress_method == XRIF_COMPRESS_DEFAULT ) handle->m_compress_method = XRIF_COMPRESS_DEFAULT;
-   else if( compress_method == XRIF_COMPRESS_LZ4 ) handle->m_compress_method = XRIF_COMPRESS_LZ4;
-   else if( compress_method == XRIF_COMPRESS_LZ4HC ) handle->m_compress_method = XRIF_COMPRESS_LZ4HC;
-   else if( compress_method == XRIF_COMPRESS_FASTLZ) handle->m_compress_method = XRIF_COMPRESS_FASTLZ;
-   else if( compress_method == XRIF_COMPRESS_ZSTD) handle->m_compress_method = XRIF_COMPRESS_ZSTD;
-   else if( compress_method == XRIF_COMPRESS_ZLIB) handle->m_compress_method = XRIF_COMPRESS_ZLIB;
-   else
-   {
-      handle->m_compress_method = XRIF_COMPRESS_DEFAULT;
-      XRIF_ERROR_PRINT("xrif_set_compress_method", "unrecognized compress method.  Setting default");
-   }
-   
-   //Now do any necessary setups
-   if( handle->m_compress_method == XRIF_COMPRESS_ZLIB) 
-   {
-      return xrif_setup_zlib(handle);
-   }
-   else if( handle->m_compress_method == XRIF_COMPRESS_ZSTD) 
-   {
-      return xrif_setup_zstd(handle);
-   }
-   else
-   {
-      return XRIF_NOERROR;
-   }
-
+    /* Prepare replacement contexts before releasing the current configuration. */
+    xrif_handle configured          = *handle;
+    configured.m_compress_method    = compress_method;
+    configured.m_compress_direction = compress_direction;
+    configured.m_zlib_stream        = NULL;
+    configured.m_zstd_cctx          = NULL;
+    configured.m_zstd_dctx          = NULL;
+    xrif_error_t rv                 = XRIF_NOERROR;
+    if( compress_method == XRIF_COMPRESS_ZLIB )
+        rv = xrif_setup_zlib( &configured );
+    if( compress_method == XRIF_COMPRESS_ZSTD )
+        rv = xrif_setup_zstd( &configured );
+    if( rv != XRIF_NOERROR )
+    {
+        xrif_shutdown_zlib( &configured );
+        xrif_shutdown_zstd( &configured );
+        return rv;
+    }
+    rv = xrif_shutdown_zlib( handle );
+    if( rv == XRIF_NOERROR )
+        rv = xrif_shutdown_zstd( handle );
+    if( rv != XRIF_NOERROR )
+    {
+        xrif_shutdown_zlib( &configured );
+        xrif_shutdown_zstd( &configured );
+        return rv;
+    }
+    handle->m_compress_method    = configured.m_compress_method;
+    handle->m_compress_direction = configured.m_compress_direction;
+    handle->m_zlib_stream        = configured.m_zlib_stream;
+    handle->m_zstd_cctx          = configured.m_zstd_cctx;
+    handle->m_zstd_dctx          = configured.m_zstd_dctx;
+    return XRIF_NOERROR;
 }
 
 // Set the compress method.
@@ -510,14 +507,17 @@ xrif_error_t xrif_set_compress_direction( xrif_t handle,
                                           xrif_int_t compress_direction
                                         )
 {
-   int rv;
+    if( handle == NULL )
+        return XRIF_ERROR_NULLPTR;
 
-   rv = xrif_set_compress_method_direction(handle, handle->m_compress_method, compress_direction);
+    int rv;
 
-   if(rv != XRIF_NOERROR)
-   {
-      XRIF_ERROR_PRINT("xrif_set_decompress_method", "error in xrif_set_compress_method_direction");
-   }
+    rv = xrif_set_compress_method_direction( handle, handle->m_compress_method, compress_direction );
+
+    if( rv != XRIF_NOERROR )
+    {
+        XRIF_ERROR_PRINT( "xrif_set_decompress_method", "error in xrif_set_compress_method_direction" );
+    }
 
    return rv;
 }
@@ -1469,7 +1469,7 @@ double xrif_encode_rate( xrif_t handle )
    
 double xrif_reorder_time( xrif_t handle )
 {
-   return xrif_ts_difference( &handle->m_ts_reorder_start, &handle->m_ts_difference_start);
+    return xrif_ts_difference( &handle->m_ts_compress_start, &handle->m_ts_reorder_start );
 }
 
 double xrif_difference_rate( xrif_t handle )
@@ -1479,7 +1479,7 @@ double xrif_difference_rate( xrif_t handle )
 
 double xrif_difference_time( xrif_t handle )
 {
-   return xrif_ts_difference( &handle->m_ts_compress_start, &handle->m_ts_reorder_start);
+    return xrif_ts_difference( &handle->m_ts_reorder_start, &handle->m_ts_difference_start );
 }
 
 double xrif_reorder_rate( xrif_t handle )

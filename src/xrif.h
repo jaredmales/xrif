@@ -115,8 +115,19 @@ extern "C"
 #include "lz4/lz4.h"
 #include "lz4/lz4hc.h"
 #include "fastlz/fastlz.h"
-#include <zlib.h>
-#include <zstd.h>
+#include "xrif_config.h"
+#if XRIF_HAVE_ZLIB
+    #include <zlib.h>
+#else
+/* Preserve pointer types and ABI without requiring disabled codec headers. */
+typedef struct z_stream_s z_stream;
+#endif
+#if XRIF_HAVE_ZSTD
+    #include <zstd.h>
+#else
+typedef struct ZSTD_CCtx_s ZSTD_CCtx;
+typedef struct ZSTD_DCtx_s ZSTD_DCtx;
+#endif
 
 /// Current wire protocol: version 1 uses a 64-bit compressed payload length.
 #define XRIF_VERSION ( 1 )
@@ -302,8 +313,8 @@ typedef uint32_t xrif_dimension_t;
 /// Default compression strategy for zlib.
 /**
   * \ingroup zlib_config
-  */ 
-#define XRIF_ZLIB_STRATEGY_DEFAULT ( Z_RLE )
+  */
+#define XRIF_ZLIB_STRATEGY_DEFAULT ( 3 ) /* zlib Z_RLE; available even without zlib headers. */
 
 /// The window bits parameter for zlib history buffer.
 /** Default value for maximum compression.
@@ -530,17 +541,16 @@ typedef struct
    /** \name zlib configuration 
      * @{
      */
-   
-   z_stream * m_zlib_stream; ///< zlib stream structure, holds the compression/decompression configuration
-                       /**< Is allocated and configured when the compression method is set to zlib.
+
+   z_stream *m_zlib_stream; ///< zlib stream structure, holds the compression/decompression configuration
+                            /**< Is allocated and configured when the compression method is set to zlib.
                          */
 
    xrif_int_t m_zlib_level; ///< zlib compression level
                             /**< Valid values 0 to 9.  0 is no compression.  1 is fastest, 9 highest compression.
-                              * The xrif default value is Z_RLE, set by XRIF_ZLIB_DEFAULT_LEVEL.
-                              * Note: if m_zlib_strategy is Z_RLE (the xrif default), this parameter has no detectable effect.
-                              */ 
-   
+                              * The default level is XRIF_ZLIB_LEVEL_DEFAULT; Z_RLE is the default strategy.
+                              */
+
    xrif_int_t m_zlib_strategy; ///< zlib compression strategy.
                                /**< Possible values
                                  * - Z_DEFAULT_STRATEGY = 0
@@ -685,20 +695,23 @@ xrif_error_t xrif_set_size( xrif_t handle,      ///< [in/out] the xrif handle to
 
 /// Configure the difference, reorder, and compression methods.
 /** Sets the difference_method, reorder_method, and compress_method members of handle.
+  * The three setters run in order; an error does not roll back successful changes to the other methods.
   * 
   * \returns \ref XRIF_ERROR_NULLPTR if `handle` is a NULL pointer
-  * \returns \ref XRIF_ERROR_BADARG if `difference_method`, `reorder_method`, or `compress_method` is not a valid method.  Will set that method its default.
+  * \returns \ref XRIF_ERROR_BADARG if any method is invalid. Invalid difference/reorder methods fall back to
+  * their defaults; an invalid compression method retains its previous configuration.
+  * \returns \ref XRIF_ERROR_NOTIMPL if the compression codec is disabled in this build.
   * \returns \ref XRIF_NOERROR on success.
   * 
   * \todo add direction to \ref xrif_configure
   * 
   * \ingroup xrif_init
-  */ 
-xrif_error_t xrif_configure( xrif_t handle,         ///< [in/out] the xrif handle to be configured
-                             int difference_method, ///< [in] the new reorder method
-                             int reorder_method,    ///< [in] the new reorder method
-                             int compress_method    ///< [in] the new compress method
-                           );
+  */
+xrif_error_t xrif_configure( xrif_t handle,            ///< [in/out] the xrif handle to be configured
+                             int    difference_method, ///< [in] the new reorder method
+                             int    reorder_method,    ///< [in] the new reorder method
+                             int    compress_method    ///< [in] the new compress method
+);
 
 /// Allocate all memory buffers according to the configuration specified in the handle.
 /** You must call xrif_set_size and xrif_configure prior to calling this function.
@@ -785,29 +798,23 @@ xrif_error_t xrif_set_reorder_method( xrif_t handle,     ///< [in/out] the xrif 
                                       int reorder_method ///< [in] the new reorder method
                                     );
 
-/// Set the compression method and the direction.
-/** Sets the compression method and sets up the relevant library interface, and for compression methods with 
-  * directionality configures accordingly.  This can be used to change the direction of an already configured handle.
-  *  
-  * Valid methods are 
-  * - \ref XRIF_COMPRESS_NONE
-  * - \ref XRIF_COMPRESS_DEFAULT (equivalent to \ref XRIF_COMPRESS_LZ4)
-  * - \ref XRIF_COMPRESS_LZ4
-  * - \ref XRIF_COMPRESS_FASTLZ
-  * - \ref XRIF_COMPRESS_ZLIB
-  * - \ref XRIF_COMPRESS_ZSTD
-  * 
-  * Valid directions are:
-  * - \ref XRIF_DIRECTION_COMPRESS
-  * - \ref XRIF_DIRECTION_DECOMPRESS
-  * 
-  * \returns \ref XRIF_ERROR_NULLPTR if `handle` is a NULL pointer
-  * \returns \ref XRIF_ERROR_BADARG if `compress_method` is not a valid compress method.  Will set method to XRIF_COMPRESS_DEFAULT.
-  * \returns \ref XRIF_ERROR_BADARG if `compress_direction` is not a valid compress method.  Will set method to XRIF_DIRECTION_COMPRESS.
-  * \returns \ref XRIF_NOERROR on success.
-  * 
+/// Set the compression method and direction, preparing any required native context.
+/** Valid methods are NONE, DEFAULT/LZ4, LZ4HC, FASTLZ, ZLIB, and ZSTD. Valid directions
+  * are XRIF_DIRECTION_COMPRESS and XRIF_DIRECTION_DECOMPRESS.
+  * Arguments and build availability are checked before changing the handle. Replacement
+  * contexts are initialized before releasing existing contexts; initialization failure
+  * retains the previous configuration. Image buffers and ownership are retained.
+  * Unlike older releases, invalid arguments leave the current configuration unchanged.
+  * See \ref xrif_optional_codecs for optional backend behavior.
+  *
+  * \returns \ref XRIF_ERROR_NULLPTR if handle is NULL
+  * \returns \ref XRIF_ERROR_BADARG if method or direction is unrecognized
+  * \returns \ref XRIF_ERROR_NOTIMPL if the requested codec is disabled in this build
+  * \returns a setup/cleanup error if a native context operation fails
+  * \returns \ref XRIF_NOERROR on success
+  *
   * \ingroup xrif_init_fine
-  */  
+  */
 xrif_error_t xrif_set_compress_method_direction( xrif_t handle,                ///< [in/out] the xrif handle to be configured
                                                  xrif_int_t compress_method,   ///< [in] the new compress method
                                                  xrif_int_t compress_direction ///< [in] the new compression direction
@@ -837,18 +844,18 @@ xrif_error_t xrif_set_decompress_method( xrif_t handle,             ///< [in/out
 
 /// Set the compress direction, leaving the compress method unchanged.
 /** Sets the compression direction and sets up the relevant library interface, and for compression methods with 
-  * directionality sets it to decompress. Calls \ref xrif_set_compress_method_direction with the current compression method
+  * directionality uses the requested direction. Calls \ref xrif_set_compress_method_direction
+  * with the current compression method
   * and the direction indicated by \p compress_direction. For details see \ref xrif_set_compress_method_direction.
   * 
   * This can be used to change the direction on an already configured (and used) handle, e.g. to decompress after
   * compression.
   * 
   * \ingroup xrif_init_fine
-  */   
-xrif_error_t xrif_set_compress_direction( xrif_t handle,                ///< [in/out] the xrif handle to be configured
-                                          xrif_int_t compress_direction ///< [in] the new compress method
-                                        );
-
+  */
+xrif_error_t xrif_set_compress_direction( xrif_t     handle,            ///< [in/out] the xrif handle to be configured
+                                          xrif_int_t compress_direction ///< [in] the new compression direction
+);
 
 //==========================================================
 //             Allocation
@@ -1838,6 +1845,27 @@ xrif_error_t xrif_unreorder_bitpack( xrif_t handle /**< [in/out] the xrif handle
 //             Compression
 //==========================================================
 
+/** \page xrif_optional_codecs Optional external codecs
+  * LZ4, LZ4HC, and FastLZ are bundled and always available. zlib and Zstandard are
+  * independently optional. The installed xrif_config.h defines XRIF_HAVE_ZLIB and
+  * XRIF_HAVE_ZSTD as 0 or 1 for the library build. Use its matching header/library pair.
+  * CMake's XRIF_ENABLE_ZLIB and XRIF_ENABLE_ZSTD settings accept AUTO (enable when found),
+  * ON (require headers and library), or OFF. AUTO is the default.
+  *
+  * Disabled backends retain their method identifiers, exported functions, and public
+  * context pointer fields; the native types are opaque and no external headers are needed.
+  * Setup, option setters, and direct encode/decode functions return XRIF_ERROR_NOTIMPL
+  * for non-null handles, and XRIF_ERROR_NULLPTR for null handles. Compression bounds
+  * return zero, native-context getters return NULL, and shutdown succeeds for non-null
+  * handles because there is no owned context. Metadata getters still report stored options.
+  * Selecting an unavailable codec rejects the request without changing the configuration.
+  *
+  * Header serialization/parsing can still describe disabled codecs; it does not imply
+  * that this build can process their payloads. Keep the loaded method identifier and
+  * report the unsupported codec instead of substituting another compression format.
+  * Static/shared CMake targets propagate enabled codec and OpenMP dependencies.
+  */
+
 /// Dispatch compression based on method
 /** Calls the relevant compression function based on the value of handle->compress_method.
   *
@@ -2304,40 +2332,39 @@ xrif_error_t xrif_setup_zlib(xrif_t handle );
   */
 xrif_error_t xrif_shutdown_zlib(xrif_t handle );
 
-/// Set the zlib compression level
-/** The zlib compression level can be any value from 0 to 9.  Valid values 0 to 9.  0 is no compression.  1 is fastest, 9 is highest compression.
-  * The xrif default value is Z_RLE, set by XRIF_ZLIB_DEFAULT_LEVEL.
-  * Note: if zlib strategy is Z_RLE (the xrif default), this parameter has no detectable effect.
-  * 
-  * \returns \ref XRIF_ERROR_NULLPTR if `handle` is a NULL pointer
-  * \returns \ref XRIF_ERROR_BADARG if `zlib_lev` is out of range.  Will set value to XRIF_ZLIB_DEFAULT_LEVEL.
-  * \returns \ref XRIF_NOERROR on success.
-  * 
+/// Set the zlib compression level for subsequent encodes.
+/** Valid levels are 0 (stored), 1 (fastest) through 9 (highest compression); the default
+  * is XRIF_ZLIB_LEVEL_DEFAULT. An active compressor is replaced with a fresh context,
+  * so successful changes apply on the next encode even after earlier streams completed.
+  * Initialization failure preserves the previous context and options. A decompressor
+  * is retained; the new options apply when compression is selected again.
+  * XRIF processes whole streams per call. Reconfigure between calls; external pending
+  * native-stream work is not preserved by replacing a compressor.
+  *
+  * \returns \ref XRIF_ERROR_NULLPTR if handle is NULL
+  * \returns \ref XRIF_ERROR_NOTIMPL if zlib is disabled; no metadata is changed
+  * \returns \ref XRIF_ERROR_BADARG after applying the default for an out-of-range level
+  * \returns a setup/cleanup error if native context replacement fails, taking precedence over BADARG
+  * \returns \ref XRIF_NOERROR on success
   * \ingroup compress_zlib
-  */ 
-xrif_error_t xrif_set_zlib_level( xrif_t handle,   ///< [in/out] the xrif handle to be configured
-                                  xrif_int_t zlib_lev ///< [in] new zstd level
-                                );
+  */
+xrif_error_t xrif_set_zlib_level( xrif_t     handle /**< [in/out] the xrif handle */,
+                                  xrif_int_t zlib_lev /**< [in] level from 0 through 9 */ );
 
-/// Set the zlib strategy
-/** Possible values
-  * - Z_DEFAULT_STRATEGY = 0
-  * - Z_FILTERED  = 1
-  * - Z_HUFFMAN_ONLY = 2
-  * - Z_RLE = 3
-  * - Z_FIXED = 4
-  * 
-  * Z_RLE is the default, set by XRIF_ZLIB_DEFAULT_STRATEGY.
-  * 
-  * \returns \ref XRIF_ERROR_NULLPTR if `handle` is a NULL pointer
-  * \returns \ref XRIF_ERROR_BADARG if `zlib_strat` is out of range.  Will set value to XRIF_ZLIB_DEFAULT_STRATEGY.
-  * \returns \ref XRIF_NOERROR on success.
-  * 
+/// Set the zlib strategy for subsequent encodes.
+/** Strategies are Z_DEFAULT_STRATEGY (0), Z_FILTERED (1), Z_HUFFMAN_ONLY (2), Z_RLE (3),
+  * and Z_FIXED (4). The default is XRIF_ZLIB_STRATEGY_DEFAULT (Z_RLE).
+  * Active-context replacement and failure behavior match \ref xrif_set_zlib_level.
+  *
+  * \returns \ref XRIF_ERROR_NULLPTR if handle is NULL
+  * \returns \ref XRIF_ERROR_NOTIMPL if zlib is disabled; no metadata is changed
+  * \returns \ref XRIF_ERROR_BADARG after applying the default for an out-of-range strategy
+  * \returns a setup/cleanup error if native context replacement fails, taking precedence over BADARG
+  * \returns \ref XRIF_NOERROR on success
   * \ingroup compress_zlib
-  */ 
-xrif_error_t xrif_set_zlib_strategy( xrif_t handle,   ///< [in/out] the xrif handle to be configured
-                                     xrif_int_t zlib_strat ///< [in] new zstd level
-                                   );
+  */
+xrif_error_t xrif_set_zlib_strategy( xrif_t     handle /**< [in/out] the xrif handle */,
+                                     xrif_int_t zlib_strat /**< [in] strategy from 0 through 4 */ );
 
 /// Get the zlib stream structure of the configured handle.
 /** This returns the current pointer to the zlib stream structure.

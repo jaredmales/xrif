@@ -87,64 +87,44 @@ matter of this Agreement.
 #include "xrif.h"
 #include "xrif_size_internal.h"
 
-// Allocate and configure the `zlib` stream structure
-xrif_error_t xrif_setup_zlib(xrif_t handle )
+// Allocate and configure the `zlib` stream structure.
+xrif_error_t xrif_setup_zlib( xrif_t handle )
 {
-   int rv;
-
-   if( handle == NULL)
-   {
-      XRIF_ERROR_PRINT("xrif_setup_zlib", "can not configure null pointer");
-      return XRIF_ERROR_NULLPTR;
-   }
-   
-   if(handle->m_zlib_stream != NULL)
-   {
-      if( (rv = xrif_shutdown_zlib(handle)) != XRIF_NOERROR)
-      {
-         XRIF_ERROR_PRINT("xrif_setup_zlib", "error from xrif_shutdown_zlib");
-         return rv;
-      }
-   }
-
-   handle->m_zlib_stream = (z_stream *) malloc( sizeof(z_stream) );
-
-   if(handle->m_zlib_stream == NULL)
-   {
-      XRIF_ERROR_PRINT("xrif_setup_zlib", "error allocating z_stream");
-      return XRIF_ERROR_MALLOC;
-   }
-
-   handle->m_zlib_stream->zalloc = Z_NULL;
-   handle->m_zlib_stream->zfree = Z_NULL;
-   handle->m_zlib_stream->opaque = Z_NULL;
-
-   if(handle->m_compress_direction == XRIF_DIRECTION_COMPRESS)
-   {
-      rv = deflateInit2( handle->m_zlib_stream, handle->m_zlib_level, Z_DEFLATED, XRIF_ZLIB_WINDOWBITS, XRIF_ZLIB_MEMLEVEL, handle->m_zlib_strategy);
-
-      if(rv != Z_OK)
-      {
-         XRIF_ERROR_PRINT("xrif_setup_zlib", "error from zlib::deflateInit2");
-         return XRIF_ERROR_LIBERR + rv;
-      }
-   }
-   else if(handle->m_compress_direction == XRIF_DIRECTION_DECOMPRESS)
-   {
-      rv = inflateInit2( handle->m_zlib_stream, XRIF_ZLIB_WINDOWBITS);
-      if(rv != Z_OK)
-      {
-         XRIF_ERROR_PRINT("xrif_setup_zlib", "error from zlib::inflateInit2");
-         return XRIF_ERROR_LIBERR + rv;
-      }
-   } 
-   else
-   {
-      XRIF_ERROR_PRINT("xrif_setup_zlib", "invalid compression direction");
-      return XRIF_ERROR_INVALIDCONFIG;
-   }
-   
-   return XRIF_NOERROR;
+    if( handle == NULL )
+        return XRIF_ERROR_NULLPTR;
+    if( handle->m_compress_direction != XRIF_DIRECTION_COMPRESS &&
+        handle->m_compress_direction != XRIF_DIRECTION_DECOMPRESS )
+        return XRIF_ERROR_INVALIDCONFIG;
+    z_stream *stream = calloc( 1, sizeof( *stream ) );
+    if( stream == NULL )
+        return XRIF_ERROR_MALLOC;
+    int rv;
+    if( handle->m_compress_direction == XRIF_DIRECTION_COMPRESS )
+        rv = deflateInit2( stream,
+                           handle->m_zlib_level,
+                           Z_DEFLATED,
+                           XRIF_ZLIB_WINDOWBITS,
+                           XRIF_ZLIB_MEMLEVEL,
+                           handle->m_zlib_strategy );
+    else
+        rv = inflateInit2( stream, XRIF_ZLIB_WINDOWBITS );
+    if( rv != Z_OK )
+    {
+        free( stream );
+        return XRIF_ERROR_LIBERR + rv;
+    }
+    xrif_error_t cleanup = xrif_shutdown_zlib( handle );
+    if( cleanup != XRIF_NOERROR )
+    {
+        if( handle->m_compress_direction == XRIF_DIRECTION_COMPRESS )
+            deflateEnd( stream );
+        else
+            inflateEnd( stream );
+        free( stream );
+        return cleanup;
+    }
+    handle->m_zlib_stream = stream;
+    return XRIF_NOERROR;
 }
 
 // De-allocate the `zlib` stream structure
@@ -195,64 +175,53 @@ xrif_error_t xrif_shutdown_zlib(xrif_t handle )
 
 }
 
-// Set the zlib compression level
-xrif_error_t xrif_set_zlib_level( xrif_t handle,  
-                                  xrif_int_t zlib_lev
-                                )
+/// Apply options to a fresh compressor; keep metadata and the old context on initialization failure.
+static xrif_error_t xrif_zlib_options( xrif_t handle, xrif_int_t level, xrif_int_t strategy )
 {
-   if( handle == NULL)
-   {
-      XRIF_ERROR_PRINT("xrif_set_zlib_level", "can not configure null pointer");
-      return XRIF_ERROR_NULLPTR;
-   }
-
-   if(zlib_lev < 0)
-   {
-      XRIF_ERROR_PRINT("xrif_set_zlib_level", "level can not be less than zero. Setting default.");
-      handle->m_zlib_level = XRIF_ZLIB_LEVEL_DEFAULT;
-      return XRIF_ERROR_BADARG;
-   }
-
-   if(zlib_lev > 9)
-   {
-      XRIF_ERROR_PRINT("xrif_set_zlib_level", "level can not be greater than 9. Setting default.");
-      handle->m_zlib_level = XRIF_ZLIB_LEVEL_DEFAULT;
-      return XRIF_ERROR_BADARG;
-   }
-
-   handle->m_zlib_level = zlib_lev;
-
-   return XRIF_NOERROR;
+    if( handle->m_zlib_stream != NULL && handle->m_compress_direction == XRIF_DIRECTION_COMPRESS )
+    {
+        xrif_handle configured     = *handle;
+        configured.m_zlib_stream   = NULL;
+        configured.m_zlib_level    = level;
+        configured.m_zlib_strategy = strategy;
+        xrif_error_t rv            = xrif_setup_zlib( &configured );
+        if( rv != XRIF_NOERROR )
+            return rv;
+        rv = xrif_shutdown_zlib( handle );
+        if( rv != XRIF_NOERROR )
+        {
+            xrif_shutdown_zlib( &configured );
+            return rv;
+        }
+        handle->m_zlib_stream = configured.m_zlib_stream;
+    }
+    handle->m_zlib_level    = level;
+    handle->m_zlib_strategy = strategy;
+    return XRIF_NOERROR;
 }
 
-// Set the zlib strategy
-xrif_error_t xrif_set_zlib_strategy( xrif_t handle,   
-                                     xrif_int_t zlib_strat
-                                   )
+// Set the zlib compression level.
+xrif_error_t xrif_set_zlib_level( xrif_t handle, xrif_int_t zlib_lev )
 {
-   if( handle == NULL)
-   {
-      XRIF_ERROR_PRINT("xrif_set_zlib_strategy", "can not configure null pointer");
-      return XRIF_ERROR_NULLPTR;
-   }
+    if( handle == NULL )
+        return XRIF_ERROR_NULLPTR;
+    int invalid = zlib_lev < 0 || zlib_lev > 9;
+    if( invalid )
+        zlib_lev = XRIF_ZLIB_LEVEL_DEFAULT;
+    xrif_error_t rv = xrif_zlib_options( handle, zlib_lev, handle->m_zlib_strategy );
+    return rv != XRIF_NOERROR ? rv : invalid ? XRIF_ERROR_BADARG : XRIF_NOERROR;
+}
 
-   if(zlib_strat < 0)
-   {
-      XRIF_ERROR_PRINT("xrif_set_zlib_strategy", "strategy can not be less than zero. Setting default.");
-      handle->m_zlib_strategy = XRIF_ZLIB_STRATEGY_DEFAULT;
-      return XRIF_ERROR_BADARG;
-   }
-
-   if(zlib_strat > 4)
-   {
-      XRIF_ERROR_PRINT("xrif_set_zlib_level", "strategy can not be greater than 4. Setting default.");
-      handle->m_zlib_strategy = XRIF_ZLIB_STRATEGY_DEFAULT;
-      return XRIF_ERROR_BADARG;
-   }
-
-   handle->m_zlib_strategy = zlib_strat;
-
-   return XRIF_NOERROR;
+// Set the zlib strategy.
+xrif_error_t xrif_set_zlib_strategy( xrif_t handle, xrif_int_t zlib_strat )
+{
+    if( handle == NULL )
+        return XRIF_ERROR_NULLPTR;
+    int invalid = zlib_strat < 0 || zlib_strat > 4;
+    if( invalid )
+        zlib_strat = XRIF_ZLIB_STRATEGY_DEFAULT;
+    xrif_error_t rv = xrif_zlib_options( handle, handle->m_zlib_level, zlib_strat );
+    return rv != XRIF_NOERROR ? rv : invalid ? XRIF_ERROR_BADARG : XRIF_NOERROR;
 }
 
 // Get the zlib stream structure of the configured handle.

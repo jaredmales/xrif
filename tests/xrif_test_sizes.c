@@ -100,8 +100,12 @@ START_TEST( method_boundaries )
     ck_assert( xrif_min_compressed_size_fastlz( h ) == 66 );
 #if SIZE_MAX >= UINT64_MAX
     ck_assert_int_eq( xrif_set_size( h, 65536, 65536, 1, 1, XRIF_TYPECODE_UINT8 ), XRIF_NOERROR );
+    #if XRIF_HAVE_ZSTD
     ck_assert( xrif_min_compressed_size_zstd( h ) > UINT32_MAX );
+    #endif
+    #if XRIF_HAVE_ZLIB
     ck_assert( xrif_min_compressed_size_zlib( h ) > UINT32_MAX );
+    #endif
     ck_assert_int_eq( xrif_set_size( h, UINT32_MAX, 641, 6700417, 1, XRIF_TYPECODE_UINT8 ), XRIF_NOERROR );
     ck_assert( xrif_min_compressed_size_zstd( h ) == 0 );
     ck_assert( xrif_min_compressed_size_zlib( h ) == 0 );
@@ -319,12 +323,18 @@ END_TEST
 /// \test Round trips through both buffer modes and all codecs, including zlib window transitions.
 START_TEST( codec_roundtrips )
 {
-    const int methods[] = { XRIF_COMPRESS_NONE,
-                            XRIF_COMPRESS_LZ4,
-                            XRIF_COMPRESS_LZ4HC,
-                            XRIF_COMPRESS_FASTLZ,
-                            XRIF_COMPRESS_ZLIB,
-                            XRIF_COMPRESS_ZSTD };
+    const int methods[] = {
+        XRIF_COMPRESS_NONE,
+        XRIF_COMPRESS_LZ4,
+        XRIF_COMPRESS_LZ4HC,
+        XRIF_COMPRESS_FASTLZ,
+#if XRIF_HAVE_ZLIB
+        XRIF_COMPRESS_ZLIB,
+#endif
+#if XRIF_HAVE_ZSTD
+        XRIF_COMPRESS_ZSTD,
+#endif
+    };
     for( size_t method = 0; method < sizeof( methods ) / sizeof( methods[0] ); ++method )
         for( int on_raw = 0; on_raw <= 1; ++on_raw )
             for( size_t size = 1; size <= 259; ++size )
@@ -378,7 +388,18 @@ END_TEST
 /// \test Payload source capacities are checked before every decompressor reads data.
 START_TEST( decoder_capacities )
 {
-    const int methods[] = { -1, 100, 102, 110, 120, 130 };
+    const int methods[] = {
+        XRIF_COMPRESS_NONE,
+        XRIF_COMPRESS_LZ4,
+        XRIF_COMPRESS_LZ4HC,
+        XRIF_COMPRESS_FASTLZ,
+#if XRIF_HAVE_ZSTD
+        XRIF_COMPRESS_ZSTD,
+#endif
+#if XRIF_HAVE_ZLIB
+        XRIF_COMPRESS_ZLIB,
+#endif
+    };
     for( size_t i = 0; i < sizeof( methods ) / sizeof( methods[0] ); ++i )
         for( int on_raw = 0; on_raw <= 1; ++on_raw )
         {
@@ -403,7 +424,18 @@ END_TEST
 /// \test Header-driven decoding transfers codec parameters and sizes to a fresh handle.
 START_TEST( header_payload_roundtrips )
 {
-    const int methods[] = { -1, 100, 102, 110, 120, 130 };
+    const int methods[] = {
+        XRIF_COMPRESS_NONE,
+        XRIF_COMPRESS_LZ4,
+        XRIF_COMPRESS_LZ4HC,
+        XRIF_COMPRESS_FASTLZ,
+#if XRIF_HAVE_ZSTD
+        XRIF_COMPRESS_ZSTD,
+#endif
+#if XRIF_HAVE_ZLIB
+        XRIF_COMPRESS_ZLIB,
+#endif
+    };
     for( size_t i = 0; i < sizeof( methods ) / sizeof( methods[0] ); ++i )
         for( int on_raw = 0; on_raw <= 1; ++on_raw )
         {

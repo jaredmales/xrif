@@ -639,15 +639,11 @@ START_TEST (header_write_zstd)
       
    ck_assert( rv == XRIF_NOERROR );
    
-   hand.m_compressed_size = 256; 
-   
-   rv = xrif_set_compress_method(&hand, XRIF_COMPRESS_ZSTD);
+   hand.m_compressed_size = 256;
 
-   ck_assert( rv == XRIF_NOERROR );
-
-   rv = xrif_set_zstd_level(&hand, -56789);
-
-   ck_assert( rv == XRIF_NOERROR );
+   /* Header metadata does not require this build to provide the payload codec. */
+   hand.m_compress_method = XRIF_COMPRESS_ZSTD;
+   hand.m_zstd_level      = -56789;
 
    char header[XRIF_HEADER_SIZE];
    
@@ -690,19 +686,11 @@ START_TEST (header_write_zlib)
       
    ck_assert( rv == XRIF_NOERROR );
    
-   hand.m_compressed_size = 256; 
-   
-   rv = xrif_set_compress_method(&hand, XRIF_COMPRESS_ZLIB);
+   hand.m_compressed_size = 256;
 
-   ck_assert( rv == XRIF_NOERROR );
-
-   rv = xrif_set_zlib_level(&hand, 6);
-
-   ck_assert( rv == XRIF_NOERROR );
-
-   rv = xrif_set_zlib_strategy(&hand, 3);
-
-   ck_assert( rv == XRIF_NOERROR );
+   hand.m_compress_method = XRIF_COMPRESS_ZLIB;
+   hand.m_zlib_level      = 6;
+   hand.m_zlib_strategy   = 3;
 
    char header[XRIF_HEADER_SIZE];
    

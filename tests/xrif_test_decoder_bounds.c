@@ -474,6 +474,7 @@ START_TEST( none_shortcut )
 }
 END_TEST
 
+#if XRIF_HAVE_ZLIB
 /// \test \ref xrif_decompress_zlib consumes complete trailers across input/output windows and rejects truncation.
 START_TEST( zlib_trailers )
 {
@@ -529,18 +530,27 @@ START_TEST( zlib_trailers )
 }
 END_TEST
 
+#endif
+
 /// Run production-library decoder boundary regressions.
 int main( void )
 {
     Suite *suite = suite_create( "decoder_bounds" );
     TCase *tests = tcase_create( "bounds" );
-    tcase_add_loop_test( tests, storage_matrix, 0, 36 );
-    tcase_add_loop_test( tests, codec_limits, 0, 4 );
-    tcase_add_loop_test( tests, truncated_streams, 0, 6 );
+    for( int codec = 0; codec < 6; ++codec )
+    {
+        if( ( codec == 4 && !XRIF_HAVE_ZSTD ) || ( codec == 5 && !XRIF_HAVE_ZLIB ) )
+            continue;
+        tcase_add_loop_test( tests, storage_matrix, codec * 6, ( codec + 1 ) * 6 );
+        tcase_add_loop_test( tests, truncated_streams, codec, codec + 1 );
+        tcase_add_loop_test( tests, header_lengths, codec, codec + 1 );
+    }
+    tcase_add_loop_test( tests, codec_limits, 0, XRIF_HAVE_ZSTD ? 4 : 3 );
     tcase_add_test( tests, original_lz4 );
-    tcase_add_loop_test( tests, header_lengths, 0, 6 );
     tcase_add_loop_test( tests, none_shortcut, 0, 2 );
+#if XRIF_HAVE_ZLIB
     tcase_add_loop_test( tests, zlib_trailers, 0, 2 );
+#endif
     suite_add_tcase( suite, tests );
     SRunner *runner = srunner_create( suite );
     srunner_run_all( runner, CK_NORMAL );

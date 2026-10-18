@@ -45,6 +45,8 @@ Offsets here are relative to the beginning of the eight-byte options area: byte 
 
 Remaining option bytes are unused. There is no additional method metadata in the header.
 
+Codec identifiers and header layouts are independent of build-time codec availability. LZ4/LZ4HC and FastLZ are bundled; zlib and Zstandard are optional. The generated `xrif_config.h` reports support through `XRIF_HAVE_ZLIB` and `XRIF_HAVE_ZSTD`. Header parsing can read metadata for a disabled codec, but selecting that codec or processing its payload returns `XRIF_ERROR_NOTIMPL`; compression-bound queries return zero. Do not substitute a different codec for the identifier stored in a file.
+
 ## Type and method identifiers
 
 | Type code | Element type | Bytes per element |
@@ -77,7 +79,7 @@ These are size/type identifiers; not every transform supports every element type
 | 200 | BYTEPACK_RENIBBLE |
 | 300 | BITPACK (known broken; not supported for reliable use) |
 
-The library's configuration shorthand `0` selects a default method; **it does not mean NONE**. Writers should serialize the configured method identifiers shown above.
+Use the named `XRIF_*_DEFAULT` constants for default methods; they alias actual method identifiers. Configuration setters report `XRIF_ERROR_BADARG` for numeric `0`. Processing dispatchers retain the legacy interpretation of `0` as a default method; **it does not mean NONE**. Writers should serialize the configured method identifiers shown above.
 
 ## Sizes, codec limits, and failure behavior
 

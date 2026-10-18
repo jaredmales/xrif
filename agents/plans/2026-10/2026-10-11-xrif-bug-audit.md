@@ -4,24 +4,34 @@ Audited commit: `bddd4beb8a798ec306c470584106a0937dbba1a0`.
 
 This audit found **17 reproducible findings: five P1, eleven P2, and one P3**. The most urgent issues are undersized allocations caused by integer overflow, a double-free on an allocation error path, missing buffer bounds checks, and data corruption with parallel pixel differencing. No library, build, or test sources were changed.
 
-## Follow-up — 2026-10-12
+## Follow-up — 2026-10-12 through 2026-10-18
 
 The original findings and reproductions below describe the audited commit and remain as historical evidence. The [checked-size/version-1 implementation record](2026-10-12-f01-checked-size-arithmetic.md) documents the subsequent repair, including the user-authorized move to a uint64_t payload length and the [two header layouts](../../../doc/header-format.md).
+
+**Current status: 15 findings fixed, two deferred (F08 and F12).** The user deferred the partially implemented development-only 32-/64-bit transforms on 2026-10-17. This does not defer or revert the completed checked-size and 64-bit header work. The completed fixes are committed in the 2026-10-18 checkpoint on `jrmales/audit-and-sizing-plan`; they have not been pushed.
 
 | Findings | Follow-up result |
 | --- | --- |
 | F01 | Checked geometry, padding, traversal extents/counters, and codec conversions; exact 64-bit metadata and overflow regression coverage |
-| F02 | Rejected allocations retain prior ownership/storage; failed-reallocation/delete regression passes under ASan |
-| F03 | Raw and reordered byte-capacity validation at active transform entry points; undersized-buffer regressions pass |
-| F04 | All codec adapters validate advertised source length against actual capacity before decoding |
+| F02 | F01 repaired release ordering; the [F02 implementation](2026-10-12-f02-allocation-failure-safety.md) adds the original owned compressed-buffer regression, 86 deterministic allocation/ownership checks, and correct constructor OOM reporting; focused ASan/UBSan checks pass, and the user's terminal run of the allocation suite passes with leak detection enabled and no leak diagnostics |
+| F03 | F01 repaired raw/reordered byte-capacity validation; the [F03 implementation](2026-10-12-f03-transform-buffer-capacities.md) adds 249 checks covering all 65 compiled transform entry points, independent short buffers, close boundaries, and pipeline behavior; ASan/UBSan/LeakSanitizer pass, and both weakened-guard negative controls fail as expected; no additional production guard changes were needed |
+| F04 | Completed. F01 repaired source-capacity validation, and F04 patched vendored FastLZ truncated-token reads. The [F04 record](2026-10-12-f04-decoder-source-bounds.md#all-codec-completion--2026-10-13) documents all-codec direct/dispatch/pipeline coverage, headers, limits, truncation, and decoder contracts: 543 focused checks pass; 114 new decoder checks and 44 FastLZ boundary checks are clean under ASan/UBSan/LeakSanitizer. Existing FastLZ compression alignment warnings remain separate |
 | F06 | Separate-buffer all-NONE encode/decode now copies the checked payload; both buffer modes tested |
 | F07 | Both header versions reconstruct validated raw size; fresh-handle header/payload round trips pass |
 | F14 | Byte operations/memcpy replace typed header accesses; unaligned header regressions pass |
 | F16 | NONE decompression and the all-NONE shortcut reject incomplete payloads |
-| F13 | Touched sizing/reorder paths now check null handles first; other configuration APIs remain open |
-| F05, F08–F12, F15, F17 | Remain open; no claim that their independent behavior is repaired |
+| F13 | Completed. Sizing/reorder guards from F01/F03 are joined by an early null check in `xrif_set_compress_direction`; the new configuration suite exercises null configuration, codec, and reorder entry points |
+| F05 | Completed. [F05 record](2026-10-17-f05-parallel-pixel-differencing.md): PIXEL0 now schedules independent planes while preserving each dependent scan. All 74 new checks pass with OpenMP enabled/disabled and under ASan/UBSan/LeakSanitizer; 617 focused checks and 12 existing pixel checks pass. The original code fails 42 new checks. ThreadSanitizer/OpenMP runtime limitations are recorded separately |
+| F08, F12 | Deferred by the user: development-only 32-bit BYTEPACK and full-range 32-/64-bit difference arithmetic remain unchanged |
+| F09 | Completed. Zlib option setters replace active compressors with freshly configured contexts, retain decompression contexts, and preserve the previous configuration on allocation/initialization failure |
+| F10 | Completed. Library targets supply enabled codec/OpenMP dependencies; zlib and Zstandard are independently optional (`AUTO`/`ON`/`OFF`). Installed C11/C++17 static/shared consumers pass across all codec combinations |
+| F11 | Completed. CTest registers actual target names, includes previously omitted suites and the ASCII fixture, and gates external-codec tests on build availability |
+| F15 | Completed. Invalid compression methods/directions return BADARG without changing live state; disabled codecs return NOTIMPL. Replacement contexts are initialized before old contexts are released |
+| F17 | Completed. Difference/reorder timing pairs are corrected, with independent timestamp, rate, and cached-metric regression checks |
 
-Verification includes 9,720 serial INT16 round trips, two boundary suites (11 checks each), selected four-worker OpenMP comparisons, OpenMP-disabled builds, and C11/C++17 static/shared consumers. Full CTest has seven passing targets and the existing stale target not run. ASan reports no new invalid access; UBSan still reports bundled FastLZ alignment accesses. LeakSanitizer and real 32-bit execution were unavailable. See the implementation record for exact limits and build workarounds.
+The [remaining-fixes implementation record](2026-10-17-remaining-audit-and-optional-codecs.md) documents F09–F11, F13, F15, and F17. Full CTest passes with both external codecs enabled (19 targets), zlib alone (19), Zstandard alone (16), both disabled (16), and AUTO with both unavailable and OpenMP disabled (16). Focused configuration tests pass under ASan/UBSan/LeakSanitizer. Separate remaining leads below are not included in the 17 numbered findings.
+
+F01 verification includes 9,720 serial INT16 round trips, two boundary suites (11 checks each), selected four-worker OpenMP comparisons, OpenMP-disabled builds, and C11/C++17 static/shared consumers. That full CTest run has seven passing targets and the existing stale target not run. ASan reports no new invalid access; UBSan still reports bundled FastLZ alignment accesses. LeakSanitizer and real 32-bit execution were unavailable for those runs. Later leak checks passed for the user's F02 allocation-suite run and the agent's F03 capacity-suite run outside the sandbox; see their implementation records for commands, results, and scope.
 
 ## Scope and validation
 
@@ -101,6 +111,12 @@ The decoder selects a source pointer but never compares `m_compressed_size` with
 
 **Fix:** Reject source lengths exceeding the selected buffer's actual capacity before calling any backend, and range-check conversions to codec integer sizes. This complements, rather than replaces, the caller's responsibility to verify the number of bytes read from a file or stream.
 
+**2026-10-12 follow-up:** The original LZ4 probe now returns `XRIF_ERROR_INSUFFICIENT_SIZE` (`-25`) without an ASan error. Review uncovered a separate P1 decoder overread in bundled `fastlz2_decompress` at `src/fastlz/fastlz.c:501`: an exact three-byte source `20 41 20`, with both advertised length and capacity equal to 3, ends with a match control byte whose missing offset is read out of bounds. Four UINT8 pixels, NONE differencing/reordering, FASTLZ compression, and separate compressed storage reproduce the one-byte ASan heap read through both `xrif_decompress_fastlz` and `xrif_decode`. The complete control `20 41 20 00` decodes to `AAAA`. At that point the parser bug remained open despite the correct XRIF capacity guard. See the [F04 plan](2026-10-12-f04-decoder-source-bounds.md) for the reproduction, targeted repair, and validation scope.
+
+**2026-10-13 repair:** Added offset-byte checks to both vendored FastLZ decoders and rejected undersized inputs before reading the level byte. The checks preserve complete terminal matches, unlike the overly strict checks in the currently open upstream [PR #12](https://github.com/ariya/FastLZ/pull/12). Direct FastLZ and XRIF decoding now reject the three-byte reproduction safely; the four-byte control still succeeds. The [implementation record](2026-10-12-f04-decoder-source-bounds.md#fastlz-implementation--2026-10-13) gives the exact scope, regression matrix, and sanitizer results.
+
+**2026-10-13 completion:** The remaining F04 work is complete. Two new decoder targets cover all six codecs, direct/dispatch/full decoding, both source modes, honest capacity shortages, padded destinations, codec integer limits, both header versions (including version-1 lengths above `UINT32_MAX`), selected stream truncations, and zlib trailer/window boundaries. Their 114 checks pass cleanly under ASan/UBSan/LeakSanitizer; all eight focused targets pass 543 checks. A temporary removal of the source-capacity guard reproduces the original LZ4 ASan overread in the new regression. Decoder contracts and buffer field documentation are now explicit. No further production guard change was needed; see the [completion record](2026-10-12-f04-decoder-source-bounds.md#all-codec-completion--2026-10-13) for validation limits and separate portability follow-up.
+
 ### F05 — Parallel PIXEL0 is not lossless
 
 **Location:** [src/xrif_difference_pixel0.c](../../../src/xrif_difference_pixel0.c), lines 133–144 and 319–330, with the same pattern for other integer widths.
@@ -110,6 +126,8 @@ Forward differencing reads an adjacent element that another thread may already h
 **Reproduce:** Probe `omp_pixel` creates a `4096 × 1` `INT16` frame with pixels `0..4095`, uses `omp_set_num_threads(4)`, and performs difference/undifference 100 times. With `m_omp_parallel=0`, all round trips match. With it set to 1, **100/100 differ** although both API calls return success.
 
 **Fix:** Keep each dependent pixel chain serial, parallelize independent frames/planes, or implement a correct parallel difference/scan algorithm with preserved boundary values. Add a round-trip test that actually enables multiple OpenMP workers.
+
+**2026-10-17 repair:** All eight typed PIXEL0 routines now parallelize independent width-by-height planes across depth and frames. The backward forward-difference scan and forward inverse scan remain serial within each plane, preserving the serial representation and plane reference pixels. The original four-worker probe now has zero failures in 100 repetitions per mode. A new 74-case suite covers every integer type, typed and dispatch entry points, independent forward/inverse expectations, mixed-mode encode/decode, exact extents, preflight failures, and 1/2/4-worker teams. It passes with and without OpenMP and under ASan/UBSan/LeakSanitizer; the original code fails 42 of its cases. PIXELL is included as a passing comparison without algorithm changes. See the [F05 implementation record](2026-10-17-f05-parallel-pixel-differencing.md) for the complete 617-check focused run, 12 additional existing pixel checks, compatibility checks, and the inconclusive ThreadSanitizer/libgomp result.
 
 ### F06 — All-NONE shortcut drops separate-buffer input/output
 
@@ -132,6 +150,8 @@ When all three methods are NONE, encode/decode bypass the copy stages regardless
 **Fix:** Reconstruct and validate all size-derived state through the same checked sizing routine used by `xrif_set_size`.
 
 ### F08 — 32-bit bytepack succeeds with an irreversible representation
+
+**2026-10-17 status:** Deferred at the user's request; this partially implemented development-only path is outside the current repair scope.
 
 **Location:** [src/xrif_reorder_bytepack.c](../../../src/xrif_reorder_bytepack.c), lines 229–232, 267–270, and 370–373.
 
@@ -174,6 +194,8 @@ CTest still registers `xrif_test_difference_pixel_whitenoise`, but the built tar
 **Fix:** Register existing targets using target names, remove the obsolete registration, and register the intended omitted suites with appropriate working directories/fixtures.
 
 ### F12 — Full-range 32-/64-bit differences have signed-overflow undefined behavior
+
+**2026-10-17 status:** Deferred at the user's request; full-range wide-integer arithmetic remains unsupported development work.
 
 **Location:** [src/xrif_difference_pixelL.c](../../../src/xrif_difference_pixelL.c), lines 210 and 463; equivalent signed additions/subtractions occur in the other 32-/64-bit difference implementations.
 

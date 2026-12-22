@@ -283,58 +283,39 @@ START_TEST (set_raw_noerrors)
 }
 END_TEST
 
-START_TEST (set_raw_errors)
+/// \test Rejected \ref xrif_set_raw attachments preserve owned storage in both buffer modes.
+START_TEST( set_raw_errors )
 {
-   //Verfiy that the raw buffer returns expected errors.
-   
-   xrif_error_t rv = xrif_set_raw(NULL,0,0);
-   ck_assert( rv == XRIF_ERROR_NULLPTR );
-   
-   xrif_handle hand;
-   
-   rv = xrif_initialize_handle(&hand);
-   
-   ck_assert( rv == XRIF_NOERROR );
-   
-   rv = xrif_set_size(&hand, 120,120,3,120, XRIF_TYPECODE_INT16);
-   
-   ck_assert( rv == XRIF_NOERROR );
- 
-   // Test case where buffer is not null, but size is 0
-   int16_t * buff = (uint16_t *) 10;
-   
-   rv = xrif_set_raw( &hand, buff, 0); 
-   
-   ck_assert( rv == XRIF_ERROR_INVALID_SIZE );
-   
-   buff = NULL;
-   
-   rv = xrif_set_raw( &hand, buff, 10); 
-   
-   ck_assert( rv == XRIF_ERROR_INVALID_SIZE );
-   
-   //--Now test errors on wrong sizes
-   //First do this with m_compress_on_raw == false
-   hand.m_compress_on_raw = 0;
-   
-   rv = xrif_set_raw( &hand, buff, 0.5*120*120*3*120*sizeof(int16_t));
-   
-   ck_assert( hand.m_own_raw == 0 );
-   ck_assert( hand.m_raw_buffer == (char *) buff );
-   ck_assert( hand.m_raw_buffer_size = 0.5*120*120*3*120*sizeof(int16_t) );
-   
-   ck_assert( rv == XRIF_ERROR_INSUFFICIENT_SIZE );
-   
-   //And then do this with m_compress_on_raw == true
-   hand.m_compress_on_raw = 1;
-   
-   rv = xrif_set_raw( &hand, buff,  0.5*120*120*3*120*sizeof(int16_t) );
-   
-   ck_assert( hand.m_own_raw == 0 );
-   ck_assert( hand.m_raw_buffer == (char *) buff );
-   ck_assert( hand.m_raw_buffer_size = 0.5*120*120*3*120*sizeof(int16_t)  );
-   
-   ck_assert( rv == XRIF_ERROR_INSUFFICIENT_SIZE );
+    ck_assert_int_eq( xrif_set_raw( NULL, NULL, 0 ), XRIF_ERROR_NULLPTR );
+    for( int on_raw = 0; on_raw <= 1; ++on_raw )
+    {
+        xrif_t handle;
+        ck_assert_int_eq( xrif_new( &handle ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_set_size( handle, 4, 1, 1, 1, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
+        handle->m_compress_on_raw = on_raw;
+        ck_assert_int_eq( xrif_allocate_raw( handle ), XRIF_NOERROR );
+        char  *buffer   = handle->m_raw_buffer;
+        size_t capacity = handle->m_raw_buffer_size;
+        char   byte     = 0;
+        memset( buffer, 0x5a, capacity );
+
+        void        *candidates[] = { &byte, NULL, NULL, &byte };
+        size_t       sizes[]      = { 0, 1, 0, sizeof( byte ) };
+        xrif_error_t errors[]     = { XRIF_ERROR_INVALID_SIZE,
+                                      XRIF_ERROR_INVALID_SIZE,
+                                      XRIF_ERROR_INSUFFICIENT_SIZE,
+                                      XRIF_ERROR_INSUFFICIENT_SIZE };
+        for( size_t i = 0; i < sizeof( candidates ) / sizeof( candidates[0] ); ++i )
+        {
+            ck_assert_int_eq( xrif_set_raw( handle, candidates[i], sizes[i] ), errors[i] );
+            ck_assert_ptr_eq( handle->m_raw_buffer, buffer );
+            ck_assert( handle->m_raw_buffer_size == capacity );
+            ck_assert_int_eq( handle->m_own_raw, 1 );
+            for( size_t j = 0; j < capacity; ++j )
+                ck_assert_int_eq( (unsigned char)buffer[j], 0x5a );
+        }
+        ck_assert_int_eq( xrif_delete( handle ), XRIF_NOERROR );
+    }
 }
 END_TEST
 
@@ -488,6 +469,15 @@ END_TEST
 
 //-------------------------------------------------------------------
 
+/// Read little-endian fields in assertions without alignment or host-endian assumptions.
+static uint64_t header_uint( const char *header, size_t offset, size_t bytes )
+{
+    uint64_t value = 0;
+    for( size_t i = 0; i < bytes; ++i )
+        value |= (uint64_t)(unsigned char)header[offset + i] << ( 8 * i );
+    return value;
+}
+
 START_TEST (header_write)
 {
    //This test verifies that header fields are correctly populated
@@ -513,22 +503,22 @@ START_TEST (header_write)
    ck_assert( header[1] == 'r' );
    ck_assert( header[2] == 'i' );
    ck_assert( header[3] == 'f' );
- 
-   ck_assert( *((uint32_t *) &header[4]) == XRIF_VERSION);   
-   ck_assert( *((uint32_t *) &header[8]) == XRIF_HEADER_SIZE); 
-   ck_assert( *((uint32_t *) &header[12]) == hand.m_width);
-   ck_assert( *((uint32_t *) &header[16]) == hand.m_height);
-   ck_assert( *((uint32_t *) &header[20]) == hand.m_depth);
-   ck_assert( *((uint32_t *) &header[24]) == hand.m_frames);
-   ck_assert( *((uint16_t *) &header[28]) == hand.m_type_code);
-   ck_assert( *((uint16_t *) &header[30]) == hand.m_difference_method);
-   ck_assert( *((uint16_t *) &header[32]) == hand.m_reorder_method);
-   ck_assert( *((uint16_t *) &header[34]) == hand.m_compress_method);
-   ck_assert( *((uint32_t *) &header[36]) == hand.m_compressed_size);
-   ck_assert( *((uint16_t *) &header[40]) == hand.m_lz4_acceleration);
-   ck_assert( *((uint16_t *) &header[42]) == 0);
-   ck_assert( *((uint16_t *) &header[44]) == 0);
-   ck_assert( *((uint16_t *) &header[46]) == 0);
+
+   ck_assert( header_uint( header, 4, 4 ) == XRIF_VERSION );
+   ck_assert( header_uint( header, 8, 4 ) == XRIF_HEADER_SIZE );
+   ck_assert( header_uint( header, 12, 4 ) == (uint64_t)hand.m_width );
+   ck_assert( header_uint( header, 16, 4 ) == (uint64_t)hand.m_height );
+   ck_assert( header_uint( header, 20, 4 ) == (uint64_t)hand.m_depth );
+   ck_assert( header_uint( header, 24, 4 ) == (uint64_t)hand.m_frames );
+   ck_assert( header_uint( header, 28, 2 ) == (uint64_t)hand.m_type_code );
+   ck_assert( header_uint( header, 30, 2 ) == (uint64_t)hand.m_difference_method );
+   ck_assert( header_uint( header, 32, 2 ) == (uint64_t)hand.m_reorder_method );
+   ck_assert( header_uint( header, 34, 2 ) == (uint64_t)hand.m_compress_method );
+   ck_assert( header_uint( header, 40, 8 ) == (uint64_t)hand.m_compressed_size );
+   ck_assert( header_uint( header, 48, 2 ) == (uint64_t)hand.m_lz4_acceleration );
+   ck_assert( header_uint( header, 50, 2 ) == 0 );
+   ck_assert( header_uint( header, 52, 2 ) == 0 );
+   ck_assert( header_uint( header, 54, 2 ) == 0 );
 }
 END_TEST
 
@@ -565,22 +555,22 @@ START_TEST (header_write_lz4hc)
    ck_assert( header[1] == 'r' );
    ck_assert( header[2] == 'i' );
    ck_assert( header[3] == 'f' );
- 
-   ck_assert( *((uint32_t *) &header[4]) == XRIF_VERSION);   
-   ck_assert( *((uint32_t *) &header[8]) == XRIF_HEADER_SIZE); 
-   ck_assert( *((uint32_t *) &header[12]) == hand.m_width);
-   ck_assert( *((uint32_t *) &header[16]) == hand.m_height);
-   ck_assert( *((uint32_t *) &header[20]) == hand.m_depth);
-   ck_assert( *((uint32_t *) &header[24]) == hand.m_frames);
-   ck_assert( *((uint16_t *) &header[28]) == hand.m_type_code);
-   ck_assert( *((uint16_t *) &header[30]) == hand.m_difference_method);
-   ck_assert( *((uint16_t *) &header[32]) == hand.m_reorder_method);
-   ck_assert( *((uint16_t *) &header[34]) == hand.m_compress_method);
-   ck_assert( *((uint32_t *) &header[36]) == hand.m_compressed_size);
-   ck_assert( *((uint16_t *) &header[40]) == hand.m_lz4hc_level);
-   ck_assert( *((uint16_t *) &header[42]) == 0);
-   ck_assert( *((uint16_t *) &header[44]) == 0);
-   ck_assert( *((uint16_t *) &header[46]) == 0);
+
+   ck_assert( header_uint( header, 4, 4 ) == XRIF_VERSION );
+   ck_assert( header_uint( header, 8, 4 ) == XRIF_HEADER_SIZE );
+   ck_assert( header_uint( header, 12, 4 ) == (uint64_t)hand.m_width );
+   ck_assert( header_uint( header, 16, 4 ) == (uint64_t)hand.m_height );
+   ck_assert( header_uint( header, 20, 4 ) == (uint64_t)hand.m_depth );
+   ck_assert( header_uint( header, 24, 4 ) == (uint64_t)hand.m_frames );
+   ck_assert( header_uint( header, 28, 2 ) == (uint64_t)hand.m_type_code );
+   ck_assert( header_uint( header, 30, 2 ) == (uint64_t)hand.m_difference_method );
+   ck_assert( header_uint( header, 32, 2 ) == (uint64_t)hand.m_reorder_method );
+   ck_assert( header_uint( header, 34, 2 ) == (uint64_t)hand.m_compress_method );
+   ck_assert( header_uint( header, 40, 8 ) == (uint64_t)hand.m_compressed_size );
+   ck_assert( header_uint( header, 48, 2 ) == (uint64_t)hand.m_lz4hc_level );
+   ck_assert( header_uint( header, 50, 2 ) == 0 );
+   ck_assert( header_uint( header, 52, 2 ) == 0 );
+   ck_assert( header_uint( header, 54, 2 ) == 0 );
 }
 END_TEST
 
@@ -617,22 +607,22 @@ START_TEST (header_write_fastlz)
    ck_assert( header[1] == 'r' );
    ck_assert( header[2] == 'i' );
    ck_assert( header[3] == 'f' );
- 
-   ck_assert( *((uint32_t *) &header[4]) == XRIF_VERSION);   
-   ck_assert( *((uint32_t *) &header[8]) == XRIF_HEADER_SIZE); 
-   ck_assert( *((uint32_t *) &header[12]) == hand.m_width);
-   ck_assert( *((uint32_t *) &header[16]) == hand.m_height);
-   ck_assert( *((uint32_t *) &header[20]) == hand.m_depth);
-   ck_assert( *((uint32_t *) &header[24]) == hand.m_frames);
-   ck_assert( *((uint16_t *) &header[28]) == hand.m_type_code);
-   ck_assert( *((uint16_t *) &header[30]) == hand.m_difference_method);
-   ck_assert( *((uint16_t *) &header[32]) == hand.m_reorder_method);
-   ck_assert( *((uint16_t *) &header[34]) == hand.m_compress_method);
-   ck_assert( *((uint32_t *) &header[36]) == hand.m_compressed_size);
-   ck_assert( *((uint16_t *) &header[40]) == hand.m_fastlz_level);
-   ck_assert( *((uint16_t *) &header[42]) == 0);
-   ck_assert( *((uint16_t *) &header[44]) == 0);
-   ck_assert( *((uint16_t *) &header[46]) == 0);
+
+   ck_assert( header_uint( header, 4, 4 ) == XRIF_VERSION );
+   ck_assert( header_uint( header, 8, 4 ) == XRIF_HEADER_SIZE );
+   ck_assert( header_uint( header, 12, 4 ) == (uint64_t)hand.m_width );
+   ck_assert( header_uint( header, 16, 4 ) == (uint64_t)hand.m_height );
+   ck_assert( header_uint( header, 20, 4 ) == (uint64_t)hand.m_depth );
+   ck_assert( header_uint( header, 24, 4 ) == (uint64_t)hand.m_frames );
+   ck_assert( header_uint( header, 28, 2 ) == (uint64_t)hand.m_type_code );
+   ck_assert( header_uint( header, 30, 2 ) == (uint64_t)hand.m_difference_method );
+   ck_assert( header_uint( header, 32, 2 ) == (uint64_t)hand.m_reorder_method );
+   ck_assert( header_uint( header, 34, 2 ) == (uint64_t)hand.m_compress_method );
+   ck_assert( header_uint( header, 40, 8 ) == (uint64_t)hand.m_compressed_size );
+   ck_assert( header_uint( header, 48, 2 ) == (uint64_t)hand.m_fastlz_level );
+   ck_assert( header_uint( header, 50, 2 ) == 0 );
+   ck_assert( header_uint( header, 52, 2 ) == 0 );
+   ck_assert( header_uint( header, 54, 2 ) == 0 );
 }
 END_TEST
 
@@ -649,15 +639,11 @@ START_TEST (header_write_zstd)
       
    ck_assert( rv == XRIF_NOERROR );
    
-   hand.m_compressed_size = 256; 
-   
-   rv = xrif_set_compress_method(&hand, XRIF_COMPRESS_ZSTD);
+   hand.m_compressed_size = 256;
 
-   ck_assert( rv == XRIF_NOERROR );
-
-   rv = xrif_set_zstd_level(&hand, -56789);
-
-   ck_assert( rv == XRIF_NOERROR );
+   /* Header metadata does not require this build to provide the payload codec. */
+   hand.m_compress_method = XRIF_COMPRESS_ZSTD;
+   hand.m_zstd_level      = -56789;
 
    char header[XRIF_HEADER_SIZE];
    
@@ -669,21 +655,21 @@ START_TEST (header_write_zstd)
    ck_assert( header[1] == 'r' );
    ck_assert( header[2] == 'i' );
    ck_assert( header[3] == 'f' );
- 
-   ck_assert( *((uint32_t *) &header[4]) == XRIF_VERSION);   
-   ck_assert( *((uint32_t *) &header[8]) == XRIF_HEADER_SIZE); 
-   ck_assert( *((uint32_t *) &header[12]) == hand.m_width);
-   ck_assert( *((uint32_t *) &header[16]) == hand.m_height);
-   ck_assert( *((uint32_t *) &header[20]) == hand.m_depth);
-   ck_assert( *((uint32_t *) &header[24]) == hand.m_frames);
-   ck_assert( *((uint16_t *) &header[28]) == hand.m_type_code);
-   ck_assert( *((uint16_t *) &header[30]) == hand.m_difference_method);
-   ck_assert( *((uint16_t *) &header[32]) == hand.m_reorder_method);
-   ck_assert( *((uint16_t *) &header[34]) == hand.m_compress_method);
-   ck_assert( *((uint32_t *) &header[36]) == hand.m_compressed_size);
-   ck_assert( *((int32_t *) &header[40]) == hand.m_zstd_level);
-   ck_assert( *((uint16_t *) &header[44]) == 0);
-   ck_assert( *((uint16_t *) &header[46]) == 0);
+
+   ck_assert( header_uint( header, 4, 4 ) == XRIF_VERSION );
+   ck_assert( header_uint( header, 8, 4 ) == XRIF_HEADER_SIZE );
+   ck_assert( header_uint( header, 12, 4 ) == (uint64_t)hand.m_width );
+   ck_assert( header_uint( header, 16, 4 ) == (uint64_t)hand.m_height );
+   ck_assert( header_uint( header, 20, 4 ) == (uint64_t)hand.m_depth );
+   ck_assert( header_uint( header, 24, 4 ) == (uint64_t)hand.m_frames );
+   ck_assert( header_uint( header, 28, 2 ) == (uint64_t)hand.m_type_code );
+   ck_assert( header_uint( header, 30, 2 ) == (uint64_t)hand.m_difference_method );
+   ck_assert( header_uint( header, 32, 2 ) == (uint64_t)hand.m_reorder_method );
+   ck_assert( header_uint( header, 34, 2 ) == (uint64_t)hand.m_compress_method );
+   ck_assert( header_uint( header, 40, 8 ) == (uint64_t)hand.m_compressed_size );
+   ck_assert( (int32_t)header_uint( header, 48, 4 ) == hand.m_zstd_level );
+   ck_assert( header_uint( header, 52, 2 ) == 0 );
+   ck_assert( header_uint( header, 54, 2 ) == 0 );
 }
 END_TEST
 
@@ -700,19 +686,11 @@ START_TEST (header_write_zlib)
       
    ck_assert( rv == XRIF_NOERROR );
    
-   hand.m_compressed_size = 256; 
-   
-   rv = xrif_set_compress_method(&hand, XRIF_COMPRESS_ZLIB);
+   hand.m_compressed_size = 256;
 
-   ck_assert( rv == XRIF_NOERROR );
-
-   rv = xrif_set_zlib_level(&hand, 6);
-
-   ck_assert( rv == XRIF_NOERROR );
-
-   rv = xrif_set_zlib_strategy(&hand, 3);
-
-   ck_assert( rv == XRIF_NOERROR );
+   hand.m_compress_method = XRIF_COMPRESS_ZLIB;
+   hand.m_zlib_level      = 6;
+   hand.m_zlib_strategy   = 3;
 
    char header[XRIF_HEADER_SIZE];
    
@@ -724,21 +702,23 @@ START_TEST (header_write_zlib)
    ck_assert( header[1] == 'r' );
    ck_assert( header[2] == 'i' );
    ck_assert( header[3] == 'f' );
- 
-   ck_assert( *((uint32_t *) &header[4]) == XRIF_VERSION);   
-   ck_assert( *((uint32_t *) &header[8]) == XRIF_HEADER_SIZE); 
-   ck_assert( *((uint32_t *) &header[12]) == hand.m_width);
-   ck_assert( *((uint32_t *) &header[16]) == hand.m_height);
-   ck_assert( *((uint32_t *) &header[20]) == hand.m_depth);
-   ck_assert( *((uint32_t *) &header[24]) == hand.m_frames);
-   ck_assert( *((uint16_t *) &header[28]) == hand.m_type_code);
-   ck_assert( *((uint16_t *) &header[30]) == hand.m_difference_method);
-   ck_assert( *((uint16_t *) &header[32]) == hand.m_reorder_method);
-   ck_assert( *((uint16_t *) &header[34]) == hand.m_compress_method);
-   ck_assert( *((uint32_t *) &header[36]) == hand.m_compressed_size);
-   ck_assert( *((int32_t *) &header[40]) == hand.m_zstd_level);
-   ck_assert( *((uint16_t *) &header[44]) == 0);
-   ck_assert( *((uint16_t *) &header[46]) == 0);
+
+   ck_assert( header_uint( header, 4, 4 ) == XRIF_VERSION );
+   ck_assert( header_uint( header, 8, 4 ) == XRIF_HEADER_SIZE );
+   ck_assert( header_uint( header, 12, 4 ) == (uint64_t)hand.m_width );
+   ck_assert( header_uint( header, 16, 4 ) == (uint64_t)hand.m_height );
+   ck_assert( header_uint( header, 20, 4 ) == (uint64_t)hand.m_depth );
+   ck_assert( header_uint( header, 24, 4 ) == (uint64_t)hand.m_frames );
+   ck_assert( header_uint( header, 28, 2 ) == (uint64_t)hand.m_type_code );
+   ck_assert( header_uint( header, 30, 2 ) == (uint64_t)hand.m_difference_method );
+   ck_assert( header_uint( header, 32, 2 ) == (uint64_t)hand.m_reorder_method );
+   ck_assert( header_uint( header, 34, 2 ) == (uint64_t)hand.m_compress_method );
+   ck_assert( header_uint( header, 40, 8 ) == (uint64_t)hand.m_compressed_size );
+   ck_assert( header_uint( header, 48, 1 ) == (uint64_t)hand.m_zlib_level );
+   ck_assert( header_uint( header, 49, 1 ) == (uint64_t)hand.m_zlib_strategy );
+   ck_assert( header_uint( header, 50, 2 ) == 0 );
+   ck_assert( header_uint( header, 52, 2 ) == 0 );
+   ck_assert( header_uint( header, 54, 2 ) == 0 );
 }
 END_TEST
 
@@ -826,7 +806,7 @@ Suite * initandalloc_suite(void)
     tcase_add_test(tc_core, setup_nullptr );
     tcase_add_test(tc_core, allocate_raw_noerrors);
     tcase_add_test(tc_core, set_raw_noerrors);
-    tcase_add_test(tc_core, set_raw_noerrors);
+    tcase_add_test( tc_core, set_raw_errors );
     tcase_add_test(tc_core, set_reordered_noerrors);
     tcase_add_test(tc_core, set_reordered_errors);
     tcase_add_test(tc_core, set_compressed_noerrors);
@@ -850,6 +830,7 @@ Suite * headerformat_suite(void)
     tcase_add_test(tc_core, header_write_lz4hc );
     tcase_add_test(tc_core, header_write_fastlz );
     tcase_add_test(tc_core, header_write_zstd );
+    tcase_add_test( tc_core, header_write_zlib );
     tcase_add_test(tc_core, header_read );
     suite_add_tcase(s, tc_core);
 

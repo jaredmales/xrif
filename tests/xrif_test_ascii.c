@@ -105,6 +105,7 @@ START_TEST (ascii_pixel_none_lz4_xrif_h)
    char fname[] = "../src/xrif.h";
 
    FILE * fp = fopen(fname ,"rb");
+   ck_assert_ptr_nonnull( fp );
    //get size.
    struct stat stbuf;
  
@@ -126,13 +127,14 @@ START_TEST (ascii_pixel_none_lz4_xrif_h)
                
    rv = fread(hand->m_raw_buffer, 1, sz, fp);
    ck_assert( rv == sz );
-              
+   ck_assert_int_eq( fclose( fp ), 0 );
+
    int8_t * compbuff = (int8_t *) malloc( hand->m_width*hand->m_height*hand->m_frames*sizeof(int8_t));
    memcpy(compbuff, hand->m_raw_buffer, hand->m_width*hand->m_height*hand->m_frames*sizeof(int8_t));
-            
-   xrif_encode(hand);
-   xrif_decode(hand);
-               
+
+   ck_assert_int_eq( xrif_encode( hand ), XRIF_NOERROR );
+   ck_assert_int_eq( xrif_decode( hand ), XRIF_NOERROR );
+
    int neq = 0;
    for( size_t i = 0 ; i < hand->m_width*hand->m_height*hand->m_frames ; ++i ) 
    {

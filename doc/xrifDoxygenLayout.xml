@@ -4,6 +4,7 @@
     <tab type="mainpage" visible="no" title="Home"/>
     <tab type="modules" visible="yes" url="index.html" title="User's Guide" intro=""/>
     <tab type="pages" visible="yes" title="" intro=""/>
+    <tab type="user" visible="yes" title="Coverage" url="@ref testing_coverage"/>
     <tab type="namespaces" visible="yes" title="">
       <tab type="namespacelist" visible="yes" title="" intro=""/>
       <tab type="namespacemembers" visible="yes" title="" intro=""/>

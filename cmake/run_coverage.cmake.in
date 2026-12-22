@@ -1,0 +1,63 @@
+cmake_minimum_required(VERSION 3.12)
+
+set(source_root [==[@PROJECT_SOURCE_DIR@]==])
+set(binary_root [==[@PROJECT_BINARY_DIR@]==])
+set(coverage_build [==[@XRIF_COVERAGE_BUILD_DIR@]==])
+set(report_dir [==[@XRIF_COVERAGE_REPORT_DIR@]==])
+set(lcov [==[@XRIF_LCOV_EXECUTABLE@]==])
+set(gcov [==[@XRIF_GCOV_EXECUTABLE@]==])
+set(genhtml [==[@XRIF_GENHTML_EXECUTABLE@]==])
+
+# Stop on failed configuration, builds, tests, captures, or record validation.
+function(coverage_run)
+    execute_process(COMMAND ${ARGV} WORKING_DIRECTORY "${coverage_build}" RESULT_VARIABLE result)
+    if(NOT result STREQUAL "0")
+        message(FATAL_ERROR "Coverage command failed (${result}): ${ARGV}")
+    endif()
+endfunction()
+
+# Recreate the private tree so disabled sources and old compiler counters cannot leak in.
+file(REMOVE_RECURSE "${coverage_build}")
+file(MAKE_DIRECTORY "${coverage_build}")
+coverage_run("@CMAKE_COMMAND@" -G "@CMAKE_GENERATOR@"
+    -C "${binary_root}/coverage_cache.cmake" "${source_root}")
+coverage_run("@CMAKE_COMMAND@" --build "${coverage_build}" --config Debug
+    --parallel "@XRIF_COVERAGE_JOBS@")
+coverage_run("${lcov}" --directory "${coverage_build}" --zerocounters)
+coverage_run("${lcov}" --gcov-tool "${gcov}" --directory "${coverage_build}"
+    --capture --initial --output-file "${binary_root}/coverage_baseline.info")
+# Check normally forks; each successful child exits normally and flushes gcov counters.
+coverage_run("@CMAKE_CTEST_COMMAND@" -C Debug --output-on-failure --parallel 1
+    --timeout "@XRIF_COVERAGE_TEST_TIMEOUT@")
+coverage_run("${lcov}" --gcov-tool "${gcov}" --directory "${coverage_build}"
+    --capture --output-file "${binary_root}/coverage_runtime.info")
+coverage_run("${lcov}" --add-tracefile "${binary_root}/coverage_baseline.info"
+    --add-tracefile "${binary_root}/coverage_runtime.info"
+    --output-file "${binary_root}/coverage.info")
+coverage_run("${lcov}" --extract "${binary_root}/coverage.info" "${source_root}/src/*"
+    --output-file "${binary_root}/coverage_project.info")
+coverage_run("${lcov}" --remove "${binary_root}/coverage_project.info"
+    "${source_root}/src/lz4/*" "${source_root}/src/fastlz/*" "${source_root}/src/lupgen/*"
+    "${source_root}/src/*.inc" --ignore-errors unused,unused
+    --output-file "${binary_root}/coverage_filtered.info")
+coverage_run("@CMAKE_COMMAND@" "-DTRACEFILE=${binary_root}/coverage_filtered.info"
+    "-DSOURCE_ROOT=${source_root}" "-DMANIFEST=${coverage_build}/coverage_expected_sources.txt"
+    -P "${source_root}/cmake/verify_coverage_records.cmake")
+
+# Publish only after successful generation, retaining any previous report on failure.
+set(staged_report "${binary_root}/coverage-html")
+file(REMOVE_RECURSE "${staged_report}")
+coverage_run("${genhtml}" "${binary_root}/coverage_filtered.info"
+    --output-directory "${staged_report}" --title XRIF --prefix "${source_root}" --legend)
+# Keep genhtml's complete base stylesheet, then apply the mxlib-derived theme.
+file(READ "${staged_report}/gcov.css" base_css)
+file(READ "${source_root}/tests/coverage/gcov.css" theme_css)
+file(WRITE "${staged_report}/gcov.css"
+    "@import url(\"../doxygen-awesome.css\");\n${base_css}\n${theme_css}")
+file(REMOVE_RECURSE "${report_dir}")
+get_filename_component(html_dir "${report_dir}" DIRECTORY)
+file(MAKE_DIRECTORY "${html_dir}")
+configure_file("${source_root}/doc/doxygen-awesome-css/doxygen-awesome.css"
+    "${html_dir}/doxygen-awesome.css" COPYONLY)
+file(RENAME "${staged_report}" "${report_dir}")
+message(STATUS "XRIF coverage report: ${report_dir}/index.html")

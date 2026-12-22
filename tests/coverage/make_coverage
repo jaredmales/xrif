@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Configure the default build tree, then generate documentation and coverage.
+repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+cmake -B "${repo_dir}/_build" "${repo_dir}"
+cmake --build "${repo_dir}/_build" --target coverage

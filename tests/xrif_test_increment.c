@@ -187,6 +187,7 @@ START_TEST (encode_pixel0_none_fastlz_int16_inc)
 }
 END_TEST;
 
+#if XRIF_HAVE_ZSTD
 /** Verify full encode/decode for incrementing int16_t values for pixel0 / none / zstd
   * \anchor encode_pixel0_none_zstd_int16_inc
   */
@@ -203,7 +204,9 @@ START_TEST (encode_pixel0_none_zstd_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
+#if XRIF_HAVE_ZLIB
 /** Verify full encode/decode for incrementing int16_t values for pixel0 / none / zlib
   * \anchor encode_pixel0_none_zlib_int16_inc
   */
@@ -220,6 +223,7 @@ START_TEST (encode_pixel0_none_zlib_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
 //***************************************************************//
 //     pixelL - none  //
@@ -293,6 +297,7 @@ START_TEST (encode_pixelL_none_fastlz_int16_inc)
 }
 END_TEST;
 
+#if XRIF_HAVE_ZSTD
 /** Verify full encode/decode for incrementing int16_t values for pixelL / none / zstd
   * \anchor encode_pixelL_none_zstd_int16_inc
   */
@@ -309,7 +314,9 @@ START_TEST (encode_pixelL_none_zstd_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
+#if XRIF_HAVE_ZLIB
 /** Verify full encode/decode for incrementing int16_t values for pixelL / none / zlib
   * \anchor encode_pixelL_none_zlib_int16_inc
   */
@@ -326,6 +333,7 @@ START_TEST (encode_pixelL_none_zlib_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
 //***************************************************************//
 //     previous - bytepack  //
@@ -393,6 +401,7 @@ START_TEST (encode_previous_bytepack_fastlz_int16_inc)
 }
 END_TEST;
 
+#if XRIF_HAVE_ZSTD
 /** Verify full encode/decode for incrementing int16_t values for previous / bytepack / zstd
   * \anchor encode_previous_bytepack_zstd_int16_inc
   */
@@ -409,7 +418,9 @@ START_TEST (encode_previous_bytepack_zstd_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
+#if XRIF_HAVE_ZLIB
 /** Verify full encode/decode for incrementing int16_t values for previous / bytepack / zlib
   * \anchor encode_previous_bytepack_zlib_int16_inc
   */
@@ -426,6 +437,7 @@ START_TEST (encode_previous_bytepack_zlib_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
 /** Verify full encode/decode for incrementing int16_t values for first / bytepack / LZ4
   * \anchor encode_first_bytepack_lz4_int16_inc
@@ -478,6 +490,7 @@ START_TEST (encode_first_bytepack_fastlz_int16_inc)
 }
 END_TEST;
 
+#if XRIF_HAVE_ZSTD
 /** Verify full encode/decode for incrementing int16_t values for first / bytepack / zstd
   * \anchor encode_first_bytepack_zstd_int16_inc
   */
@@ -494,7 +507,9 @@ START_TEST (encode_first_bytepack_zstd_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
+#if XRIF_HAVE_ZLIB
 /** Verify full encode/decode for incrementing int16_t values for first / bytepack / zlib
   * \anchor encode_first_bytepack_zlib_int16_inc
   */
@@ -511,6 +526,7 @@ START_TEST (encode_first_bytepack_zlib_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
 //***************************************************************//
 //     pixel0 - bytepack  //
@@ -584,6 +600,7 @@ START_TEST (encode_pixel0_bytepack_fastlz_int16_inc)
 }
 END_TEST;
 
+#if XRIF_HAVE_ZSTD
 /** Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack / zstd
   * \anchor encode_pixel0_bytepack_zstd_int16_inc
   */
@@ -600,8 +617,9 @@ START_TEST (encode_pixel0_bytepack_zstd_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
-
+#if XRIF_HAVE_ZLIB
 /** Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack / zlib
   * \anchor encode_pixel0_bytepack_zlib_int16_inc
   */
@@ -618,6 +636,7 @@ START_TEST (encode_pixel0_bytepack_zlib_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
 /** Verify full encode/decode for incrementing int16_t values for pixelL / bytepack / LZ4
   * \anchor encode_pixelL_bytepack_lz4_int16_inc
@@ -670,6 +689,7 @@ START_TEST (encode_pixelL_bytepack_fastlz_int16_inc)
 }
 END_TEST;
 
+#if XRIF_HAVE_ZSTD
 /** Verify full encode/decode for incrementing int16_t values for pixelL / bytepack / zstd
   * \anchor encode_pixelL_bytepack_zstd_int16_inc
   */
@@ -686,8 +706,9 @@ START_TEST (encode_pixelL_bytepack_zstd_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
-
+#if XRIF_HAVE_ZLIB
 /** Verify full encode/decode for incrementing int16_t values for pixelL / bytepack / zlib
   * \anchor encode_pixelL_bytepack_zlib_int16_inc
   */
@@ -704,6 +725,7 @@ START_TEST (encode_pixelL_bytepack_zlib_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
 /** Verify full encode/decode for incrementing int16_t values for previous / bytepack-renibble / LZ4
   * \anchor encode_previous_bytepack_renibble_lz4_int16_inc
@@ -756,6 +778,7 @@ START_TEST (encode_previous_bytepack_renibble_fastlz_int16_inc)
 }
 END_TEST;
 
+#if XRIF_HAVE_ZSTD
 /** Verify full encode/decode for incrementing int16_t values for previous / bytepack-renibble / zstd
   * \anchor encode_previous_bytepack_renibble_zstd_int16_inc
   */
@@ -772,7 +795,9 @@ START_TEST (encode_previous_bytepack_renibble_zstd_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
+#if XRIF_HAVE_ZLIB
 /** Verify full encode/decode for incrementing int16_t values for previous / bytepack-renibble / zlib
   * \anchor encode_previous_bytepack_renibble_zlib_int16_inc
   */
@@ -789,6 +814,7 @@ START_TEST (encode_previous_bytepack_renibble_zlib_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
 /** Verify full encode/decode for incrementing int16_t values for first / bytepack-renibble / LZ4
   * \anchor encode_first_bytepack_renibble_lz4_int16_inc
@@ -841,6 +867,7 @@ START_TEST (encode_first_bytepack_renibble_fastlz_int16_inc)
 }
 END_TEST;
 
+#if XRIF_HAVE_ZSTD
 /** Verify full encode/decode for incrementing int16_t values for first / bytepack-renibble / zstd
   * \anchor encode_first_bytepack_renibble_zstd_int16_inc
   */
@@ -857,7 +884,9 @@ START_TEST (encode_first_bytepack_renibble_zstd_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
+#if XRIF_HAVE_ZLIB
 /** Verify full encode/decode for incrementing int16_t values for first / bytepack-renibble / zlib
   * \anchor encode_first_bytepack_renibble_zlib_int16_inc
   */
@@ -874,6 +903,7 @@ START_TEST (encode_first_bytepack_renibble_zlib_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
 /** Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack-renibble / LZ4
   * \anchor encode_pixel0_bytepack_renibble_lz4_int16_inc
@@ -926,6 +956,7 @@ START_TEST (encode_pixel0_bytepack_renibble_fastlz_int16_inc)
 }
 END_TEST;
 
+#if XRIF_HAVE_ZSTD
 /** Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack-renibble / zstd
   * \anchor encode_pixel0_bytepack_renibble_zstd_int16_inc
   */
@@ -942,7 +973,9 @@ START_TEST (encode_pixel0_bytepack_renibble_zstd_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
+#if XRIF_HAVE_ZLIB
 /** Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack-renibble / zlib
   * \anchor encode_pixel0_bytepack_renibble_zlib_int16_inc
   */
@@ -959,6 +992,7 @@ START_TEST (encode_pixel0_bytepack_renibble_zlib_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
 /** Verify full encode/decode for incrementing int16_t values for pixelL / bytepack-renibble / LZ4
   * \anchor encode_pixelL_bytepack_renibble_lz4_int16_inc
@@ -1011,6 +1045,7 @@ START_TEST (encode_pixelL_bytepack_renibble_fastlz_int16_inc)
 }
 END_TEST;
 
+#if XRIF_HAVE_ZSTD
 /** Verify full encode/decode for incrementing int16_t values for pixelL / bytepack-renibble / zstd
   * \anchor encode_pixelL_bytepack_renibble_zstd_int16_inc
   */
@@ -1027,7 +1062,9 @@ START_TEST (encode_pixelL_bytepack_renibble_zstd_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
+#if XRIF_HAVE_ZLIB
 /** Verify full encode/decode for incrementing int16_t values for pixelL / bytepack-renibble / zlib
   * \anchor encode_pixelL_bytepack_renibble_zlib_int16_inc
   */
@@ -1044,6 +1081,7 @@ START_TEST (encode_pixelL_bytepack_renibble_zlib_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
 /** Verify full encode/decode for incrementing int16_t values for previous / bitpack / LZ4
   * \anchor encode_previous_bitpack_lz4_int16_inc
@@ -1096,6 +1134,7 @@ START_TEST (encode_previous_bitpack_fastlz_int16_inc)
 }
 END_TEST;
 
+#if XRIF_HAVE_ZSTD
 /** Verify full encode/decode for incrementing int16_t values for previous / bitpack / zstd
   * \anchor encode_previous_bitpack_zstd_int16_inc
   */
@@ -1112,7 +1151,9 @@ START_TEST (encode_previous_bitpack_zstd_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
+#if XRIF_HAVE_ZLIB
 /** Verify full encode/decode for incrementing int16_t values for previous / bitpack / zlib
   * \anchor encode_previous_bitpack_zlib_int16_inc
   */
@@ -1129,6 +1170,7 @@ START_TEST (encode_previous_bitpack_zlib_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
 /** Verify full encode/decode for incrementing int16_t values for first / bitpack / LZ4
   * \anchor encode_first_bitpack_lz4_int16_inc
@@ -1181,6 +1223,7 @@ START_TEST (encode_first_bitpack_fastlz_int16_inc)
 }
 END_TEST;
 
+#if XRIF_HAVE_ZSTD
 /** Verify full encode/decode for incrementing int16_t values for first / bitpack / zstd
   * \anchor encode_first_bitpack_zstd_int16_inc
   */
@@ -1197,7 +1240,9 @@ START_TEST (encode_first_bitpack_zstd_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
+#if XRIF_HAVE_ZLIB
 /** Verify full encode/decode for incrementing int16_t values for first / bitpack / zlib
   * \anchor encode_first_bitpack_zlib_int16_inc
   */
@@ -1214,6 +1259,7 @@ START_TEST (encode_first_bitpack_zlib_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
 /** Verify full encode/decode for incrementing int16_t values for pixel0 / bitpack / LZ4
   * \anchor encode_pixel0_bitpack_lz4_int16_inc
@@ -1266,6 +1312,7 @@ START_TEST (encode_pixel0_bitpack_fastlz_int16_inc)
 }
 END_TEST;
 
+#if XRIF_HAVE_ZSTD
 /** Verify full encode/decode for incrementing int16_t values for pixel0 / bitpack / zstd
   * \anchor encode_pixel0_bitpack_zstd_int16_inc
   */
@@ -1282,7 +1329,9 @@ START_TEST (encode_pixel0_bitpack_zstd_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
+#if XRIF_HAVE_ZLIB
 /** Verify full encode/decode for incrementing int16_t values for pixel0 / bitpack / zlib
   * \anchor encode_pixel0_bitpack_zlib_int16_inc
   */
@@ -1299,6 +1348,7 @@ START_TEST (encode_pixel0_bitpack_zlib_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
 /** Verify full encode/decode for incrementing int16_t values for pixelL / bitpack / LZ4
   * \anchor encode_pixelL_bitpack_lz4_int16_inc
@@ -1351,6 +1401,7 @@ START_TEST (encode_pixelL_bitpack_fastlz_int16_inc)
 }
 END_TEST;
 
+#if XRIF_HAVE_ZSTD
 /** Verify full encode/decode for incrementing int16_t values for pixelL / bitpack / zstd
   * \anchor encode_pixelL_bitpack_zstd_int16_inc
   */
@@ -1367,7 +1418,9 @@ START_TEST (encode_pixelL_bitpack_zstd_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
+#if XRIF_HAVE_ZLIB
 /** Verify full encode/decode for incrementing int16_t values for pixelL / bitpack / zlib
   * \anchor encode_pixelL_bitpack_zlib_int16_inc
   */
@@ -1384,6 +1437,7 @@ START_TEST (encode_pixelL_bitpack_zlib_int16_inc)
    #include "testloop.c"
 }
 END_TEST;
+#endif
 
 Suite * increment_suite(void)
 {
@@ -1402,101 +1456,157 @@ Suite * increment_suite(void)
       tcase_add_test(tc_core, encode_pixel0_none_lz4_int16_inc);
       tcase_add_test(tc_core, encode_pixel0_none_lz4hc_int16_inc);
       tcase_add_test(tc_core, encode_pixel0_none_fastlz_int16_inc);
+#if XRIF_HAVE_ZSTD
       tcase_add_test(tc_core, encode_pixel0_none_zstd_int16_inc);
+#endif
+#if XRIF_HAVE_ZLIB
       tcase_add_test(tc_core, encode_pixel0_none_zlib_int16_inc);
+#endif
 
       // pixelL / none
       tcase_add_test(tc_core, encode_pixelL_none_none_int16_inc); 
       tcase_add_test(tc_core, encode_pixelL_none_lz4_int16_inc);
       tcase_add_test(tc_core, encode_pixelL_none_lz4hc_int16_inc);
       tcase_add_test(tc_core, encode_pixelL_none_fastlz_int16_inc);
+#if XRIF_HAVE_ZSTD
       tcase_add_test(tc_core, encode_pixelL_none_zstd_int16_inc);
+#endif
+#if XRIF_HAVE_ZLIB
       tcase_add_test(tc_core, encode_pixelL_none_zlib_int16_inc);
+#endif
 
       // previous / bytepack
       tcase_add_test(tc_core, encode_previous_bytepack_lz4_int16_inc);
       tcase_add_test(tc_core, encode_previous_bytepack_lz4hc_int16_inc);
       tcase_add_test(tc_core, encode_previous_bytepack_fastlz_int16_inc);
+#if XRIF_HAVE_ZSTD
       tcase_add_test(tc_core, encode_previous_bytepack_zstd_int16_inc);
+#endif
+#if XRIF_HAVE_ZLIB
       tcase_add_test(tc_core, encode_previous_bytepack_zlib_int16_inc);
+#endif
 
       // first / bytepack
       tcase_add_test(tc_core, encode_first_bytepack_lz4_int16_inc);
       tcase_add_test(tc_core, encode_first_bytepack_lz4hc_int16_inc);
       tcase_add_test(tc_core, encode_first_bytepack_fastlz_int16_inc);
+#if XRIF_HAVE_ZSTD
       tcase_add_test(tc_core, encode_first_bytepack_zstd_int16_inc);
+#endif
+#if XRIF_HAVE_ZLIB
       tcase_add_test(tc_core, encode_first_bytepack_zlib_int16_inc);
+#endif
 
       // pixel0 / bytepack
       tcase_add_test(tc_core, encode_pixel0_bytepack_none_int16_inc);
       tcase_add_test(tc_core, encode_pixel0_bytepack_lz4_int16_inc);
       tcase_add_test(tc_core, encode_pixel0_bytepack_lz4hc_int16_inc);
       tcase_add_test(tc_core, encode_pixel0_bytepack_fastlz_int16_inc);
+#if XRIF_HAVE_ZSTD
       tcase_add_test(tc_core, encode_pixel0_bytepack_zstd_int16_inc);
+#endif
+#if XRIF_HAVE_ZLIB
       tcase_add_test(tc_core, encode_pixel0_bytepack_zlib_int16_inc);
+#endif
 
       // pixelL / bytepack
       tcase_add_test(tc_core, encode_pixelL_bytepack_lz4_int16_inc);
       tcase_add_test(tc_core, encode_pixelL_bytepack_lz4hc_int16_inc);
       tcase_add_test(tc_core, encode_pixelL_bytepack_fastlz_int16_inc);
+#if XRIF_HAVE_ZSTD
       tcase_add_test(tc_core, encode_pixelL_bytepack_zstd_int16_inc);
+#endif
+#if XRIF_HAVE_ZLIB
       tcase_add_test(tc_core, encode_pixelL_bytepack_zlib_int16_inc);
+#endif
 
       // previous / bytepack-renibble
       tcase_add_test(tc_core, encode_previous_bytepack_renibble_lz4_int16_inc);
       tcase_add_test(tc_core, encode_previous_bytepack_renibble_lz4hc_int16_inc);
       tcase_add_test(tc_core, encode_previous_bytepack_renibble_fastlz_int16_inc);
+#if XRIF_HAVE_ZSTD
       tcase_add_test(tc_core, encode_previous_bytepack_renibble_zstd_int16_inc);
+#endif
+#if XRIF_HAVE_ZLIB
       tcase_add_test(tc_core, encode_previous_bytepack_renibble_zlib_int16_inc);
+#endif
 
       // first / bytepack-renibble
       tcase_add_test(tc_core, encode_first_bytepack_renibble_lz4_int16_inc);
       tcase_add_test(tc_core, encode_first_bytepack_renibble_lz4hc_int16_inc);
       tcase_add_test(tc_core, encode_first_bytepack_renibble_fastlz_int16_inc);
+#if XRIF_HAVE_ZSTD
       tcase_add_test(tc_core, encode_first_bytepack_renibble_zstd_int16_inc);
+#endif
+#if XRIF_HAVE_ZLIB
       tcase_add_test(tc_core, encode_first_bytepack_renibble_zlib_int16_inc);
+#endif
 
       // pixel0 / bytepack-renibble
       tcase_add_test(tc_core, encode_pixel0_bytepack_renibble_lz4_int16_inc);
       tcase_add_test(tc_core, encode_pixel0_bytepack_renibble_lz4hc_int16_inc);
       tcase_add_test(tc_core, encode_pixel0_bytepack_renibble_fastlz_int16_inc);
+#if XRIF_HAVE_ZSTD
       tcase_add_test(tc_core, encode_pixel0_bytepack_renibble_zstd_int16_inc);
+#endif
+#if XRIF_HAVE_ZLIB
       tcase_add_test(tc_core, encode_pixel0_bytepack_renibble_zlib_int16_inc);
+#endif
 
       // pixelL / bytepack-renibble
       tcase_add_test(tc_core, encode_pixelL_bytepack_renibble_lz4_int16_inc);
       tcase_add_test(tc_core, encode_pixelL_bytepack_renibble_lz4hc_int16_inc);
       tcase_add_test(tc_core, encode_pixelL_bytepack_renibble_fastlz_int16_inc);
+#if XRIF_HAVE_ZSTD
       tcase_add_test(tc_core, encode_pixelL_bytepack_renibble_zstd_int16_inc);
+#endif
+#if XRIF_HAVE_ZLIB
       tcase_add_test(tc_core, encode_pixelL_bytepack_renibble_zlib_int16_inc);
+#endif
 
       // previous / bitpack
       tcase_add_test(tc_core, encode_previous_bitpack_lz4_int16_inc);
       tcase_add_test(tc_core, encode_previous_bitpack_lz4hc_int16_inc);
       tcase_add_test(tc_core, encode_previous_bitpack_fastlz_int16_inc);
+#if XRIF_HAVE_ZSTD
       tcase_add_test(tc_core, encode_previous_bitpack_zstd_int16_inc);
+#endif
+#if XRIF_HAVE_ZLIB
       tcase_add_test(tc_core, encode_previous_bitpack_zlib_int16_inc);
+#endif
 
       // first / bitpack
       tcase_add_test(tc_core, encode_first_bitpack_lz4_int16_inc);
       tcase_add_test(tc_core, encode_first_bitpack_lz4hc_int16_inc);
       tcase_add_test(tc_core, encode_first_bitpack_fastlz_int16_inc);
+#if XRIF_HAVE_ZSTD
       tcase_add_test(tc_core, encode_first_bitpack_zstd_int16_inc);
+#endif
+#if XRIF_HAVE_ZLIB
       tcase_add_test(tc_core, encode_first_bitpack_zlib_int16_inc);
+#endif
 
       // pixel0 / bitpack
       tcase_add_test(tc_core, encode_pixel0_bitpack_lz4_int16_inc);
       tcase_add_test(tc_core, encode_pixel0_bitpack_lz4hc_int16_inc);
       tcase_add_test(tc_core, encode_pixel0_bitpack_fastlz_int16_inc);
+#if XRIF_HAVE_ZSTD
       tcase_add_test(tc_core, encode_pixel0_bitpack_zstd_int16_inc);
+#endif
+#if XRIF_HAVE_ZLIB
       tcase_add_test(tc_core, encode_pixel0_bitpack_zlib_int16_inc);
+#endif
 
       // pixelL / bitpack
       tcase_add_test(tc_core, encode_pixelL_bitpack_lz4_int16_inc);
       tcase_add_test(tc_core, encode_pixelL_bitpack_lz4hc_int16_inc);
       tcase_add_test(tc_core, encode_pixelL_bitpack_fastlz_int16_inc);
+#if XRIF_HAVE_ZSTD
       tcase_add_test(tc_core, encode_pixelL_bitpack_zstd_int16_inc);
+#endif
+#if XRIF_HAVE_ZLIB
       tcase_add_test(tc_core, encode_pixelL_bitpack_zlib_int16_inc);
+#endif
 
       suite_add_tcase(s, tc_core);
 

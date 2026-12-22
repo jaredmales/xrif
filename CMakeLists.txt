@@ -1,42 +1,70 @@
-cmake_minimum_required(VERSION 3.10)
-set(CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+cmake_minimum_required(VERSION 3.12)
+project(xrif LANGUAGES C)
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+include(GNUInstallDirs)
+include(CTest)
 
-project("xrif")
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O3 -std=c11") # -coverage") # -march=skylake")
-
-find_package(OpenMP)
-if(OPENMP_FOUND)
-message("Found OpenMP")
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${OpenMP_C_FLAGS}")
-set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${OpenMP_EXE_LINKER_FLAGS}")
+option(XRIF_BUILD_COVERAGE "Instrument the C library and tests with GCC/gcov" OFF)
+if(XRIF_BUILD_COVERAGE)
+    if(NOT CMAKE_C_COMPILER_ID STREQUAL "GNU" OR CMAKE_CROSSCOMPILING)
+        message(FATAL_ERROR "XRIF_BUILD_COVERAGE requires a native GCC/gcov build")
+    endif()
+    if(NOT BUILD_TESTING)
+        message(FATAL_ERROR "XRIF_BUILD_COVERAGE requires BUILD_TESTING=ON")
+    endif()
 endif()
 
-include(FindPkgConfig)
-if(PKG_CONFIG_FOUND)
-pkg_check_modules(SUBUNIT libsubunit)
-pkg_check_modules(CHECK check)
+# AUTO preserves available codecs without making external development packages mandatory.
+foreach(codec ZLIB ZSTD)
+    set(XRIF_ENABLE_${codec} AUTO CACHE STRING "Build ${codec} support: AUTO, ON, or OFF")
+    set_property(CACHE XRIF_ENABLE_${codec} PROPERTY STRINGS AUTO ON OFF)
+    if(NOT XRIF_ENABLE_${codec} MATCHES "^(AUTO|ON|OFF)$")
+        message(FATAL_ERROR "XRIF_ENABLE_${codec} must be AUTO, ON, or OFF")
+    endif()
+    set(XRIF_HAVE_${codec} 0)
+    if(NOT XRIF_ENABLE_${codec} STREQUAL "OFF")
+        if(XRIF_ENABLE_${codec} STREQUAL "ON")
+            find_package(${codec} REQUIRED)
+        else()
+            find_package(${codec} QUIET)
+        endif()
+        if(${codec}_FOUND)
+            set(XRIF_HAVE_${codec} 1)
+        endif()
+    endif()
+    message(STATUS "XRIF ${codec} support: ${XRIF_HAVE_${codec}} (${XRIF_ENABLE_${codec}})")
+endforeach()
+
+find_package(OpenMP QUIET)
+set(XRIF_HAVE_OPENMP 0)
+if(TARGET OpenMP::OpenMP_C)
+    set(XRIF_HAVE_OPENMP 1)
+    # A language-neutral dependency name also supports installed C++-only consumers.
+    add_library(xrif::OpenMP INTERFACE IMPORTED)
+    set_property(TARGET xrif::OpenMP PROPERTY INTERFACE_LINK_LIBRARIES OpenMP::OpenMP_C)
+endif()
+if(XRIF_BUILD_COVERAGE AND DEFINED XRIF_COVERAGE_EXPECT_OPENMP
+        AND NOT XRIF_HAVE_OPENMP EQUAL XRIF_COVERAGE_EXPECT_OPENMP)
+    message(FATAL_ERROR "The private coverage build could not preserve the parent's OpenMP configuration")
 endif()
 
-#######################################################################
-#
-#                            Source
-#
-#######################################################################
+configure_file(src/xrif_config.h.in include/xrif/xrif_config.h @ONLY)
 add_subdirectory(src)
 
-#######################################################################
-#
-#                            Tests
-#
-#######################################################################
-if(CHECK_FOUND AND SUBUNIT_FOUND)
-add_subdirectory(tests)
-enable_testing()
-add_test(xrif_test_init tests/xrif_test_init)
-add_test(xrif_test_difference_previous_whitenoise tests/xrif_test_difference_previous_whitenoise)
-add_test(xrif_test_difference_first_whitenoise tests/xrif_test_difference_first_whitenoise)
-add_test(xrif_test_difference_pixel_whitenoise tests/xrif_test_difference_pixel_whitenoise)
-add_test(xrif_test_increment tests/xrif_test_increment)
-add_test(xrif_test_whitenoise tests/xrif_test_whitenoise)
+if(BUILD_TESTING)
+    find_package(PkgConfig QUIET)
+    if(PKG_CONFIG_FOUND)
+        pkg_check_modules(CHECK QUIET IMPORTED_TARGET check)
+        pkg_check_modules(SUBUNIT QUIET IMPORTED_TARGET libsubunit)
+    endif()
+    if(CHECK_FOUND AND SUBUNIT_FOUND)
+        add_subdirectory(tests)
+    elseif(XRIF_BUILD_COVERAGE)
+        message(FATAL_ERROR "XRIF coverage requires the Check and Subunit development packages")
+    else()
+        message(STATUS "XRIF tests disabled: Check and Subunit development packages are required")
+    endif()
 endif()
 
+include(cmake/documentation.cmake)
+include(cmake/coverage.cmake)

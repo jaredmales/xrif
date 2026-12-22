@@ -251,12 +251,12 @@ xrif_int_t xrif_zlib_level( xrif_t handle )
 // Get the zlib compression strategy of the configured handle.
 xrif_int_t xrif_zlib_strategy( xrif_t handle )
 {
-   if( handle == NULL)
-   {
-      XRIF_ERROR_PRINT("xrif_zlib_dir", "can not access a null pointer");
-      return XRIF_ERROR_NULLPTR;
-   }
-   
+    if( handle == NULL )
+    {
+        XRIF_ERROR_PRINT( "xrif_zlib_strategy", "can not access a null pointer" );
+        return XRIF_ERROR_NULLPTR;
+    }
+
    return handle->m_zlib_strategy;
 }
 

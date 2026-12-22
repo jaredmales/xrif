@@ -21,9 +21,10 @@ typedef struct
 } xrif_geometry;
 
 /// Multiply without exceeding the format's 64-bit or the host's addressable size.
+/// Return zero without writing on overflow or a null result pointer.
 static inline int xrif_size_multiply( size_t a, size_t b, size_t *result )
 {
-    if( a > UINT64_MAX || b > UINT64_MAX || ( b != 0 && ( a > SIZE_MAX / b || a > UINT64_MAX / b ) ) )
+    if( result == NULL || a > UINT64_MAX || b > UINT64_MAX || ( b != 0 && ( a > SIZE_MAX / b || a > UINT64_MAX / b ) ) )
     {
         return 0;
     }
@@ -32,9 +33,10 @@ static inline int xrif_size_multiply( size_t a, size_t b, size_t *result )
 }
 
 /// Add without exceeding the format's 64-bit or the host's addressable size.
+/// Return zero without writing on overflow or a null result pointer.
 static inline int xrif_size_add( size_t a, size_t b, size_t *result )
 {
-    if( a > UINT64_MAX || b > UINT64_MAX || a > SIZE_MAX - b || a > UINT64_MAX - b )
+    if( result == NULL || a > UINT64_MAX || b > UINT64_MAX || a > SIZE_MAX - b || a > UINT64_MAX - b )
     {
         return 0;
     }
@@ -50,6 +52,10 @@ static inline xrif_error_t xrif_geometry_make( xrif_geometry   *geometry,
                                                xrif_dimension_t frames,
                                                xrif_int_t       type )
 {
+    if( geometry == NULL )
+    {
+        return XRIF_ERROR_NULLPTR;
+    }
     if( width == 0 || height == 0 || depth == 0 || frames == 0 )
     {
         return XRIF_ERROR_INVALID_SIZE;
@@ -73,7 +79,7 @@ static inline xrif_error_t xrif_geometry_make( xrif_geometry   *geometry,
 /// Validate current public metadata, including cached sizes used by transforms.
 static inline xrif_error_t xrif_geometry_get( xrif_t handle, xrif_geometry *geometry )
 {
-    if( handle == NULL )
+    if( handle == NULL || geometry == NULL )
     {
         return XRIF_ERROR_NULLPTR;
     }
@@ -95,8 +101,13 @@ static inline xrif_error_t xrif_geometry_get( xrif_t handle, xrif_geometry *geom
 }
 
 /// Compute a particular reorder method's extent independently of the configured method.
+/// Return zero for missing geometry, an unknown method or overflow.
 static inline size_t xrif_reordered_bytes( const xrif_geometry *geometry, size_t frames, int method )
 {
+    if( geometry == NULL )
+    {
+        return 0;
+    }
     if( method == XRIF_REORDER_NONE || method == XRIF_REORDER_BYTEPACK )
     {
         return geometry->m_raw_bytes;

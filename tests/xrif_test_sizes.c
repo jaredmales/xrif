@@ -6,6 +6,7 @@
 #include "../src/xrif_size_internal.h"
 #include <check.h>
 #include <limits.h>
+#include <string.h>
 #ifdef _OPENMP
     #include <omp.h>
 #endif
@@ -26,6 +27,38 @@ static void unchanged( xrif_t handle, const xrif_handle *before )
     ck_assert_int_eq( memcmp( handle, before, sizeof( *handle ) ), 0 );
 }
 /// \endcond
+
+/// \test Missing result or geometry pointers must fail even when all dimensions and operands are valid.
+START_TEST( null_size_arguments )
+{
+    xrif_t      h      = sized_handle();
+    xrif_handle before = *h;
+    ck_assert( !xrif_size_multiply( 2, 3, NULL ) );
+    ck_assert( !xrif_size_add( 2, 3, NULL ) );
+    ck_assert_int_eq( xrif_geometry_make( NULL, 1, 1, 1, 1, XRIF_TYPECODE_UINT8 ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_geometry_get( h, NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_validate_raw( h, NULL, 0 ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_validate_reorder( h, NULL, 0, XRIF_REORDER_NONE ), XRIF_ERROR_NULLPTR );
+    ck_assert( xrif_reordered_bytes( NULL, 1, XRIF_REORDER_NONE ) == 0 );
+    ck_assert( xrif_reordered_bytes( NULL, 1, XRIF_REORDER_BITPACK ) == 0 );
+    unchanged( h, &before );
+    ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
+}
+END_TEST
+
+/// \test \ref xrif_min_raw_size, \ref xrif_min_reordered_size and all codec bounds return zero for a null handle.
+START_TEST( null_size_queries )
+{
+    ck_assert( xrif_min_raw_size( NULL ) == 0 );
+    ck_assert( xrif_min_reordered_size( NULL ) == 0 );
+    ck_assert( xrif_min_compressed_size( NULL ) == 0 );
+    ck_assert( xrif_min_compressed_size_lz4( NULL ) == 0 );
+    ck_assert( xrif_min_compressed_size_lz4hc( NULL ) == 0 );
+    ck_assert( xrif_min_compressed_size_fastlz( NULL ) == 0 );
+    ck_assert( xrif_min_compressed_size_zlib( NULL ) == 0 );
+    ck_assert( xrif_min_compressed_size_zstd( NULL ) == 0 );
+}
+END_TEST
 
 /// \test Exact wide products and transactional rejection by \ref xrif_set_size.
 START_TEST( geometry_boundaries )
@@ -280,6 +313,33 @@ START_TEST( header_v0 )
 }
 END_TEST
 
+/// \test \ref xrif_read_header, \ref xrif_write_header and their sized variants reject each null argument.
+START_TEST( null_header_arguments )
+{
+    xrif_t h                        = sized_handle();
+    char   header[XRIF_HEADER_SIZE] = { 0 };
+    ck_assert_int_eq( xrif_write_header( header, h ), XRIF_NOERROR );
+    char saved[sizeof( header )];
+    memcpy( saved, header, sizeof( saved ) );
+    xrif_handle before = *h;
+    uint32_t    length = 777;
+    ck_assert_int_eq( xrif_read_header( NULL, &length, header ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_read_header( h, NULL, header ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_read_header( h, &length, NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_read_header_sized( NULL, &length, header, sizeof( header ) ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_read_header_sized( h, NULL, header, sizeof( header ) ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_read_header_sized( h, &length, NULL, sizeof( header ) ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_write_header( NULL, h ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_write_header( header, NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_write_header_sized( NULL, sizeof( header ), h ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_write_header_sized( header, sizeof( header ), NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert( length == 777 );
+    ck_assert_int_eq( memcmp( header, saved, sizeof( saved ) ), 0 );
+    unchanged( h, &before );
+    ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
+}
+END_TEST
+
 /// \test Bounds-aware header APIs reject truncation and invalid metadata transactionally.
 START_TEST( header_rejection )
 {
@@ -501,6 +561,11 @@ END_TEST
 int main( void )
 {
     Suite *suite = suite_create( "checked_sizes_and_headers" );
+    TCase *nulls = tcase_create( "null_arguments" );
+    tcase_add_test( nulls, null_size_arguments );
+    tcase_add_test( nulls, null_size_queries );
+    tcase_add_test( nulls, null_header_arguments );
+    suite_add_tcase( suite, nulls );
     TCase *tests = tcase_create( "boundaries" );
     tcase_set_timeout( tests, 60 );
     tcase_add_test( tests, geometry_boundaries );

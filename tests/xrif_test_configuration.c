@@ -75,20 +75,81 @@ START_TEST( null_configuration )
     ck_assert_int_eq( xrif_set_zlib_level( NULL, 1 ), XRIF_ERROR_NULLPTR );
     ck_assert_int_eq( xrif_set_zlib_strategy( NULL, 1 ), XRIF_ERROR_NULLPTR );
     ck_assert_int_eq( xrif_set_zstd_level( NULL, 1 ), XRIF_ERROR_NULLPTR );
-    xrif_error_t ( *calls[] )( xrif_t ) = { xrif_setup_zlib,
-                                            xrif_shutdown_zlib,
-                                            xrif_setup_zstd,
-                                            xrif_shutdown_zstd,
-                                            xrif_compress_zlib,
-                                            xrif_decompress_zlib,
-                                            xrif_compress_zstd,
-                                            xrif_decompress_zstd,
-                                            xrif_reorder,
-                                            xrif_unreorder,
-                                            xrif_reorder_none,
-                                            xrif_unreorder_none };
+}
+END_TEST
+
+/// \test \ref xrif_encode, \ref xrif_decode and individual pipeline operations reject a null handle.
+START_TEST( null_operations )
+{
+    xrif_error_t ( *calls[] )( xrif_t ) = {
+        xrif_reset,          xrif_delete,           xrif_encode,          xrif_decode,
+        xrif_difference,     xrif_undifference,     xrif_compress,        xrif_decompress,
+        xrif_compress_none,  xrif_decompress_none,  xrif_compress_lz4,    xrif_decompress_lz4,
+        xrif_compress_lz4hc, xrif_decompress_lz4hc, xrif_compress_fastlz, xrif_decompress_fastlz,
+        xrif_setup_zlib,     xrif_shutdown_zlib,    xrif_setup_zstd,      xrif_shutdown_zstd,
+        xrif_compress_zlib,  xrif_decompress_zlib,  xrif_compress_zstd,   xrif_decompress_zstd,
+        xrif_reorder,        xrif_unreorder,        xrif_reorder_none,    xrif_unreorder_none };
     for( size_t i = 0; i < sizeof( calls ) / sizeof( calls[0] ); ++i )
         ck_assert_int_eq( calls[i]( NULL ), XRIF_ERROR_NULLPTR );
+}
+END_TEST
+
+/// \test Geometry, configuration and codec accessors return their documented null-handle values.
+START_TEST( null_accessors )
+{
+    ck_assert( xrif_width( NULL ) == 0 );
+    ck_assert( xrif_height( NULL ) == 0 );
+    ck_assert( xrif_depth( NULL ) == 0 );
+    ck_assert( xrif_frames( NULL ) == 0 );
+    ck_assert( xrif_type_code( NULL ) == 0 );
+    ck_assert( xrif_data_size( NULL ) == 0 );
+    ck_assert( xrif_raw_size( NULL ) == 0 );
+    ck_assert( xrif_compressed_size( NULL ) == 0 );
+    ck_assert_int_eq( xrif_difference_method( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_reorder_method( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_compress_method( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_omp_parallel( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_omp_numthreads( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_lz4_acceleration( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_lz4hc_level( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_fastlz_level( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_zlib_level( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_zlib_strategy( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_zstd_level( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_ptr_null( xrif_zlib_stream( NULL ) );
+    ck_assert_ptr_null( xrif_zstd_cctx( NULL ) );
+    ck_assert_ptr_null( xrif_zstd_dctx( NULL ) );
+}
+END_TEST
+
+/// \test \ref xrif_compress checks both buffers. It and \ref xrif_decompress require live codec contexts.
+START_TEST( missing_codec_storage )
+{
+    xrif_t h = configured( methods[_i] );
+    /* Borrow the buffers and contexts so the owning handle stays intact for cleanup. */
+    xrif_handle missing        = *h;
+    missing.m_reordered_buffer = NULL;
+    ck_assert_int_eq( xrif_compress( &missing ), XRIF_ERROR_NOT_SETUP );
+    missing                     = *h;
+    missing.m_compressed_buffer = NULL;
+    ck_assert_int_eq( xrif_compress( &missing ), XRIF_ERROR_NOT_SETUP );
+    missing                   = *h;
+    missing.m_compress_on_raw = 1;
+    missing.m_raw_buffer      = NULL;
+    ck_assert_int_eq( xrif_compress( &missing ), XRIF_ERROR_NOT_SETUP );
+    if( methods[_i] == XRIF_COMPRESS_ZLIB || methods[_i] == XRIF_COMPRESS_ZSTD )
+    {
+        xrif_error_t ( *release_context )( xrif_t ) =
+            methods[_i] == XRIF_COMPRESS_ZLIB ? xrif_shutdown_zlib : xrif_shutdown_zstd;
+        memset( h->m_reordered_buffer, 'A', h->m_raw_size );
+        ck_assert_int_eq( xrif_compress( h ), XRIF_NOERROR );
+        ck_assert_int_eq( release_context( h ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_compress( h ), XRIF_ERROR_INVALIDCONFIG );
+        ck_assert_int_eq( xrif_set_compress_direction( h, XRIF_DIRECTION_DECOMPRESS ), XRIF_NOERROR );
+        ck_assert_int_eq( release_context( h ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_decompress( h ), XRIF_ERROR_INVALIDCONFIG );
+    }
+    ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
 }
 END_TEST
 
@@ -654,6 +715,8 @@ int main( void )
     Suite *suite = suite_create( "configuration" );
     TCase *tests = tcase_create( "contracts" );
     tcase_add_test( tests, null_configuration );
+    tcase_add_test( tests, null_operations );
+    tcase_add_test( tests, null_accessors );
     tcase_add_test( tests, parallel_settings );
     tcase_add_test( tests, buffer_accessors );
     tcase_add_test( tests, payload_and_performance );
@@ -663,6 +726,7 @@ int main( void )
         if( ( i == 4 && !XRIF_HAVE_ZLIB ) || ( i == 5 && !XRIF_HAVE_ZSTD ) )
             continue;
         tcase_add_loop_test( tests, invalid_configuration, i, i + 1 );
+        tcase_add_loop_test( tests, missing_codec_storage, i, i + 1 );
     }
     if( !XRIF_HAVE_ZLIB )
         tcase_add_loop_test( tests, unavailable_codec, 0, 1 );

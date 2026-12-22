@@ -219,12 +219,12 @@ xrif_error_t xrif_reset( xrif_t handle )
 {
    int rv;
 
-   if( handle == NULL)
+   if( handle == NULL )
    {
-      XRIF_ERROR_PRINT("xrif_allocate", "can not reset null pointer");
-      return XRIF_ERROR_NULLPTR;
+       XRIF_ERROR_PRINT( "xrif_reset", "can not reset null pointer" );
+       return XRIF_ERROR_NULLPTR;
    }
-   
+
    if(handle->m_reordered_buffer && handle->m_own_reordered)
    {
       free(handle->m_reordered_buffer);

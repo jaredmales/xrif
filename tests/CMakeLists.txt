@@ -34,6 +34,10 @@ if(XRIF_HAVE_ZLIB)
 endif()
 foreach(test IN LISTS xrif_tests)
     target_link_libraries(${test} PRIVATE xrif-static PkgConfig::CHECK PkgConfig::SUBUNIT)
+    if(XRIF_BUILD_COVERAGE)
+        # Also instrument adapters compiled directly into fault-injection tests.
+        target_compile_options(${test} PRIVATE --coverage -O0 -g -fprofile-update=atomic)
+    endif()
     add_test(NAME ${test} COMMAND ${test})
 endforeach()
 # The ASCII regression reads ../src/xrif.h relative to this directory.

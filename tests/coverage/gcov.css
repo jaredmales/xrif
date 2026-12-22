@@ -1,0 +1,74 @@
+/* Adapted from mxlib's Doxygen coverage theme; appended to genhtml's base CSS.
+   The imported Doxygen Awesome variables follow the system light/dark setting. */
+body {
+  margin: 0;
+  padding: 1rem;
+  font-family: var(--font-family, sans-serif);
+  color: var(--page-foreground-color, #2c3e50);
+  background: var(--page-background-color, white);
+}
+
+body > table:first-child,
+body > center > table {
+  width: 100%;
+  margin: 0 auto;
+}
+
+th, td {
+  padding: 0.3rem 0.45rem;
+}
+
+a:link, a:visited {
+  color: var(--primary-color, #00559f);
+}
+
+td.title, td.headerItem, td.headerValue, td.headerValueLeg, td.versionInfo {
+  color: var(--page-foreground-color, #2c3e50);
+}
+
+td.coverFile, td.coverDirectory {
+  color: var(--page-foreground-color, #2c3e50);
+  background: var(--code-background, #f5f5f5);
+}
+
+.source, .source a {
+  font-family: var(--font-family-monospace, monospace);
+  font-size: 0.92rem;
+}
+
+td.lineCov, span.lineCov, span.coverLegendCov,
+td.tlaGNC, span.tlaGNC, a.tlaGNC {
+  background-color: #d6ecff;
+}
+
+td.lineNoCov, span.lineNoCov, span.coverLegendNoCov,
+td.tlaUNC, span.tlaUNC, a.tlaUNC {
+  background-color: #ffd9d9;
+}
+
+.source, .source * {
+  color: var(--page-foreground-color, #2c3e50);
+}
+
+span.lineNum, td.lineNum {
+  color: var(--page-secondary-foreground-color, #67727e);
+  background: var(--code-background, #f5f5f5);
+}
+
+span.coverLegendCovLo, span.coverLegendCovMed, span.coverLegendCovHi {
+  color: #000000;
+}
+
+@media (prefers-color-scheme: dark) {
+  a:link, a:visited {
+    color: #82baff;
+  }
+  td.lineCov, span.lineCov, span.coverLegendCov,
+  td.tlaGNC, span.tlaGNC, a.tlaGNC {
+    background-color: #1a4f78;
+  }
+  td.lineNoCov, span.lineNoCov, span.coverLegendNoCov,
+  td.tlaUNC, span.tlaUNC, a.tlaUNC {
+    background-color: #5a2222;
+  }
+}

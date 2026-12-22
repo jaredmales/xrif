@@ -1,0 +1,7 @@
+# Preserve the standalone configuration and override only build-tree settings.
+@INCLUDE = "@PROJECT_SOURCE_DIR@/doc/xrif.dox"
+OUTPUT_DIRECTORY = "@XRIF_DOC_OUTPUT_DIR@"
+ENABLED_SECTIONS += XRIF_COVERAGE_REPORT
+STRIP_FROM_PATH = "@PROJECT_SOURCE_DIR@"
+INCLUDE_PATH = "@PROJECT_BINARY_DIR@/include/xrif"
+HAVE_DOT = @DOXYGEN_DOT_FOUND@

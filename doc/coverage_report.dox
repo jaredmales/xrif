@@ -1,0 +1,51 @@
+/** \defgroup testing_coverage Coverage Report
+ * \ingroup xrif_hacking
+ * Run the following command from the repository root, replacing \c _build
+ * with your configured build directory.
+ * \code{.sh}
+ * cmake --build _build --target coverage
+ * \endcode
+ *
+ * The target builds a fresh, unoptimized GCC-instrumented copy of the library and
+ * tests, runs all suites, and captures coverage with gcov and LCOV. It preserves
+ * the configured optional-codec and OpenMP choices. Check and Subunit development
+ * packages are required. The report reflects only that build's enabled code.
+ *
+ * An initial zero-counter baseline keeps compiled but unexecuted code in the
+ * denominator. Bundled codecs, generated lookup tables, test harnesses, and
+ * uncompiled tools are excluded. Internal header functions appear when the
+ * compiler emits counters for them. Every compiled project translation unit with
+ * executable code must retain nonempty line and function records after filtering.
+ *
+ * \if XRIF_COVERAGE_REPORT
+ * \htmlonly
+ * <p><a href="coverage/index.html" target="_blank" rel="noopener">Open the coverage report in a separate tab</a>.</p>
+ * <style>
+ * /* Newer Doxygen wraps doc-content in a positioned container. Avoid applying
+ *    the bundled sidebar theme's offset twice, only on this report page. */
+ * #container {
+ *   left: var(--side-nav-fixed-width, 350px);
+ *   right: 0;
+ *   width: auto;
+ *   grid-template-columns: minmax(0, 1fr) !important;
+ * }
+ * #container #doc-content { margin-left: 0 !important; }
+ * #page-nav { display: none; }
+ * @media screen and (max-width: 767px) { #container { left: 0; } }
+ * .contents, .textblock { max-width: none !important; }
+ * .xrif-coverage-embed {
+ *   display: block;
+ *   width: 100%;
+ *   height: calc(100vh - 220px);
+ *   min-height: 700px;
+ *   border: 1px solid var(--separator-color, #cccccc);
+ *   border-radius: 6px;
+ *   background: var(--page-background-color, #ffffff);
+ * }
+ * </style>
+ * <iframe class="xrif-coverage-embed" src="coverage/index.html" title="XRIF coverage report"></iframe>
+ * \endhtmlonly
+ * \else
+ * Open \c _build/doc/html/coverage/index.html after the build to view the report.
+ * \endif
+ */

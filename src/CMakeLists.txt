@@ -33,7 +33,9 @@ set_property(TARGET objlib PROPERTY POSITION_INDEPENDENT_CODE ON)
 # The C implementation needs C11; C++-only consumers do not inherit a C feature check.
 target_compile_features(objlib PRIVATE c_std_11)
 # Retain the existing optimized build policy, scoped to the C implementation.
-if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+if(XRIF_BUILD_COVERAGE)
+    target_compile_options(objlib PRIVATE --coverage -O0 -g -fprofile-update=atomic)
+elseif(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(objlib PRIVATE -O3)
 endif()
 add_library(xrif-shared SHARED $<TARGET_OBJECTS:objlib>)
@@ -41,6 +43,25 @@ add_library(xrif-static STATIC $<TARGET_OBJECTS:objlib>)
 set_target_properties(xrif-shared xrif-static PROPERTIES OUTPUT_NAME xrif)
 add_library(xrif::xrif-shared ALIAS xrif-shared)
 add_library(xrif::xrif-static ALIAS xrif-static)
+
+if(XRIF_BUILD_COVERAGE)
+    # Link flags via target_link_libraries retain compatibility with CMake 3.12.
+    target_link_libraries(xrif-shared PRIVATE --coverage)
+    target_link_libraries(xrif-static INTERFACE --coverage)
+
+    # Inventory all compiled project translation units, including untested ones.
+    set(coverage_sources "")
+    foreach(source IN LISTS libsrc)
+        if(source MATCHES "^(lz4|fastlz)/" OR NOT source MATCHES "\\.c$")
+            continue()
+        endif()
+        if(source STREQUAL "xrif_compress_optional.c" AND XRIF_HAVE_ZLIB AND XRIF_HAVE_ZSTD)
+            continue() # This translation unit has no functions in this configuration.
+        endif()
+        string(APPEND coverage_sources "src/${source}\n")
+    endforeach()
+    file(WRITE "${PROJECT_BINARY_DIR}/coverage_expected_sources.txt" "${coverage_sources}")
+endif()
 
 foreach(library objlib xrif-shared xrif-static)
     target_include_directories(${library} PUBLIC

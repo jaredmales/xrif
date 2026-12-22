@@ -793,6 +793,7 @@ WARN_LOGFILE           =
 INPUT                  = groups.h \
                          header-format.md \
                          overview.h \
+                         coverage_report.dox \
                          ../src \
                          ../tests
 

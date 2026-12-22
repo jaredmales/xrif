@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Re-run coverage using the existing default build's codec/OpenMP configuration.
+repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+cmake --build "${repo_dir}/_build" --target coverage

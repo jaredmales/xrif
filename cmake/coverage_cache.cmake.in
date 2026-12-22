@@ -1,0 +1,31 @@
+# Resolved parent settings for the disposable coverage build.
+set(CMAKE_C_COMPILER [==[@CMAKE_C_COMPILER@]==] CACHE FILEPATH "" FORCE)
+set(CMAKE_MAKE_PROGRAM [==[@CMAKE_MAKE_PROGRAM@]==] CACHE FILEPATH "" FORCE)
+set(CMAKE_BUILD_TYPE Debug CACHE STRING "" FORCE)
+set(CMAKE_C_STANDARD 11 CACHE STRING "" FORCE)
+set(CMAKE_C_STANDARD_REQUIRED ON CACHE BOOL "" FORCE)
+set(CMAKE_PREFIX_PATH [==[@CMAKE_PREFIX_PATH@]==] CACHE STRING "" FORCE)
+set(BUILD_TESTING ON CACHE BOOL "" FORCE)
+set(XRIF_BUILD_COVERAGE ON CACHE BOOL "" FORCE)
+set(XRIF_ENABLE_ZLIB @XRIF_COVERAGE_ZLIB@ CACHE STRING "" FORCE)
+set(XRIF_ENABLE_ZSTD @XRIF_COVERAGE_ZSTD@ CACHE STRING "" FORCE)
+set(CMAKE_DISABLE_FIND_PACKAGE_OpenMP @XRIF_COVERAGE_DISABLE_OPENMP@ CACHE BOOL "" FORCE)
+set(XRIF_COVERAGE_EXPECT_OPENMP @XRIF_HAVE_OPENMP@ CACHE INTERNAL "" FORCE)
+
+# Forward explicitly discovered dependency locations, without seeding empty caches.
+set(_coverage_value_ZLIB_INCLUDE_DIR [==[@ZLIB_INCLUDE_DIR@]==])
+set(_coverage_value_ZLIB_LIBRARY_RELEASE [==[@ZLIB_LIBRARY_RELEASE@]==])
+set(_coverage_value_ZLIB_LIBRARY_DEBUG [==[@ZLIB_LIBRARY_DEBUG@]==])
+set(_coverage_value_ZSTD_INCLUDE_DIR [==[@ZSTD_INCLUDE_DIR@]==])
+set(_coverage_value_ZSTD_LIBRARY [==[@ZSTD_LIBRARY@]==])
+set(_coverage_value_PKG_CONFIG_EXECUTABLE [==[@PKG_CONFIG_EXECUTABLE@]==])
+set(_coverage_value_OpenMP_C_FLAGS [==[@OpenMP_C_FLAGS@]==])
+set(_coverage_value_OpenMP_C_LIB_NAMES [==[@OpenMP_C_LIB_NAMES@]==])
+set(_coverage_value_OpenMP_C_INCLUDE_DIR [==[@OpenMP_C_INCLUDE_DIR@]==])
+foreach(variable ZLIB_INCLUDE_DIR ZLIB_LIBRARY_RELEASE ZLIB_LIBRARY_DEBUG
+        ZSTD_INCLUDE_DIR ZSTD_LIBRARY PKG_CONFIG_EXECUTABLE
+        OpenMP_C_FLAGS OpenMP_C_LIB_NAMES OpenMP_C_INCLUDE_DIR)
+    if(_coverage_value_${variable})
+        set(${variable} "${_coverage_value_${variable}}" CACHE STRING "" FORCE)
+    endif()
+endforeach()

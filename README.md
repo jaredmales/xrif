@@ -104,3 +104,57 @@ Allocate new headers using `XRIF_HEADER_SIZE`, and prefer the capacity-checked `
 # Code Documentation
 
 The code documentation is here: [https://jaredmales.github.io/xrif/](https://jaredmales.github.io/xrif/) 
+
+## Local documentation and coverage
+
+The `docs` target requires Doxygen. Graphviz enables diagrams. To measure
+coverage, install GCC with its matching gcov, LCOV (including `genhtml`),
+pkg-config, Check, and Subunit. On Ubuntu, install these with
+
+```sh
+sudo apt-get install gcc lcov doxygen graphviz pkg-config check libsubunit-dev
+```
+
+Run these commands from the repository root.
+
+```sh
+cmake -B _build .
+cmake --build _build --target docs      # Documentation with a coverage placeholder
+cmake --build _build --target coverage  # Documentation, instrumented build, tests, and report
+```
+
+Open `_build/doc/html/index.html` and select **Coverage**, or open
+`_build/doc/html/coverage/index.html` directly. With Doxygen installed, the
+`coverage` target also builds the documentation and embeds the report under
+**Development → Coverage Report**. Publish the whole `_build/doc/html` directory
+to include it with the documentation. Rebuilding `docs` preserves an existing report.
+The scripts `tests/coverage/make_coverage` and `tests/coverage/update_coverage`
+configure/run and rerun this workflow using `_build`.
+
+The `coverage` target creates a fresh `_build/coverage-build` with GCC coverage
+instrumentation, `-O0`, debug information, and atomic counter updates for OpenMP.
+It retains the parent build's enabled zlib/Zstandard backends and OpenMP setting.
+The ordinary build remains optimized and uninstrumented. All registered CTest
+suites must pass before a new report is published. Coverage builds require Check
+and Subunit even if the parent build uses `BUILD_TESTING=OFF`.
+
+LCOV merges a zero-count baseline with the test execution data, keeping compiled
+but untested code in the totals. The report measures project library sources and
+emitted internal-header code. Bundled codecs, generated lookup tables, tests, and
+uncompiled tools are excluded. Disabled codec implementations and preprocessed-out
+code are absent. Run separate configurations to measure enabled backends and their
+disabled-backend stubs. The final filtered trace is `_build/coverage_filtered.info`.
+Baseline, runtime, and intermediate traces are also retained for inspection.
+
+Use `XRIF_COVERAGE_JOBS` (default `2`) to control compilation parallelism and
+`XRIF_COVERAGE_TEST_TIMEOUT` (default `900` seconds per suite) for slower machines.
+`XRIF_GCOV_EXECUTABLE` can select a gcov matching a nondefault GCC.
+`XRIF_BUILD_COVERAGE=ON` instruments a manually configured test build. It requires
+a native GCC compiler and `BUILD_TESTING=ON`. Doxygen and coverage tools are optional
+for normal library builds. CMake reports when their targets are unavailable.
+
+`cmake --build _build --target coverage_clean` removes counters, traces, and the
+private build and restores the placeholder. `docs_clean` removes generated
+documentation, including its embedded report. Replace `_build` in these commands
+with your chosen build directory. Direct `(cd doc && doxygen xrif.dox)` remains
+available, but the CMake targets manage coverage and placeholders in the build tree.

@@ -347,7 +347,25 @@ xrif_error_t xrif_initialize_handle( xrif_t handle )
    handle->m_reorder_rate = 0;
    handle->m_compress_time = 0;
    handle->m_compress_rate = 0;
-   
+
+   handle->m_decode_time       = 0;
+   handle->m_decode_rate       = 0;
+   handle->m_decompress_time   = 0;
+   handle->m_decompress_rate   = 0;
+   handle->m_unreorder_time    = 0;
+   handle->m_unreorder_rate    = 0;
+   handle->m_undifference_time = 0;
+   handle->m_undifference_rate = 0;
+
+   handle->m_ts_difference_start   = (struct timespec){ 0 };
+   handle->m_ts_reorder_start      = (struct timespec){ 0 };
+   handle->m_ts_compress_start     = (struct timespec){ 0 };
+   handle->m_ts_compress_done      = (struct timespec){ 0 };
+   handle->m_ts_decompress_start   = (struct timespec){ 0 };
+   handle->m_ts_unreorder_start    = (struct timespec){ 0 };
+   handle->m_ts_undifference_start = (struct timespec){ 0 };
+   handle->m_ts_undifference_done  = (struct timespec){ 0 };
+
    return XRIF_NOERROR;
 }
 
@@ -716,6 +734,64 @@ xrif_error_t xrif_allocate_compressed( xrif_t handle )
     return XRIF_NOERROR;
 }
 
+xrif_error_t xrif_set_compress_on_raw( xrif_t handle, unsigned char enabled )
+{
+    if( handle == NULL )
+        return XRIF_ERROR_NULLPTR;
+    handle->m_compress_on_raw = enabled != 0;
+    return XRIF_NOERROR;
+}
+
+unsigned char xrif_compress_on_raw( xrif_t handle )
+{
+    return handle ? handle->m_compress_on_raw : 0;
+}
+
+unsigned char xrif_own_raw( xrif_t handle )
+{
+    return handle ? handle->m_own_raw : 0;
+}
+
+char *xrif_raw_buffer( xrif_t handle )
+{
+    return handle ? handle->m_raw_buffer : NULL;
+}
+
+size_t xrif_raw_buffer_size( xrif_t handle )
+{
+    return handle ? handle->m_raw_buffer_size : 0;
+}
+
+unsigned char xrif_own_reordered( xrif_t handle )
+{
+    return handle ? handle->m_own_reordered : 0;
+}
+
+char *xrif_reordered_buffer( xrif_t handle )
+{
+    return handle ? handle->m_reordered_buffer : NULL;
+}
+
+size_t xrif_reordered_buffer_size( xrif_t handle )
+{
+    return handle ? handle->m_reordered_buffer_size : 0;
+}
+
+unsigned char xrif_own_compressed( xrif_t handle )
+{
+    return handle ? handle->m_own_compressed : 0;
+}
+
+char *xrif_compressed_buffer( xrif_t handle )
+{
+    return handle ? handle->m_compressed_buffer : NULL;
+}
+
+size_t xrif_compressed_buffer_size( xrif_t handle )
+{
+    return handle ? handle->m_compressed_buffer_size : 0;
+}
+
 xrif_dimension_t xrif_width( xrif_t handle )
 {
    if( handle == NULL)
@@ -791,7 +867,15 @@ size_t xrif_raw_size( xrif_t handle )
    }
    
    return handle->m_raw_size;
-}   
+}
+
+xrif_error_t xrif_set_compressed_size( xrif_t handle, size_t bytes )
+{
+    if( handle == NULL )
+        return XRIF_ERROR_NULLPTR;
+    handle->m_compressed_size = bytes;
+    return XRIF_NOERROR;
+}
 
 size_t xrif_compressed_size( xrif_t handle )
 {
@@ -835,6 +919,29 @@ xrif_int_t xrif_compress_method( xrif_t handle )
    }
    
    return handle->m_compress_method;
+}
+
+xrif_int_t xrif_compress_direction( xrif_t handle )
+{
+    return handle ? handle->m_compress_direction : XRIF_ERROR_NULLPTR;
+}
+
+xrif_error_t xrif_set_omp_parallel( xrif_t handle, xrif_int_t enabled )
+{
+    if( handle == NULL )
+        return XRIF_ERROR_NULLPTR;
+    handle->m_omp_parallel = enabled > 0;
+    return XRIF_NOERROR;
+}
+
+xrif_error_t xrif_set_omp_numthreads( xrif_t handle, xrif_int_t count )
+{
+    if( handle == NULL )
+        return XRIF_ERROR_NULLPTR;
+    if( count < 1 )
+        return XRIF_ERROR_BADARG;
+    handle->m_omp_numthreads = count;
+    return XRIF_NOERROR;
 }
 
 int xrif_omp_parallel( xrif_t handle )
@@ -1091,15 +1198,15 @@ xrif_error_t xrif_encode( xrif_t handle )
    
    if(handle->m_calc_performance)
    {
-      handle->m_compression_ratio = xrif_compression_ratio(handle);
-      handle->m_encode_time = xrif_encode_time(handle);
-      handle->m_encode_rate = xrif_encode_rate(handle);
-      handle->m_difference_time = xrif_difference_time(handle);
-      handle->m_difference_rate = xrif_difference_rate(handle);
-      handle->m_reorder_time = xrif_reorder_time(handle);
-      handle->m_reorder_rate = xrif_reorder_rate(handle);
-      handle->m_compress_time = xrif_compress_time(handle);
-      handle->m_compress_rate = xrif_compress_rate(handle);
+       handle->m_compression_ratio = xrif_calc_compression_ratio( handle );
+       handle->m_encode_time       = xrif_calc_encode_time( handle );
+       handle->m_encode_rate       = xrif_calc_encode_rate( handle );
+       handle->m_difference_time   = xrif_calc_difference_time( handle );
+       handle->m_difference_rate   = xrif_calc_difference_rate( handle );
+       handle->m_reorder_time      = xrif_calc_reorder_time( handle );
+       handle->m_reorder_rate      = xrif_calc_reorder_rate( handle );
+       handle->m_compress_time     = xrif_calc_compress_time( handle );
+       handle->m_compress_rate     = xrif_calc_compress_rate( handle );
    }
    
    return XRIF_NOERROR;
@@ -1176,7 +1283,19 @@ xrif_error_t xrif_decode( xrif_t handle )
 
       clock_gettime(CLOCK_REALTIME, &handle->m_ts_undifference_done);
    }
-   
+
+   if( handle->m_calc_performance )
+   {
+       handle->m_decode_time       = xrif_calc_decode_time( handle );
+       handle->m_decode_rate       = xrif_calc_decode_rate( handle );
+       handle->m_decompress_time   = xrif_calc_decompress_time( handle );
+       handle->m_decompress_rate   = xrif_calc_decompress_rate( handle );
+       handle->m_unreorder_time    = xrif_calc_unreorder_time( handle );
+       handle->m_unreorder_rate    = xrif_calc_unreorder_rate( handle );
+       handle->m_undifference_time = xrif_calc_undifference_time( handle );
+       handle->m_undifference_rate = xrif_calc_undifference_rate( handle );
+   }
+
    return XRIF_NOERROR;
 }
 
@@ -1452,89 +1571,260 @@ xrif_error_t xrif_decompress_none( xrif_t handle )
 //             Performance
 //==========================================================
 
+xrif_error_t xrif_set_calc_performance( xrif_t handle, unsigned char enabled )
+{
+    if( handle == NULL )
+        return XRIF_ERROR_NULLPTR;
+    handle->m_calc_performance = enabled != 0;
+    return XRIF_NOERROR;
+}
+
+unsigned char xrif_calc_performance( xrif_t handle )
+{
+    return handle ? handle->m_calc_performance : 0;
+}
+
 double xrif_compression_ratio( xrif_t handle )
 {
-   return ((double)handle->m_compressed_size)/((double)handle->m_raw_size);
+    return handle ? handle->m_compression_ratio : 0.0;
 }
 
 double xrif_encode_time( xrif_t handle )
 {
-   return xrif_ts_difference( &handle->m_ts_compress_done, &handle->m_ts_difference_start);
+    return handle ? handle->m_encode_time : 0.0;
 }
 
 double xrif_encode_rate( xrif_t handle )
 {
-   return ((double) handle->m_raw_size) /xrif_encode_time(handle);
-}
-   
-double xrif_reorder_time( xrif_t handle )
-{
-    return xrif_ts_difference( &handle->m_ts_compress_start, &handle->m_ts_reorder_start );
-}
-
-double xrif_difference_rate( xrif_t handle )
-{
-   return ((double) handle->m_raw_size) / xrif_difference_time(handle);
+    return handle ? handle->m_encode_rate : 0.0;
 }
 
 double xrif_difference_time( xrif_t handle )
 {
-    return xrif_ts_difference( &handle->m_ts_reorder_start, &handle->m_ts_difference_start );
+    return handle ? handle->m_difference_time : 0.0;
+}
+
+double xrif_difference_rate( xrif_t handle )
+{
+    return handle ? handle->m_difference_rate : 0.0;
+}
+
+double xrif_reorder_time( xrif_t handle )
+{
+    return handle ? handle->m_reorder_time : 0.0;
 }
 
 double xrif_reorder_rate( xrif_t handle )
 {
-   return ((double) handle->m_raw_size) /xrif_reorder_time(handle);
+    return handle ? handle->m_reorder_rate : 0.0;
 }
 
 double xrif_compress_time( xrif_t handle )
 {
-   return xrif_ts_difference( &handle->m_ts_compress_done, &handle->m_ts_compress_start);
+    return handle ? handle->m_compress_time : 0.0;
 }
 
 double xrif_compress_rate( xrif_t handle )
 {
-   return ((double) handle->m_raw_size) /xrif_compress_time(handle);
+    return handle ? handle->m_compress_rate : 0.0;
 }
 
 double xrif_decode_time( xrif_t handle )
 {
-   return xrif_ts_difference( &handle->m_ts_undifference_done, &handle->m_ts_decompress_start);
+    return handle ? handle->m_decode_time : 0.0;
 }
 
 double xrif_decode_rate( xrif_t handle )
 {
-   return ((double) handle->m_raw_size) /xrif_decode_time(handle);
-}
-   
-double xrif_undifference_time( xrif_t handle )
-{
-   return xrif_ts_difference( &handle->m_ts_undifference_done, &handle->m_ts_undifference_start);
-}
-
-double xrif_undifference_rate( xrif_t handle )
-{
-   return ((double) handle->m_raw_size) / xrif_undifference_time(handle);
-}
-
-double xrif_unreorder_time( xrif_t handle )
-{
-   return xrif_ts_difference( &handle->m_ts_undifference_start, &handle->m_ts_unreorder_start);
-}
-
-double xrif_unreorder_rate( xrif_t handle )
-{
-   return ((double) handle->m_raw_size) /xrif_unreorder_time(handle);
+    return handle ? handle->m_decode_rate : 0.0;
 }
 
 double xrif_decompress_time( xrif_t handle )
 {
-   return xrif_ts_difference( &handle->m_ts_unreorder_start, &handle->m_ts_decompress_start);
+    return handle ? handle->m_decompress_time : 0.0;
 }
 
 double xrif_decompress_rate( xrif_t handle )
 {
-   return ((double) handle->m_raw_size) /xrif_decompress_time(handle);
+    return handle ? handle->m_decompress_rate : 0.0;
+}
+
+double xrif_unreorder_time( xrif_t handle )
+{
+    return handle ? handle->m_unreorder_time : 0.0;
+}
+
+double xrif_unreorder_rate( xrif_t handle )
+{
+    return handle ? handle->m_unreorder_rate : 0.0;
+}
+
+double xrif_undifference_time( xrif_t handle )
+{
+    return handle ? handle->m_undifference_time : 0.0;
+}
+
+double xrif_undifference_rate( xrif_t handle )
+{
+    return handle ? handle->m_undifference_rate : 0.0;
+}
+
+struct timespec xrif_ts_difference_start( xrif_t handle )
+{
+    return handle ? handle->m_ts_difference_start : (struct timespec){ 0 };
+}
+
+struct timespec xrif_ts_reorder_start( xrif_t handle )
+{
+    return handle ? handle->m_ts_reorder_start : (struct timespec){ 0 };
+}
+
+struct timespec xrif_ts_compress_start( xrif_t handle )
+{
+    return handle ? handle->m_ts_compress_start : (struct timespec){ 0 };
+}
+
+struct timespec xrif_ts_compress_done( xrif_t handle )
+{
+    return handle ? handle->m_ts_compress_done : (struct timespec){ 0 };
+}
+
+struct timespec xrif_ts_decompress_start( xrif_t handle )
+{
+    return handle ? handle->m_ts_decompress_start : (struct timespec){ 0 };
+}
+
+struct timespec xrif_ts_unreorder_start( xrif_t handle )
+{
+    return handle ? handle->m_ts_unreorder_start : (struct timespec){ 0 };
+}
+
+struct timespec xrif_ts_undifference_start( xrif_t handle )
+{
+    return handle ? handle->m_ts_undifference_start : (struct timespec){ 0 };
+}
+
+struct timespec xrif_ts_undifference_done( xrif_t handle )
+{
+    return handle ? handle->m_ts_undifference_done : (struct timespec){ 0 };
+}
+
+double xrif_calc_compression_ratio( xrif_t handle )
+{
+    if( handle == NULL || handle->m_raw_size == 0 )
+        return 0.0;
+    return (double)handle->m_compressed_size / (double)handle->m_raw_size;
+}
+
+/// CLOCK_REALTIME can move backwards. Only positive intervals represent elapsed time.
+static double xrif_elapsed( struct timespec *end, struct timespec *start )
+{
+    double seconds = xrif_ts_difference( end, start );
+    return seconds > 0.0 ? seconds : 0.0;
+}
+
+/// A stage can start and finish within a single clock tick.
+static double xrif_rate( xrif_t handle, double seconds )
+{
+    if( handle == NULL || seconds <= 0.0 )
+        return 0.0;
+    return (double)handle->m_raw_size / seconds;
+}
+
+double xrif_calc_encode_time( xrif_t handle )
+{
+    if( handle == NULL )
+        return 0.0;
+    return xrif_elapsed( &handle->m_ts_compress_done, &handle->m_ts_difference_start );
+}
+
+double xrif_calc_encode_rate( xrif_t handle )
+{
+    return xrif_rate( handle, xrif_calc_encode_time( handle ) );
+}
+
+double xrif_calc_difference_time( xrif_t handle )
+{
+    if( handle == NULL )
+        return 0.0;
+    return xrif_elapsed( &handle->m_ts_reorder_start, &handle->m_ts_difference_start );
+}
+
+double xrif_calc_difference_rate( xrif_t handle )
+{
+    return xrif_rate( handle, xrif_calc_difference_time( handle ) );
+}
+
+double xrif_calc_reorder_time( xrif_t handle )
+{
+    if( handle == NULL )
+        return 0.0;
+    return xrif_elapsed( &handle->m_ts_compress_start, &handle->m_ts_reorder_start );
+}
+
+double xrif_calc_reorder_rate( xrif_t handle )
+{
+    return xrif_rate( handle, xrif_calc_reorder_time( handle ) );
+}
+
+double xrif_calc_compress_time( xrif_t handle )
+{
+    if( handle == NULL )
+        return 0.0;
+    return xrif_elapsed( &handle->m_ts_compress_done, &handle->m_ts_compress_start );
+}
+
+double xrif_calc_compress_rate( xrif_t handle )
+{
+    return xrif_rate( handle, xrif_calc_compress_time( handle ) );
+}
+
+double xrif_calc_decode_time( xrif_t handle )
+{
+    if( handle == NULL )
+        return 0.0;
+    return xrif_elapsed( &handle->m_ts_undifference_done, &handle->m_ts_decompress_start );
+}
+
+double xrif_calc_decode_rate( xrif_t handle )
+{
+    return xrif_rate( handle, xrif_calc_decode_time( handle ) );
+}
+
+double xrif_calc_undifference_time( xrif_t handle )
+{
+    if( handle == NULL )
+        return 0.0;
+    return xrif_elapsed( &handle->m_ts_undifference_done, &handle->m_ts_undifference_start );
+}
+
+double xrif_calc_undifference_rate( xrif_t handle )
+{
+    return xrif_rate( handle, xrif_calc_undifference_time( handle ) );
+}
+
+double xrif_calc_unreorder_time( xrif_t handle )
+{
+    if( handle == NULL )
+        return 0.0;
+    return xrif_elapsed( &handle->m_ts_undifference_start, &handle->m_ts_unreorder_start );
+}
+
+double xrif_calc_unreorder_rate( xrif_t handle )
+{
+    return xrif_rate( handle, xrif_calc_unreorder_time( handle ) );
+}
+
+double xrif_calc_decompress_time( xrif_t handle )
+{
+    if( handle == NULL )
+        return 0.0;
+    return xrif_elapsed( &handle->m_ts_unreorder_start, &handle->m_ts_decompress_start );
+}
+
+double xrif_calc_decompress_rate( xrif_t handle )
+{
+    return xrif_rate( handle, xrif_calc_decompress_time( handle ) );
 }
 
 size_t xrif_typesize( xrif_int_t type_code)
@@ -1576,7 +1866,12 @@ double xrif_ts_difference( struct timespec * ts1,
                            struct timespec * ts0
                          )
 {
-   return ((double)ts1->tv_sec) + ((double)ts1->tv_nsec)/1e9 - ((double)ts0->tv_sec) - ((double)ts0->tv_nsec)/1e9;
+    if( ts1 == NULL || ts0 == NULL || ts1->tv_nsec < 0 || ts1->tv_nsec >= 1000000000L || ts0->tv_nsec < 0 ||
+        ts0->tv_nsec >= 1000000000L )
+        return 0.0;
+
+    /* Adding fractional seconds to epoch seconds first loses short stage durations. */
+    return ( (double)ts1->tv_sec - (double)ts0->tv_sec ) + ( (double)ts1->tv_nsec - (double)ts0->tv_nsec ) / 1e9;
 }
 
 const char * xrif_difference_method_string( int diff_method )

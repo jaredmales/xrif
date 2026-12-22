@@ -489,7 +489,7 @@ typedef struct
 
    size_t m_raw_size;         ///< Size of the stream before compression.  Set dynamically by xrif_set_size or from header.
 
-   /// Payload length in bytes, set by compression or header parsing.
+   /// Payload length in bytes, set by compression, header parsing or \ref xrif_set_compressed_size.
    /** Before decoding, the caller must have read this many bytes into the selected source.
      * This is not allocation capacity; see \ref xrif_decoder_buffers.
      */
@@ -583,12 +583,9 @@ typedef struct
                                 /**< This has no effect if XRIF_NO_OMP is defined at compile time, 
                                   *   which completely removes OMP code. Default is 0.
                                   */
-   
-   xrif_int_t m_omp_numthreads; ///< Number of threads to use if omp_parallel is 1.  
-                                /**< For this to be meaningful, XRIF_NO_OMP must NOT be defined at compile time, 
-                                  * and XRIF_OMP_NUMTHREADS must be defined at compile time. Default is 1.
-                                  */
-   
+
+   xrif_int_t m_omp_numthreads; ///< Stored thread count, default 1. Current loops use the OpenMP runtime's team size.
+
    ///@}
    
    /** \name Working Memory
@@ -624,8 +621,8 @@ typedef struct
    /** \name Performance Measurements
      * @{ 
      */
-   unsigned char m_calc_performance; ///< Flag (true/false) controlling whether performance metrics are calculated.  Default is true.
-   
+   unsigned char m_calc_performance; ///< Cache successful encode and decode measurements. Default is true.
+
    double m_compression_ratio; ///< The compression ratio, calculated as output-size/input-size
    double m_encode_time;  ///< Time in seconds taken to encode the data
    double m_encode_rate; ///< Rate at which the data was encoded in bytes per second
@@ -645,7 +642,16 @@ typedef struct
    struct timespec m_ts_unreorder_start; ///< Timespec used to mark the beginning of unreordering, which is the end of decompression
    struct timespec m_ts_undifference_start; ///< Timespec used to mark the beginning of undifferencing, which is the end of unreordering
    struct timespec m_ts_undifference_done; ///< Timespec used to mark the end of undifferencing and decoding
-   
+
+   double m_decode_time;       ///< Total seconds for the last measured decode.
+   double m_decode_rate;       ///< Decoding rate in raw bytes per second.
+   double m_decompress_time;   ///< Seconds spent decompressing during the last measured decode.
+   double m_decompress_rate;   ///< Decompression rate in raw bytes per second.
+   double m_unreorder_time;    ///< Seconds spent unreordering during the last measured decode.
+   double m_unreorder_rate;    ///< Unreordering rate in raw bytes per second.
+   double m_undifference_time; ///< Seconds spent undifferencing during the last measured decode.
+   double m_undifference_rate; ///< Undifferencing rate in raw bytes per second.
+
    ///@}
    
 } xrif_handle;
@@ -861,6 +867,22 @@ xrif_error_t xrif_set_compress_direction( xrif_t     handle,            ///< [in
 //             Allocation
 //==========================================================
 
+/// Select storage for the compressed payload.
+/** Choose storage before allocation. Changing this flag leaves existing buffers, contents and ownership intact.
+ *  The caller must ensure the selected buffer meets the requirements for the next operation.
+ *  \returns XRIF_NOERROR on success or XRIF_ERROR_NULLPTR for a null handle.
+ *  \ingroup xrif_alloc
+ */
+xrif_error_t
+xrif_set_compress_on_raw( xrif_t        handle /**< [in/out] Initialized handle. */,
+                          unsigned char enabled /**< [in] Nonzero for raw storage, zero for separate storage. */ );
+
+/// Get the compressed payload storage selection.
+/** \returns Nonzero for raw storage, zero for separate storage or a null handle.
+ *  \ingroup xrif_alloc
+ */
+unsigned char xrif_compress_on_raw( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
 /// Calculate the minimum size of the raw buffer.
 /** Result is based on current connfiguration of the handle.
   * 
@@ -961,7 +983,8 @@ xrif_error_t xrif_allocate_raw( xrif_t handle /**< [in/out] the xrif object to m
 unsigned char xrif_own_raw( xrif_t handle /**< [in] the xrif handle */);
 
 /// Get the raw_buffer pointer
-/** This returns the current value of the raw_buffer pointer.
+/** The pointer is borrowed until buffer replacement, reset or deletion.
+  * See \ref xrif_raw_buffer_size for capacity in bytes.
   *
   * Error handling: the only possible error is that \p handle is NULL.  In this case, NULL is returned.  
   * If discrimination is needed you must check handle before calling this function.
@@ -1043,7 +1066,8 @@ xrif_error_t xrif_allocate_reordered( xrif_t handle /**< [in/out] the xrif objec
 unsigned char xrif_own_reordered( xrif_t handle /**< [in] the xrif handle */);
 
 /// Get the reordered_buffer pointer
-/** This returns the current value of the reordered_buffer pointer.
+/** The pointer is borrowed until buffer replacement, reset or deletion.
+  * See \ref xrif_reordered_buffer_size for capacity in bytes.
   *
   * Error handling: the only possible error is that \p handle is NULL.  In this case, NULL is returned.  
   * If discrimination is needed you must check handle before calling this function.
@@ -1122,7 +1146,9 @@ xrif_error_t xrif_allocate_compressed( xrif_t handle /**< [in/out] the xrif hand
 unsigned char xrif_own_compressed( xrif_t handle /**< [in] the xrif handle */);
 
 /// Get the compressed_buffer pointer
-/** This returns the current value of the compressed_buffer pointer.
+/** Always returns the separate buffer, even when \ref xrif_compress_on_raw is enabled.
+  * The pointer is borrowed until buffer replacement, reset or deletion. See \ref xrif_compressed_buffer_size for
+  * capacity in bytes and \ref xrif_compressed_size for payload length.
   *
   * Error handling: the only possible error is that \p handle is NULL.  In this case, NULL is returned.  
   * If discrimination is needed you must check handle before calling this function.
@@ -1235,6 +1261,15 @@ size_t xrif_data_size( xrif_t handle /**< [in] the xrif handle*/);
   */
 size_t xrif_raw_size( xrif_t handle /**< [in] the xrif handle*/);
 
+/// Supply the compressed payload length for decoding without an XRIF header.
+/** This sets metadata only, just as reading a header does. Before decoding, the caller must have
+ *  loaded the complete payload into the selected buffer. See \ref xrif_decoder_buffers for validation.
+ *  \returns XRIF_NOERROR on success or XRIF_ERROR_NULLPTR for a null handle.
+ *  \ingroup access
+ */
+xrif_error_t xrif_set_compressed_size( xrif_t handle /**< [in/out] Initialized handle. */,
+                                       size_t bytes /**< [in] Payload length in bytes, or zero to clear it. */ );
+
 /// Get the current compressed size of the configured handle.
 /** This simply returns the current value of handle->m_compressed_size.
   *
@@ -1280,9 +1315,23 @@ xrif_int_t xrif_reorder_method( xrif_t handle /**< [in] the xrif handle*/);
   */
 xrif_int_t  xrif_compress_method( xrif_t handle /**< [in] the xrif handle*/);
 
+/// Get the configured compression direction.
+/** \returns XRIF_DIRECTION_COMPRESS or XRIF_DIRECTION_DECOMPRESS, or XRIF_ERROR_NULLPTR for a null handle.
+ *  \ingroup access
+ */
+xrif_int_t xrif_compress_direction( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
 //==========================================================
 //             OpenMP
 //==========================================================
+
+/// Enable or disable parallel processing where OpenMP is available.
+/** The flag is stored even in builds without OpenMP.
+ *  \returns XRIF_NOERROR on success or XRIF_ERROR_NULLPTR for a null handle.
+ *  \ingroup access
+ */
+xrif_error_t xrif_set_omp_parallel( xrif_t     handle /**< [in/out] Initialized handle. */,
+                                    xrif_int_t enabled /**< [in] Positive to store 1, otherwise 0. */ );
 
 /// Get the value of the OpenMP parallel flag
 /** This returns the current OpenMP parallel flag.  OpenMP multithreading is not used if < 1, used if > 0.
@@ -1296,8 +1345,17 @@ xrif_int_t  xrif_compress_method( xrif_t handle /**< [in] the xrif handle*/);
   */
 int xrif_omp_parallel( xrif_t handle /**< [in] the xrif handle*/);
 
-/// Get the number of OpenMP threads used for parallel computations.
-/** This returns the current number of OpenMP threads.  
+/// Store the requested OpenMP thread count on the handle.
+/** Current loops leave team size to the OpenMP runtime. This setter does not change runtime settings.
+ *  \returns XRIF_NOERROR on success, XRIF_ERROR_NULLPTR for a null handle or XRIF_ERROR_BADARG
+ *           for a nonpositive count. Failure leaves the count unchanged.
+ *  \ingroup access
+ */
+xrif_error_t xrif_set_omp_numthreads( xrif_t     handle /**< [in/out] Initialized handle. */,
+                                      xrif_int_t count /**< [in] Positive thread count. */ );
+
+/// Get the stored OpenMP thread count.
+/** The actual team size is determined by the OpenMP runtime.
   *
   * Error handling: the only possible error is that \p handle is NULL.  In this case, XRIF_ERROR_NULLPTR is returned.
   * 
@@ -1411,7 +1469,8 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
   * If all methods are NONE, compression-on-raw uses the raw buffer directly; separate-buffer
   * mode copies raw bytes to the compressed buffer. Neither shortcut requires reordered storage.
   * 
-  * The timespecs are updated during this call.
+  * When \ref xrif_calc_performance is enabled, success updates the saved encode times and rates.
+  * Errors and disabled updates preserve saved measurements. Stage timestamps can still change.
   * 
   * \returns \ref XRIF_ERROR_NULLPTR if the handle is NULL
   * \returns \ref XRIF_ERROR_NOTIMPL if any of xrif_handle::difference_method, xrif_handle::reorder_method, or xrif_handle::compress_method as set in the handle are not valid
@@ -1433,7 +1492,8 @@ xrif_error_t xrif_encode( xrif_t handle /**< [in/out] the xrif handle */);
   * and copies separate compressed storage to raw storage, without using a reordered buffer.
   * If any of these returns an error, that error is returned.
   * 
-  * The timespecs are updated during this call.
+  * When \ref xrif_calc_performance is enabled, success updates the saved decode times and rates.
+  * Errors and disabled updates preserve saved measurements. Stage timestamps can still change.
   * 
   * \returns \ref XRIF_ERROR_NULLPTR if the handle is NULL
   * \returns \ref XRIF_ERROR_NOTIMPL if any of xrif_handle::difference_method, xrif_handle::reorder_method, or xrif_handle::compress_method as set in the handle are not valid
@@ -2444,141 +2504,309 @@ xrif_error_t xrif_decompress_zlib( xrif_t handle /**< [in/out] the xrif handle *
 //             Performance
 //==========================================================
 
-/// Calculate the compression ratio 
-/** 
-  * \returns the ratio of compressed_size to raw_size.
-  * 
-  * \ingroup xrif_performance
-  */ 
-double xrif_compression_ratio( xrif_t handle /**< [in/out] the xrif handle */);
+/// Control whether encoding and decoding update their respective cached performance results.
+/** Disabling updates preserves the last saved values. Stage timestamps can still change.
+ *  Getters such as \ref xrif_encode_time return the last measured result. Use \ref xrif_calc_encode_time
+ *  to calculate from the current timestamps. The same distinction applies to \ref xrif_decode_time
+ *  and \ref xrif_calc_decode_time. Rates are zero when the measured duration is zero.
+ *  \returns XRIF_NOERROR on success or XRIF_ERROR_NULLPTR for a null handle.
+ *  \ingroup xrif_performance
+ */
+xrif_error_t
+xrif_set_calc_performance( xrif_t        handle /**< [in/out] Initialized handle. */,
+                           unsigned char enabled /**< [in] Nonzero to enable updates, zero to disable. */ );
 
-/// Calculate the time in seconds taken to encode the data
-/**
-  * \returns the difference in the timespecs marking the beginning of differencing the end of compression 
-  * 
-  * \ingroup xrif_performance
-  */ 
-double xrif_encode_time ( xrif_t handle /**< [in/out] the xrif handle */);
+/// Get the performance calculation flag.
+/** \returns Nonzero when enabled, zero when disabled or for a null handle.
+ *  \ingroup xrif_performance
+ */
+unsigned char xrif_calc_performance( xrif_t handle /**< [in] Initialized handle or NULL. */ );
 
-/// Calculate the encode rate in bytes/sec
-/**
-  * \returns the ratio of raw_size to xrif_encode_time
-  * 
-  * \ingroup xrif_performance
-  */ 
-double xrif_encode_rate( xrif_t handle /**< [in/out] the xrif handle */);
+/// Get the cached compression ratio (compressed bytes divided by raw bytes).
+/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for a null handle.
+ *  \see xrif_calc_compression_ratio
+ *  \ingroup xrif_performance
+ */
+double xrif_compression_ratio( xrif_t handle /**< [in] Initialized handle or NULL. */ );
 
-/// Calculate the time in seconds taken to difference the data
-/**
-  * \returns the difference in the timespecs marking the beginning of reordering and the beginning of differencing 
-  * 
-  * \ingroup xrif_performance
-  */ 
-double xrif_difference_time( xrif_t handle /**< [in/out] the xrif handle */);
+/// Get the cached encode time in seconds.
+/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for a null handle.
+ *  \see xrif_calc_encode_time
+ *  \ingroup xrif_performance
+ */
+double xrif_encode_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
 
-/// Calculate the differencing rate in bytes/sec
-/**
-  * \returns the ratio of raw_size to xrif_difference_time
-  * 
-  * \ingroup xrif_performance
-  */ 
-double xrif_difference_rate( xrif_t handle /**< [in/out] the xrif handle */);
+/// Get the cached encode rate in bytes per second.
+/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for a null handle.
+ *  \see xrif_calc_encode_rate
+ *  \ingroup xrif_performance
+ */
+double xrif_encode_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
 
-/// Calculate the time in seconds taken to reorder the data
-/**
-  * \returns the difference in the timespecs marking the beginning of compression and the beginning of reordering
-  * 
-  * \ingroup xrif_performance
-  */ 
-double xrif_reorder_time( xrif_t handle /**< [in/out] the xrif handle */);
+/// Get the cached difference time in seconds.
+/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for a null handle.
+ *  \see xrif_calc_difference_time
+ *  \ingroup xrif_performance
+ */
+double xrif_difference_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
 
-/// Calculate the reordering rate in bytes/sec
-/**
-  * \returns the ratio of raw_size to xrif_reorder_time
-  * 
-  * \ingroup xrif_performance
-  */ 
-double xrif_reorder_rate( xrif_t handle /**< [in/out] the xrif handle */);
+/// Get the cached difference rate in bytes per second.
+/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for a null handle.
+ *  \see xrif_calc_difference_rate
+ *  \ingroup xrif_performance
+ */
+double xrif_difference_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
 
-/// Calculate the time in seconds taken to compress the differenced and reordered data
-/**
-  * \returns the difference in the timespecs marking the beginning of reordering and the end of compression
-  * 
-  * \ingroup xrif_performance
-  */ 
-double xrif_compress_time( xrif_t handle /**< [in/out] the xrif handle */);
+/// Get the cached reorder time in seconds.
+/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for a null handle.
+ *  \see xrif_calc_reorder_time
+ *  \ingroup xrif_performance
+ */
+double xrif_reorder_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
 
-/// Calculate the compression rate in bytes/sec
-/**
-  * \returns the ratio of raw_size to xrif_compress_time
-  * 
-  * \ingroup xrif_performance
-  */ 
-double xrif_compress_rate( xrif_t handle /**< [in/out] the xrif handle */);
+/// Get the cached reorder rate in bytes per second.
+/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for a null handle.
+ *  \see xrif_calc_reorder_rate
+ *  \ingroup xrif_performance
+ */
+double xrif_reorder_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
 
-/// Calculate the time in seconds taken to decode the data
-/**
-  * \returns the difference in the timespecs marking the beginning of decompression and the end of undifferencing 
-  * 
-  * \ingroup xrif_performance
-  */ 
-double xrif_decode_time ( xrif_t handle /**< [in/out] the xrif handle */);
+/// Get the cached compress time in seconds.
+/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for a null handle.
+ *  \see xrif_calc_compress_time
+ *  \ingroup xrif_performance
+ */
+double xrif_compress_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
 
-/// Calculate the decode rate in bytes/sec
-/**
-  * \returns the ratio of raw_size to xrif_decode_time
-  * 
-  * \ingroup xrif_performance
-  */ 
-double xrif_decode_rate( xrif_t handle /**< [in/out] the xrif handle */);
+/// Get the cached compress rate in bytes per second.
+/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for a null handle.
+ *  \see xrif_calc_compress_rate
+ *  \ingroup xrif_performance
+ */
+double xrif_compress_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
 
-/// Calculate the time in seconds taken to undifference the data
-/**
-  * \returns the difference in the timespecs marking the end of undifferencing and the end of unreodering
-  * 
-  * \ingroup xrif_performance
-  */ 
-double xrif_undifference_time( xrif_t handle /**< [in/out] the xrif handle */);
+/// Get the cached decoding time in seconds.
+/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for a null handle.
+ *  \see xrif_calc_decode_time
+ *  \ingroup xrif_performance
+ */
+double xrif_decode_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
 
-/// Calculate the undifferencing rate in bytes/sec
-/**
-  * \returns the ratio of raw_size to xrif_undifference_time
-  * 
-  * \ingroup xrif_performance
-  */ 
-double xrif_undifference_rate( xrif_t handle /**< [in/out] the xrif handle */);
+/// Get the cached decoding rate in bytes per second.
+/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for a null handle.
+ *  \see xrif_calc_decode_rate
+ *  \ingroup xrif_performance
+ */
+double xrif_decode_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
 
-/// Calculate the time in seconds taken to unreorder the data
-/**
-  * \returns the difference in the timespecs marking the beginning of differencing and the end of decompression
-  * 
-  * \ingroup xrif_performance
-  */ 
-double xrif_unreorder_time( xrif_t handle /**< [in/out] the xrif handle */);
+/// Get the cached decompression time in seconds.
+/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for a null handle.
+ *  \see xrif_calc_decompress_time
+ *  \ingroup xrif_performance
+ */
+double xrif_decompress_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
 
-/// Calculate the unreordering rate in bytes/sec
-/**
-  * \returns the ratio of raw_size to xrif_unreorder_time
-  * 
-  * \ingroup xrif_performance
-  */ 
-double xrif_unreorder_rate( xrif_t handle /**< [in/out] the xrif handle */);
+/// Get the cached decompression rate in bytes per second.
+/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for a null handle.
+ *  \see xrif_calc_decompress_rate
+ *  \ingroup xrif_performance
+ */
+double xrif_decompress_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
 
-/// Calculate the time in seconds taken to decompress the differenced and reordered data
-/**
-  * \returns the difference in the timespecs marking the decompression time
-  * 
-  * \ingroup xrif_performance
-  */ 
-double xrif_decompress_time( xrif_t handle /**< [in/out] the xrif handle */);
+/// Get the cached unreordering time in seconds.
+/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for a null handle.
+ *  \see xrif_calc_unreorder_time
+ *  \ingroup xrif_performance
+ */
+double xrif_unreorder_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
 
-/// Calculate the decompression rate in bytes/sec
-/**
-  * \returns the ratio of raw_size to xrif_decompress_time
-  * 
-  * \ingroup xrif_performance
-  */ 
-double xrif_decompress_rate( xrif_t handle /**< [in/out] the xrif handle */);
+/// Get the cached unreordering rate in bytes per second.
+/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for a null handle.
+ *  \see xrif_calc_unreorder_rate
+ *  \ingroup xrif_performance
+ */
+double xrif_unreorder_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Get the cached undifferencing time in seconds.
+/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for a null handle.
+ *  \see xrif_calc_undifference_time
+ *  \ingroup xrif_performance
+ */
+double xrif_undifference_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Get the cached undifferencing rate in bytes per second.
+/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for a null handle.
+ *  \see xrif_calc_undifference_rate
+ *  \ingroup xrif_performance
+ */
+double xrif_undifference_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Get the recorded start of differencing.
+/** \returns A copy of the timestamp, or a zero timespec before recording or for a null handle.
+ *  \ingroup xrif_performance
+ */
+struct timespec xrif_ts_difference_start( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Get the recorded start of reordering.
+/** \returns A copy of the timestamp, or a zero timespec before recording or for a null handle.
+ *  \ingroup xrif_performance
+ */
+struct timespec xrif_ts_reorder_start( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Get the recorded start of compression.
+/** \returns A copy of the timestamp, or a zero timespec before recording or for a null handle.
+ *  \ingroup xrif_performance
+ */
+struct timespec xrif_ts_compress_start( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Get the recorded end of compression.
+/** \returns A copy of the timestamp, or a zero timespec before recording or for a null handle.
+ *  \ingroup xrif_performance
+ */
+struct timespec xrif_ts_compress_done( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Get the recorded start of decompression.
+/** \returns A copy of the timestamp, or a zero timespec before recording or for a null handle.
+ *  \ingroup xrif_performance
+ */
+struct timespec xrif_ts_decompress_start( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Get the recorded start of unreordering.
+/** \returns A copy of the timestamp, or a zero timespec before recording or for a null handle.
+ *  \ingroup xrif_performance
+ */
+struct timespec xrif_ts_unreorder_start( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Get the recorded start of undifferencing.
+/** \returns A copy of the timestamp, or a zero timespec before recording or for a null handle.
+ *  \ingroup xrif_performance
+ */
+struct timespec xrif_ts_undifference_start( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Get the recorded end of undifferencing.
+/** \returns A copy of the timestamp, or a zero timespec before recording or for a null handle.
+ *  \ingroup xrif_performance
+ */
+struct timespec xrif_ts_undifference_done( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Calculate the compression ratio from the current sizes.
+/** Leaves the saved \ref xrif_compression_ratio unchanged.
+ *  \returns Compressed bytes divided by raw bytes, or zero for a null handle or zero raw size.
+ *  \ingroup xrif_performance
+ */
+double xrif_calc_compression_ratio( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Calculate the encoding time from the current timestamps.
+/** \returns Elapsed seconds from \ref xrif_ts_difference_start to \ref xrif_ts_compress_done.
+ *  \returns Zero for a null handle, invalid nanoseconds or a nonpositive interval.
+ *  \ingroup xrif_performance
+ */
+double xrif_calc_encode_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Calculate the encoding rate from the current raw size and timestamps.
+/** \returns Raw bytes per second using \ref xrif_calc_encode_time.
+ *  \returns Zero for a null handle, zero raw size or zero elapsed time.
+ *  \ingroup xrif_performance
+ */
+double xrif_calc_encode_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Calculate the differencing time from the current timestamps.
+/** \returns Elapsed seconds from \ref xrif_ts_difference_start to \ref xrif_ts_reorder_start.
+ *  \returns Zero for a null handle, invalid nanoseconds or a nonpositive interval.
+ *  \ingroup xrif_performance
+ */
+double xrif_calc_difference_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Calculate the differencing rate from the current raw size and timestamps.
+/** \returns Raw bytes per second using \ref xrif_calc_difference_time.
+ *  \returns Zero for a null handle, zero raw size or zero elapsed time.
+ *  \ingroup xrif_performance
+ */
+double xrif_calc_difference_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Calculate the reordering time from the current timestamps.
+/** \returns Elapsed seconds from \ref xrif_ts_reorder_start to \ref xrif_ts_compress_start.
+ *  \returns Zero for a null handle, invalid nanoseconds or a nonpositive interval.
+ *  \ingroup xrif_performance
+ */
+double xrif_calc_reorder_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Calculate the reordering rate from the current raw size and timestamps.
+/** \returns Raw bytes per second using \ref xrif_calc_reorder_time.
+ *  \returns Zero for a null handle, zero raw size or zero elapsed time.
+ *  \ingroup xrif_performance
+ */
+double xrif_calc_reorder_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Calculate the compression time from the current timestamps.
+/** \returns Elapsed seconds from \ref xrif_ts_compress_start to \ref xrif_ts_compress_done.
+ *  \returns Zero for a null handle, invalid nanoseconds or a nonpositive interval.
+ *  \ingroup xrif_performance
+ */
+double xrif_calc_compress_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Calculate the compression rate from the current raw size and timestamps.
+/** \returns Raw bytes per second using \ref xrif_calc_compress_time.
+ *  \returns Zero for a null handle, zero raw size or zero elapsed time.
+ *  \ingroup xrif_performance
+ */
+double xrif_calc_compress_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Calculate the decoding time from the current timestamps.
+/** \returns Elapsed seconds from \ref xrif_ts_decompress_start to \ref xrif_ts_undifference_done.
+ *  \returns Zero for a null handle, invalid nanoseconds or a nonpositive interval.
+ *  \ingroup xrif_performance
+ */
+double xrif_calc_decode_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Calculate the decoding rate from the current raw size and timestamps.
+/** \returns Raw bytes per second using \ref xrif_calc_decode_time.
+ *  \returns Zero for a null handle, zero raw size or zero elapsed time.
+ *  \ingroup xrif_performance
+ */
+double xrif_calc_decode_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Calculate the undifferencing time from the current timestamps.
+/** \returns Elapsed seconds from \ref xrif_ts_undifference_start to \ref xrif_ts_undifference_done.
+ *  \returns Zero for a null handle, invalid nanoseconds or a nonpositive interval.
+ *  \ingroup xrif_performance
+ */
+double xrif_calc_undifference_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Calculate the undifferencing rate from the current raw size and timestamps.
+/** \returns Raw bytes per second using \ref xrif_calc_undifference_time.
+ *  \returns Zero for a null handle, zero raw size or zero elapsed time.
+ *  \ingroup xrif_performance
+ */
+double xrif_calc_undifference_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Calculate the unreordering time from the current timestamps.
+/** \returns Elapsed seconds from \ref xrif_ts_unreorder_start to \ref xrif_ts_undifference_start.
+ *  \returns Zero for a null handle, invalid nanoseconds or a nonpositive interval.
+ *  \ingroup xrif_performance
+ */
+double xrif_calc_unreorder_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Calculate the unreordering rate from the current raw size and timestamps.
+/** \returns Raw bytes per second using \ref xrif_calc_unreorder_time.
+ *  \returns Zero for a null handle, zero raw size or zero elapsed time.
+ *  \ingroup xrif_performance
+ */
+double xrif_calc_unreorder_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Calculate the decompression time from the current timestamps.
+/** \returns Elapsed seconds from \ref xrif_ts_decompress_start to \ref xrif_ts_unreorder_start.
+ *  \returns Zero for a null handle, invalid nanoseconds or a nonpositive interval.
+ *  \ingroup xrif_performance
+ */
+double xrif_calc_decompress_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+
+/// Calculate the decompression rate from the current raw size and timestamps.
+/** \returns Raw bytes per second using \ref xrif_calc_decompress_time.
+ *  \returns Zero for a null handle, zero raw size or zero elapsed time.
+ *  \ingroup xrif_performance
+ */
+double xrif_calc_decompress_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
 
 //==========================================================
 //             Utilities
@@ -2593,16 +2821,13 @@ double xrif_decompress_rate( xrif_t handle /**< [in/out] the xrif handle */);
   */  
 size_t xrif_typesize( xrif_int_t type_code /**< [in] the type code*/);
 
-/// Calculate the difference between two timespecs.
-/** Calculates `ts1-ts0` in `double` precision.
-  * 
-  * \returns the difference in seconds between the two timespecs
-  * 
-  * \ingroup xrif_utils 
-  */
-double xrif_ts_difference( struct timespec * ts1, ///< [in] the end time
-                           struct timespec * ts0  ///< [in] the start time
-                         );
+/// Calculate the signed difference between two timestamps.
+/** \returns The difference in seconds (\p ts1 minus \p ts0), negative when the end precedes the start.
+ *  \returns Zero if either pointer is NULL or either nanosecond field is outside [0, 999999999].
+ *  \ingroup xrif_utils
+ */
+double xrif_ts_difference( struct timespec *ts1 /**< [in] End time or NULL. */,
+                           struct timespec *ts0 /**< [in] Start time or NULL. */ );
 
 /// Get a string describing the difference method
 /** Returns a pointer to a string describing the difference method.

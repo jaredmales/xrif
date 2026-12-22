@@ -445,25 +445,21 @@ START_TEST (set_compressed_errors)
 }
 END_TEST
 
-
-START_TEST (allocate_raw_noerrors)
+/// \test \ref xrif_allocate_raw sets the raw buffer, capacity and ownership until \ref xrif_reset.
+START_TEST( allocate_raw_noerrors )
 {
-   //Verfiy that the compress buffer setup works properly
-   
-   xrif_handle hand;
-   
-   xrif_error_t rv = xrif_initialize_handle(&hand);
-   
-   ck_assert( rv == XRIF_NOERROR );
-   
-   rv = xrif_set_size(&hand, 120,120,3,120, XRIF_TYPECODE_INT16);
-   
-   ck_assert( rv == XRIF_NOERROR );
-      
-   rv = xrif_allocate_raw(&hand);
-   
-   ck_assert( rv == XRIF_NOERROR );
-   
+    xrif_handle hand;
+    ck_assert_int_eq( xrif_initialize_handle( &hand ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_set_size( &hand, 120, 120, 3, 120, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_allocate_raw( &hand ), XRIF_NOERROR );
+    ck_assert_ptr_nonnull( xrif_raw_buffer( &hand ) );
+    ck_assert_uint_eq( xrif_raw_buffer_size( &hand ), xrif_min_raw_size( &hand ) );
+    ck_assert_int_eq( xrif_own_raw( &hand ), 1 );
+
+    ck_assert_int_eq( xrif_reset( &hand ), XRIF_NOERROR );
+    ck_assert_ptr_null( xrif_raw_buffer( &hand ) );
+    ck_assert_uint_eq( xrif_raw_buffer_size( &hand ), 0 );
+    ck_assert_int_eq( xrif_own_raw( &hand ), 0 );
 }
 END_TEST
 

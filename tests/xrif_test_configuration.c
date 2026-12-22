@@ -37,7 +37,7 @@ static xrif_t configured( int method )
 {
     xrif_t h;
     ck_assert_int_eq( xrif_new( &h ), XRIF_NOERROR );
-    h->m_compress_on_raw = 0;
+    ck_assert_int_eq( xrif_set_compress_on_raw( h, 0 ), XRIF_NOERROR );
     ck_assert_int_eq( xrif_set_size( h, 4096, 1, 1, 1, XRIF_TYPECODE_UINT8 ), XRIF_NOERROR );
     ck_assert_int_eq( xrif_configure( h, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, method ), XRIF_NOERROR );
     ck_assert_int_eq( xrif_allocate( h ), XRIF_NOERROR );
@@ -54,6 +54,14 @@ static void unchanged( xrif_t h, const xrif_handle *before )
 /// \test \ref xrif_set_compress_direction and other configuration entry points check null before dereference.
 START_TEST( null_configuration )
 {
+    ck_assert_int_eq( xrif_compress_direction( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_set_omp_parallel( NULL, 1 ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_set_omp_numthreads( NULL, 1 ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_set_compressed_size( NULL, 1 ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_set_compress_on_raw( NULL, 1 ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_set_calc_performance( NULL, 1 ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_calc_performance( NULL ), 0 );
+    ck_assert_int_eq( xrif_compress_on_raw( NULL ), 0 );
     ck_assert_int_eq( xrif_set_compress_direction( NULL, XRIF_DIRECTION_DECOMPRESS ), XRIF_ERROR_NULLPTR );
     ck_assert_int_eq( xrif_set_compress_method( NULL, XRIF_COMPRESS_LZ4 ), XRIF_ERROR_NULLPTR );
     ck_assert_int_eq( xrif_set_decompress_method( NULL, XRIF_COMPRESS_LZ4 ), XRIF_ERROR_NULLPTR );
@@ -84,6 +92,182 @@ START_TEST( null_configuration )
 }
 END_TEST
 
+/// \test \ref xrif_set_omp_parallel and \ref xrif_set_omp_numthreads store configuration in all builds.
+START_TEST( parallel_settings )
+{
+    xrif_t h;
+    ck_assert_int_eq( xrif_new( &h ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_omp_parallel( h ), 0 );
+    ck_assert_int_eq( xrif_omp_numthreads( h ), 1 );
+    ck_assert_int_eq( xrif_set_omp_parallel( h, 2 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_omp_parallel( h ), 1 );
+    ck_assert_int_eq( xrif_set_omp_numthreads( h, 4 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_set_omp_numthreads( h, 0 ), XRIF_ERROR_BADARG );
+    ck_assert_int_eq( xrif_set_omp_numthreads( h, -1 ), XRIF_ERROR_BADARG );
+    ck_assert_int_eq( xrif_omp_numthreads( h ), 4 );
+    ck_assert_int_eq( xrif_set_omp_parallel( h, -1 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_omp_parallel( h ), 0 );
+    ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
+}
+END_TEST
+
+/// \test Buffer accessors track ownership and byte capacities independently of \ref xrif_compress_on_raw.
+START_TEST( buffer_accessors )
+{
+    xrif_t h = configured( XRIF_COMPRESS_NONE );
+    ck_assert_int_eq( xrif_compress_on_raw( h ), 0 );
+    ck_assert_int_eq( xrif_own_raw( h ), 1 );
+    ck_assert_int_eq( xrif_own_reordered( h ), 1 );
+    ck_assert_int_eq( xrif_own_compressed( h ), 1 );
+    char raw[4096], reordered[4100], compressed[4112];
+    ck_assert_int_eq( xrif_set_raw( h, raw, sizeof( raw ) ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_own_raw( h ), 0 );
+    ck_assert_int_eq( xrif_own_reordered( h ), 1 );
+    ck_assert_int_eq( xrif_own_compressed( h ), 1 );
+    ck_assert_int_eq( xrif_set_reordered( h, reordered, sizeof( reordered ) ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_own_reordered( h ), 0 );
+    ck_assert_int_eq( xrif_own_compressed( h ), 1 );
+    ck_assert_int_eq( xrif_set_compressed( h, compressed, sizeof( compressed ) ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_set_compress_on_raw( h, 2 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_compress_on_raw( h ), 1 );
+    ck_assert_ptr_eq( xrif_raw_buffer( h ), raw );
+    ck_assert_ptr_eq( xrif_reordered_buffer( h ), reordered );
+    ck_assert_ptr_eq( xrif_compressed_buffer( h ), compressed );
+    ck_assert_uint_eq( xrif_raw_buffer_size( h ), sizeof( raw ) );
+    ck_assert_uint_eq( xrif_reordered_buffer_size( h ), sizeof( reordered ) );
+    ck_assert_uint_eq( xrif_compressed_buffer_size( h ), sizeof( compressed ) );
+    ck_assert_int_eq( xrif_own_raw( h ), 0 );
+    ck_assert_int_eq( xrif_own_reordered( h ), 0 );
+    ck_assert_int_eq( xrif_own_compressed( h ), 0 );
+    ck_assert_int_eq( xrif_reset( h ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_compress_on_raw( h ), 1 );
+    for( int i = 0; i < 2; ++i )
+    {
+        xrif_t empty = i ? h : NULL;
+        ck_assert_ptr_null( xrif_raw_buffer( empty ) );
+        ck_assert_ptr_null( xrif_reordered_buffer( empty ) );
+        ck_assert_ptr_null( xrif_compressed_buffer( empty ) );
+        ck_assert_uint_eq( xrif_raw_buffer_size( empty ), 0 );
+        ck_assert_uint_eq( xrif_reordered_buffer_size( empty ), 0 );
+        ck_assert_uint_eq( xrif_compressed_buffer_size( empty ), 0 );
+        ck_assert_int_eq( xrif_own_raw( empty ), 0 );
+        ck_assert_int_eq( xrif_own_reordered( empty ), 0 );
+        ck_assert_int_eq( xrif_own_compressed( empty ), 0 );
+    }
+    ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
+}
+END_TEST
+
+/// \test \ref xrif_set_compressed_size supplies headerless input while \ref xrif_compression_ratio
+/// retains the last measured result across changes to the live sizes and unmeasured encodes.
+START_TEST( payload_and_performance )
+{
+    xrif_t h = configured( XRIF_COMPRESS_LZ4 );
+    ck_assert_int_eq( xrif_calc_performance( h ), 1 );
+    memset( xrif_raw_buffer( h ), 'A', xrif_raw_size( h ) );
+    ck_assert_int_eq( xrif_encode( h ), XRIF_NOERROR );
+    size_t bytes = xrif_compressed_size( h );
+    double ratio = xrif_calc_compression_ratio( h );
+    ck_assert( ratio > 0 && ratio < 1 );
+    ck_assert_double_eq( xrif_compression_ratio( h ), ratio );
+    ck_assert_int_eq( xrif_set_compressed_size( h, 0 ), XRIF_NOERROR );
+    ck_assert_double_eq( xrif_calc_compression_ratio( h ), 0.0 );
+    ck_assert_double_eq( xrif_compression_ratio( h ), ratio );
+    ck_assert_int_eq( xrif_set_compressed_size( h, SIZE_MAX ), XRIF_NOERROR );
+    ck_assert( xrif_compressed_size( h ) == SIZE_MAX );
+    ck_assert_int_ne( xrif_decode( h ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_set_compressed_size( h, bytes ), XRIF_NOERROR );
+    memset( xrif_raw_buffer( h ), 0, xrif_raw_size( h ) );
+    ck_assert_int_eq( xrif_decode( h ), XRIF_NOERROR );
+    for( size_t i = 0; i < xrif_raw_size( h ); ++i )
+        ck_assert_int_eq( xrif_raw_buffer( h )[i], 'A' );
+    ck_assert_int_eq( xrif_set_calc_performance( h, 0 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_calc_performance( h ), 0 );
+    ck_assert_int_eq( xrif_set_compress_method( h, XRIF_COMPRESS_NONE ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_encode( h ), XRIF_NOERROR );
+    ck_assert_double_eq( xrif_calc_compression_ratio( h ), 1.0 );
+    ck_assert_double_eq( xrif_compression_ratio( h ), ratio );
+    ck_assert_int_eq( xrif_set_calc_performance( h, 2 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_calc_performance( h ), 1 );
+    ck_assert_int_eq( xrif_encode( h ), XRIF_NOERROR );
+    ck_assert_double_eq( xrif_compression_ratio( h ), 1.0 );
+    ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
+}
+END_TEST
+
+/// \test Timestamp and cached output getters return the exact stored fields and zero on reset or NULL.
+START_TEST( stored_measurements )
+{
+    xrif_handle handle;
+    xrif_t      h = &handle;
+    memset( h, 0xff, sizeof( *h ) );
+    ck_assert_int_eq( xrif_initialize_handle( h ), XRIF_NOERROR );
+    struct
+    {
+        struct timespec ( *m_read )( xrif_t );
+        struct timespec *m_field;
+    } timestamps[] = {
+        { xrif_ts_difference_start, &h->m_ts_difference_start },
+        { xrif_ts_reorder_start, &h->m_ts_reorder_start },
+        { xrif_ts_compress_start, &h->m_ts_compress_start },
+        { xrif_ts_compress_done, &h->m_ts_compress_done },
+        { xrif_ts_decompress_start, &h->m_ts_decompress_start },
+        { xrif_ts_unreorder_start, &h->m_ts_unreorder_start },
+        { xrif_ts_undifference_start, &h->m_ts_undifference_start },
+        { xrif_ts_undifference_done, &h->m_ts_undifference_done },
+    };
+    struct
+    {
+        double ( *m_read )( xrif_t );
+        double *m_field;
+    } results[] = {
+        { xrif_compression_ratio, &h->m_compression_ratio },
+        { xrif_encode_time, &h->m_encode_time },
+        { xrif_encode_rate, &h->m_encode_rate },
+        { xrif_difference_time, &h->m_difference_time },
+        { xrif_difference_rate, &h->m_difference_rate },
+        { xrif_reorder_time, &h->m_reorder_time },
+        { xrif_reorder_rate, &h->m_reorder_rate },
+        { xrif_compress_time, &h->m_compress_time },
+        { xrif_compress_rate, &h->m_compress_rate },
+        { xrif_decode_time, &h->m_decode_time },
+        { xrif_decode_rate, &h->m_decode_rate },
+        { xrif_decompress_time, &h->m_decompress_time },
+        { xrif_decompress_rate, &h->m_decompress_rate },
+        { xrif_unreorder_time, &h->m_unreorder_time },
+        { xrif_unreorder_rate, &h->m_unreorder_rate },
+        { xrif_undifference_time, &h->m_undifference_time },
+        { xrif_undifference_rate, &h->m_undifference_rate },
+    };
+    for( size_t i = 0; i < sizeof( timestamps ) / sizeof( timestamps[0] ); ++i )
+    {
+        ck_assert_int_eq( timestamps[i].m_read( h ).tv_sec, 0 );
+        ck_assert_int_eq( timestamps[i].m_read( h ).tv_nsec, 0 );
+        *timestamps[i].m_field = (struct timespec){ i + 1, i + 11 };
+        ck_assert_int_eq( timestamps[i].m_read( h ).tv_sec, i + 1 );
+        ck_assert_int_eq( timestamps[i].m_read( h ).tv_nsec, i + 11 );
+    }
+    for( size_t i = 0; i < sizeof( results ) / sizeof( results[0] ); ++i )
+    {
+        ck_assert_double_eq( results[i].m_read( h ), 0.0 );
+        *results[i].m_field = i + 0.5;
+        ck_assert_double_eq( results[i].m_read( h ), i + 0.5 );
+    }
+    ck_assert_int_eq( xrif_reset( h ), XRIF_NOERROR );
+    for( int j = 0; j < 2; ++j )
+    {
+        xrif_t empty = j ? h : NULL;
+        for( size_t i = 0; i < sizeof( timestamps ) / sizeof( timestamps[0] ); ++i )
+        {
+            ck_assert_int_eq( timestamps[i].m_read( empty ).tv_sec, 0 );
+            ck_assert_int_eq( timestamps[i].m_read( empty ).tv_nsec, 0 );
+        }
+        for( size_t i = 0; i < sizeof( results ) / sizeof( results[0] ); ++i )
+            ck_assert_double_eq( results[i].m_read( empty ), 0.0 );
+    }
+}
+END_TEST
+
 /// \test Invalid \ref xrif_set_compress_method_direction requests preserve valid live configurations.
 START_TEST( invalid_configuration )
 {
@@ -98,6 +282,7 @@ START_TEST( invalid_configuration )
     for( size_t di = 0; di < sizeof( directions ) / sizeof( directions[0] ); ++di )
     {
         ck_assert_int_eq( xrif_set_compress_direction( h, directions[di] ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_compress_direction( h ), directions[di] );
         xrif_handle before = *h;
         ck_assert_int_eq( xrif_set_compress_method( h, 123456 ), XRIF_ERROR_BADARG );
         unchanged( h, &before );
@@ -244,7 +429,86 @@ END_TEST
     #endif
 #endif
 
-/// \test \ref xrif_difference_time / \ref xrif_reorder_time and rates use their own stage boundaries.
+/// \test \ref xrif_calc_compression_ratio and the live time and rate calculations handle missing or invalid
+/// inputs without modifying the saved measurements.
+START_TEST( live_measurement_inputs )
+{
+    xrif_handle h;
+    ck_assert_int_eq( xrif_initialize_handle( &h ), XRIF_NOERROR );
+    ck_assert_double_eq( xrif_calc_compression_ratio( NULL ), 0.0 );
+    ck_assert_double_eq( xrif_calc_compression_ratio( &h ), 0.0 );
+    h.m_compressed_size   = 12;
+    h.m_compression_ratio = 0.75;
+    ck_assert_double_eq( xrif_calc_compression_ratio( &h ), 0.0 );
+    h.m_raw_size = 8;
+    ck_assert_double_eq( xrif_calc_compression_ratio( &h ), 1.5 );
+    ck_assert_double_eq( xrif_compression_ratio( &h ), 0.75 );
+
+    struct
+    {
+        double ( *m_time )( xrif_t );
+        double ( *m_rate )( xrif_t );
+        struct timespec *m_start;
+        struct timespec *m_end;
+    } stages[] = {
+        { xrif_calc_encode_time, xrif_calc_encode_rate, &h.m_ts_difference_start, &h.m_ts_compress_done },
+        { xrif_calc_difference_time, xrif_calc_difference_rate, &h.m_ts_difference_start, &h.m_ts_reorder_start },
+        { xrif_calc_reorder_time, xrif_calc_reorder_rate, &h.m_ts_reorder_start, &h.m_ts_compress_start },
+        { xrif_calc_compress_time, xrif_calc_compress_rate, &h.m_ts_compress_start, &h.m_ts_compress_done },
+        { xrif_calc_decode_time, xrif_calc_decode_rate, &h.m_ts_decompress_start, &h.m_ts_undifference_done },
+        { xrif_calc_decompress_time, xrif_calc_decompress_rate, &h.m_ts_decompress_start, &h.m_ts_unreorder_start },
+        { xrif_calc_unreorder_time, xrif_calc_unreorder_rate, &h.m_ts_unreorder_start, &h.m_ts_undifference_start },
+        { xrif_calc_undifference_time,
+          xrif_calc_undifference_rate,
+          &h.m_ts_undifference_start,
+          &h.m_ts_undifference_done },
+    };
+    for( size_t i = 0; i < sizeof( stages ) / sizeof( stages[0] ); ++i )
+    {
+        ck_assert_double_eq( stages[i].m_time( NULL ), 0.0 );
+        ck_assert_double_eq( stages[i].m_rate( NULL ), 0.0 );
+        ck_assert_int_eq( xrif_initialize_handle( &h ), XRIF_NOERROR );
+        ck_assert_double_eq( stages[i].m_time( &h ), 0.0 );
+        ck_assert_double_eq( stages[i].m_rate( &h ), 0.0 );
+
+        *stages[i].m_end = (struct timespec){ 2, 0 };
+        ck_assert_double_eq( stages[i].m_time( &h ), 2.0 );
+        ck_assert_double_eq( stages[i].m_rate( &h ), 0.0 );
+        h.m_raw_size = 8;
+        ck_assert_double_eq( stages[i].m_rate( &h ), 4.0 );
+
+        *stages[i].m_start = (struct timespec){ 2, 0 };
+        ck_assert_double_eq( stages[i].m_rate( &h ), 0.0 );
+        *stages[i].m_start = (struct timespec){ 2, 1 };
+        ck_assert_double_eq( stages[i].m_time( &h ), 0.0 );
+        ck_assert_double_eq( stages[i].m_rate( &h ), 0.0 );
+        *stages[i].m_start = (struct timespec){ 1, -1 };
+        ck_assert_double_eq( stages[i].m_time( &h ), 0.0 );
+        ck_assert_double_eq( stages[i].m_rate( &h ), 0.0 );
+    }
+}
+END_TEST
+
+/// \test \ref xrif_ts_difference rejects malformed inputs and preserves signed intervals.
+START_TEST( timestamp_inputs )
+{
+    struct timespec start = { 1, 999999999 };
+    struct timespec end   = { 2, 0 };
+    ck_assert_double_eq( xrif_ts_difference( NULL, &start ), 0.0 );
+    ck_assert_double_eq( xrif_ts_difference( &end, NULL ), 0.0 );
+    ck_assert_double_eq_tol( xrif_ts_difference( &end, &start ), 1e-9, 1e-16 );
+    ck_assert_double_eq_tol( xrif_ts_difference( &start, &end ), -1e-9, 1e-16 );
+    const long invalid[] = { -1, 1000000000L };
+    for( size_t i = 0; i < sizeof( invalid ) / sizeof( invalid[0] ); ++i )
+    {
+        struct timespec malformed = { 4, invalid[i] };
+        ck_assert_double_eq( xrif_ts_difference( &malformed, &start ), 0.0 );
+        ck_assert_double_eq( xrif_ts_difference( &end, &malformed ), 0.0 );
+    }
+}
+END_TEST
+
+/// \test Live calculations use their own stage boundaries. Only \ref xrif_encode updates saved encode measurements.
 START_TEST( performance_stages )
 {
     xrif_t h                 = configured( XRIF_COMPRESS_NONE );
@@ -252,10 +516,17 @@ START_TEST( performance_stages )
     h->m_ts_difference_start = (struct timespec){ 10, 250000000 };
     h->m_ts_reorder_start    = (struct timespec){ 11, 750000000 };
     h->m_ts_compress_start   = (struct timespec){ 15, 0 };
-    ck_assert_double_eq_tol( xrif_difference_time( h ), 1.5, 1e-12 );
-    ck_assert_double_eq_tol( xrif_reorder_time( h ), 3.25, 1e-12 );
-    ck_assert_double_eq_tol( xrif_difference_rate( h ), 80.0, 1e-12 );
-    ck_assert_double_eq_tol( xrif_reorder_rate( h ), 120.0 / 3.25, 1e-12 );
+    h->m_ts_compress_done    = (struct timespec){ 16, 250000000 };
+    ck_assert_double_eq( xrif_calc_encode_time( h ), 6.0 );
+    ck_assert_double_eq( xrif_calc_encode_rate( h ), 20.0 );
+    ck_assert_double_eq_tol( xrif_calc_difference_time( h ), 1.5, 1e-12 );
+    ck_assert_double_eq_tol( xrif_calc_reorder_time( h ), 3.25, 1e-12 );
+    ck_assert_double_eq_tol( xrif_calc_difference_rate( h ), 80.0, 1e-12 );
+    ck_assert_double_eq_tol( xrif_calc_reorder_rate( h ), 120.0 / 3.25, 1e-12 );
+    ck_assert_double_eq( xrif_calc_compress_time( h ), 1.25 );
+    ck_assert_double_eq( xrif_calc_compress_rate( h ), 96.0 );
+    ck_assert_double_eq( xrif_encode_time( h ), 0.0 );
+    ck_assert_double_eq( xrif_encode_rate( h ), 0.0 );
     ck_assert_int_eq( xrif_set_size( h, 1024, 1, 1, 2, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
     ck_assert_int_eq( xrif_configure( h, XRIF_DIFFERENCE_PIXEL0, XRIF_REORDER_BYTEPACK, XRIF_COMPRESS_LZ4 ),
                       XRIF_NOERROR );
@@ -265,11 +536,114 @@ START_TEST( performance_stages )
     ck_assert_int_eq( xrif_encode( h ), XRIF_NOERROR );
     double difference = xrif_ts_difference( &h->m_ts_reorder_start, &h->m_ts_difference_start );
     double reorder    = xrif_ts_difference( &h->m_ts_compress_start, &h->m_ts_reorder_start );
-    ck_assert_double_eq( h->m_difference_time, difference );
-    ck_assert_double_eq( h->m_reorder_time, reorder );
+    ck_assert_double_eq( xrif_difference_time( h ), difference );
+    ck_assert_double_eq( xrif_reorder_time( h ), reorder );
     ck_assert( difference > 0 && reorder > 0 );
-    ck_assert_double_eq( h->m_difference_rate, h->m_raw_size / difference );
-    ck_assert_double_eq( h->m_reorder_rate, h->m_raw_size / reorder );
+    ck_assert_double_eq( xrif_difference_rate( h ), h->m_raw_size / difference );
+    ck_assert_double_eq( xrif_reorder_rate( h ), h->m_raw_size / reorder );
+    ck_assert_double_eq( xrif_compress_time( h ), xrif_calc_compress_time( h ) );
+    ck_assert_double_eq( xrif_compress_rate( h ), xrif_calc_compress_rate( h ) );
+    ck_assert_double_eq( xrif_encode_time( h ), xrif_calc_encode_time( h ) );
+    ck_assert_double_eq( xrif_encode_rate( h ), xrif_calc_encode_rate( h ) );
+
+    double saved = xrif_encode_time( h );
+    h->m_ts_compress_done.tv_sec += 1;
+    ck_assert_double_eq( xrif_encode_time( h ), saved );
+    ck_assert_double_eq_tol( xrif_calc_encode_time( h ), saved + 1.0, 1e-12 );
+    ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
+}
+END_TEST
+
+/// \test \ref xrif_calc_decode_time and the other live calculations leave the stored results untouched.
+START_TEST( decode_measurements )
+{
+    xrif_t h = configured( XRIF_COMPRESS_NONE );
+    /* Exercise \ref xrif_ts_difference with realistic epoch seconds and sub-microsecond intervals. */
+    h->m_ts_decompress_start   = (struct timespec){ 1760000000, 123456789 };
+    h->m_ts_unreorder_start    = h->m_ts_decompress_start;
+    h->m_ts_undifference_start = h->m_ts_decompress_start;
+    h->m_ts_undifference_done  = h->m_ts_decompress_start;
+    ck_assert_double_eq( xrif_calc_decode_time( h ), 0.0 );
+    ck_assert_double_eq( xrif_calc_encode_rate( h ), 0.0 );
+    ck_assert_double_eq( xrif_calc_decode_rate( h ), 0.0 );
+    ck_assert_double_eq( xrif_calc_decompress_rate( h ), 0.0 );
+    ck_assert_double_eq( xrif_calc_unreorder_rate( h ), 0.0 );
+    ck_assert_double_eq( xrif_calc_undifference_rate( h ), 0.0 );
+    h->m_ts_undifference_done.tv_nsec += 10;
+    ck_assert_double_eq_tol( xrif_calc_decode_time( h ), 1e-8, 1e-16 );
+    h->m_ts_decompress_start  = (struct timespec){ 1760000000, 999999995 };
+    h->m_ts_undifference_done = (struct timespec){ 1760000001, 5 };
+    ck_assert_double_eq_tol( xrif_calc_decode_time( h ), 1e-8, 1e-16 );
+
+    h->m_ts_decompress_start   = (struct timespec){ 10, 0 };
+    h->m_ts_unreorder_start    = (struct timespec){ 11, 0 };
+    h->m_ts_undifference_start = (struct timespec){ 13, 0 };
+    h->m_ts_undifference_done  = (struct timespec){ 18, 0 };
+    ck_assert_double_eq( xrif_calc_decode_time( h ), 8.0 );
+    ck_assert_double_eq( xrif_calc_decompress_time( h ), 1.0 );
+    ck_assert_double_eq( xrif_calc_unreorder_time( h ), 2.0 );
+    ck_assert_double_eq( xrif_calc_undifference_time( h ), 5.0 );
+    ck_assert_double_eq( xrif_calc_decode_rate( h ), xrif_raw_size( h ) / 8.0 );
+    ck_assert_double_eq( xrif_calc_decompress_rate( h ), xrif_raw_size( h ) / 1.0 );
+    ck_assert_double_eq( xrif_calc_unreorder_rate( h ), xrif_raw_size( h ) / 2.0 );
+    ck_assert_double_eq( xrif_calc_undifference_rate( h ), xrif_raw_size( h ) / 5.0 );
+    ck_assert_double_eq( xrif_decode_time( h ), 0.0 );
+    ck_assert_double_eq( xrif_decode_rate( h ), 0.0 );
+    ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
+}
+END_TEST
+
+/// \test \ref xrif_decode saves all eight results only on measured success, including the all-NONE shortcut.
+START_TEST( decode_cache )
+{
+    xrif_t h = configured( _i ? XRIF_COMPRESS_LZ4 : XRIF_COMPRESS_NONE );
+    struct
+    {
+        double ( *m_saved )( xrif_t );
+        double ( *m_live )( xrif_t );
+        double *m_field;
+    } metrics[] = {
+        { xrif_decode_time, xrif_calc_decode_time, &h->m_decode_time },
+        { xrif_decode_rate, xrif_calc_decode_rate, &h->m_decode_rate },
+        { xrif_decompress_time, xrif_calc_decompress_time, &h->m_decompress_time },
+        { xrif_decompress_rate, xrif_calc_decompress_rate, &h->m_decompress_rate },
+        { xrif_unreorder_time, xrif_calc_unreorder_time, &h->m_unreorder_time },
+        { xrif_unreorder_rate, xrif_calc_unreorder_rate, &h->m_unreorder_rate },
+        { xrif_undifference_time, xrif_calc_undifference_time, &h->m_undifference_time },
+        { xrif_undifference_rate, xrif_calc_undifference_rate, &h->m_undifference_rate },
+    };
+    const size_t count = sizeof( metrics ) / sizeof( metrics[0] );
+    /* Distinct sentinels expose missed updates even when the clock reports a zero duration. */
+    for( size_t i = 0; i < count; ++i )
+        *metrics[i].m_field = i + 0.5;
+    memset( xrif_raw_buffer( h ), 'B', xrif_raw_size( h ) );
+    ck_assert_int_eq( xrif_encode( h ), XRIF_NOERROR );
+    double encoded = xrif_encode_time( h );
+    size_t bytes   = xrif_compressed_size( h );
+    ck_assert_int_eq( xrif_set_compressed_size( h, 0 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_decode( h ), XRIF_ERROR_INVALID_SIZE );
+    for( size_t i = 0; i < count; ++i )
+        ck_assert_double_eq( metrics[i].m_saved( h ), i + 0.5 );
+
+    ck_assert_int_eq( xrif_set_compressed_size( h, bytes ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_set_calc_performance( h, 0 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_decode( h ), XRIF_NOERROR );
+    for( size_t i = 0; i < count; ++i )
+        ck_assert_double_eq( metrics[i].m_saved( h ), i + 0.5 );
+
+    ck_assert_int_eq( xrif_set_calc_performance( h, 1 ), XRIF_NOERROR );
+    memset( xrif_raw_buffer( h ), 0, xrif_raw_size( h ) );
+    ck_assert_int_eq( xrif_decode( h ), XRIF_NOERROR );
+    ck_assert_double_eq( xrif_encode_time( h ), encoded );
+    for( size_t i = 0; i < count; ++i )
+        ck_assert_double_eq( metrics[i].m_saved( h ), metrics[i].m_live( h ) );
+    for( size_t i = 0; i < xrif_raw_size( h ); ++i )
+        ck_assert_int_eq( xrif_raw_buffer( h )[i], 'B' );
+
+    double saved = xrif_decode_time( h );
+    h->m_ts_undifference_done.tv_sec += 1;
+    ck_assert_double_eq( xrif_decode_time( h ), saved );
+    ck_assert_double_eq_tol( xrif_calc_decode_time( h ), saved + 1.0, 1e-12 );
     ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
 }
 END_TEST
@@ -280,6 +654,10 @@ int main( void )
     Suite *suite = suite_create( "configuration" );
     TCase *tests = tcase_create( "contracts" );
     tcase_add_test( tests, null_configuration );
+    tcase_add_test( tests, parallel_settings );
+    tcase_add_test( tests, buffer_accessors );
+    tcase_add_test( tests, payload_and_performance );
+    tcase_add_test( tests, stored_measurements );
     for( int i = 0; i < 6; ++i )
     {
         if( ( i == 4 && !XRIF_HAVE_ZLIB ) || ( i == 5 && !XRIF_HAVE_ZSTD ) )
@@ -296,7 +674,11 @@ int main( void )
     tcase_add_test( tests, zlib_allocation_failure );
     #endif
 #endif
+    tcase_add_test( tests, live_measurement_inputs );
+    tcase_add_test( tests, timestamp_inputs );
     tcase_add_test( tests, performance_stages );
+    tcase_add_test( tests, decode_measurements );
+    tcase_add_loop_test( tests, decode_cache, 0, 2 );
     suite_add_tcase( suite, tests );
     SRunner *runner = srunner_create( suite );
     srunner_run_all( runner, CK_NORMAL );

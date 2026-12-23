@@ -88,7 +88,8 @@ matter of this Agreement.
 #include <stdlib.h>
 #include <stdio.h>
 
-#include "../src/xrif.h"
+/* Private fixtures exercise deliberately invalid state and allocation boundaries. */
+#include "../src/xrif_internal.h"
 
 /// Verify handle initialization
 /** Tests that each member is properly initialized.
@@ -101,9 +102,9 @@ START_TEST (initialize_handle_noerror)
    //Verify that all fields are initialized to their defaults.
    
    xrif_handle hand;
-   
-   xrif_error_t rv = xrif_initialize_handle(&hand);
-   
+
+   xrif_error_t rv = xrif_impl_initialize_handle( &hand );
+
    ck_assert_int_eq( hand.m_width, 0);
    ck_assert_int_eq( hand.m_height, 0);
    ck_assert_int_eq( hand.m_depth, 0);
@@ -132,7 +133,7 @@ START_TEST (initialize_handle_noerror)
 }
 END_TEST
 
-/// Verify xrif_initialize_handle returns error on NULL pointer
+/// Verify the private initializer rejects missing storage.
 /**
   *
   * \anchor tests_initialize_handle_nullptr
@@ -141,8 +142,8 @@ END_TEST
 START_TEST (initialize_handle_nullptr)
 {
    xrif_handle * hand = NULL;
-   
-   xrif_error_t rv = xrif_initialize_handle(hand);
+
+   xrif_error_t rv = xrif_impl_initialize_handle( hand );
 
    ck_assert( rv == XRIF_ERROR_NULLPTR );
 }
@@ -155,32 +156,32 @@ START_TEST (new_delete_noerror)
    xrif_t hand = 0;
    
    xrif_error_t rv = xrif_new(&hand);
-   
-   ck_assert( hand != NULL);
-   ck_assert_int_eq( hand->m_width, 0);
-   ck_assert_int_eq( hand->m_height, 0);
-   ck_assert_int_eq( hand->m_depth, 0);
-   ck_assert_int_eq( hand->m_frames, 0);
-   ck_assert_int_eq( hand->m_type_code, 0);
-   ck_assert_int_eq( hand->m_data_size, 0);
-   ck_assert_int_eq( hand->m_compressed_size, 0);
-   ck_assert_int_eq( hand->m_difference_method, XRIF_DIFFERENCE_DEFAULT);
-   ck_assert_int_eq( hand->m_reorder_method, XRIF_REORDER_DEFAULT);
-   ck_assert_int_eq( hand->m_compress_method, XRIF_COMPRESS_DEFAULT);
-   ck_assert_int_eq( hand->m_lz4_acceleration, 1);
-   ck_assert_int_eq( hand->m_omp_parallel, 0);
-   ck_assert_int_eq( hand->m_omp_numthreads, 1);
-   ck_assert_int_eq( hand->m_compress_on_raw, 1);
-   ck_assert_int_eq( hand->m_own_raw, 0);
-   ck_assert( hand->m_raw_buffer == NULL );
-   ck_assert_int_eq( hand->m_raw_buffer_size, 0);
-   ck_assert_int_eq( hand->m_own_reordered, 0);
-   ck_assert( hand->m_reordered_buffer == NULL );
-   ck_assert_int_eq( hand->m_reordered_buffer_size, 0);
-   ck_assert_int_eq( hand->m_own_compressed, 0);
-   ck_assert( hand->m_compressed_buffer == NULL );
-   ck_assert_int_eq( hand->m_compressed_buffer_size, 0);
-   
+
+   ck_assert( hand != XRIF_NULL_HANDLE );
+   ck_assert_int_eq( xrif_width( hand ), 0 );
+   ck_assert_int_eq( xrif_height( hand ), 0 );
+   ck_assert_int_eq( xrif_depth( hand ), 0 );
+   ck_assert_int_eq( xrif_frames( hand ), 0 );
+   ck_assert_int_eq( xrif_type_code( hand ), 0 );
+   ck_assert_int_eq( xrif_data_size( hand ), 0 );
+   ck_assert_int_eq( xrif_compressed_size( hand ), 0 );
+   ck_assert_int_eq( xrif_difference_method( hand ), XRIF_DIFFERENCE_DEFAULT );
+   ck_assert_int_eq( xrif_reorder_method( hand ), XRIF_REORDER_DEFAULT );
+   ck_assert_int_eq( xrif_compress_method( hand ), XRIF_COMPRESS_DEFAULT );
+   ck_assert_int_eq( xrif_lz4_acceleration( hand ), 1 );
+   ck_assert_int_eq( xrif_omp_parallel( hand ), 0 );
+   ck_assert_int_eq( xrif_omp_numthreads( hand ), 1 );
+   ck_assert_int_eq( xrif_compress_on_raw( hand ), 1 );
+   ck_assert_int_eq( xrif_own_raw( hand ), 0 );
+   ck_assert( xrif_raw_buffer( hand ) == NULL );
+   ck_assert_int_eq( xrif_raw_buffer_size( hand ), 0 );
+   ck_assert_int_eq( xrif_own_reordered( hand ), 0 );
+   ck_assert( xrif_reordered_buffer( hand ) == NULL );
+   ck_assert_int_eq( xrif_reordered_buffer_size( hand ), 0 );
+   ck_assert_int_eq( xrif_own_compressed( hand ), 0 );
+   ck_assert( xrif_compressed_buffer( hand ) == NULL );
+   ck_assert_int_eq( xrif_compressed_buffer_size( hand ), 0 );
+
    ck_assert( rv == XRIF_NOERROR );
    
    rv = xrif_delete(hand);
@@ -195,13 +196,13 @@ START_TEST (setup_noerror)
    //Verfiy that the setup function sets only the expected members
    
    xrif_handle hand;
-   
-   xrif_error_t rv = xrif_initialize_handle(&hand);
-   
+
+   xrif_error_t rv = xrif_impl_initialize_handle( &hand );
+
    ck_assert( rv == XRIF_NOERROR );
-   
-   rv = xrif_set_size(&hand, 1024,64,32,1000, XRIF_TYPECODE_INT16);
-   
+
+   rv = xrif_impl_set_size( &hand, 1024, 64, 32, 1000, XRIF_TYPECODE_INT16 );
+
    ck_assert_int_eq( hand.m_width, 1024);
    ck_assert_int_eq( hand.m_height, 64);
    ck_assert_int_eq( hand.m_depth, 32);
@@ -235,9 +236,9 @@ END_TEST
 START_TEST (setup_nullptr)
 {
    //Verfiy that the setup function returns an error on a null ptr
-   
-   xrif_error_t rv = xrif_set_size(NULL, 1024,64,32,1000, XRIF_TYPECODE_INT16);
-   
+
+   xrif_error_t rv = xrif_impl_set_size( NULL, 1024, 64, 32, 1000, XRIF_TYPECODE_INT16 );
+
    ck_assert( rv == XRIF_ERROR_NULLPTR );
    
 }
@@ -248,21 +249,21 @@ START_TEST (set_raw_noerrors)
    //Verfiy that the raw buffer setup works properly
    
    xrif_handle hand;
-   
-   xrif_error_t rv = xrif_initialize_handle(&hand);
-   
+
+   xrif_error_t rv = xrif_impl_initialize_handle( &hand );
+
    ck_assert( rv == XRIF_NOERROR );
-   
-   rv = xrif_set_size(&hand, 120,120,3,120, XRIF_TYPECODE_INT16);
-   
+
+   rv = xrif_impl_set_size( &hand, 120, 120, 3, 120, XRIF_TYPECODE_INT16 );
+
    ck_assert( rv == XRIF_NOERROR );
       
    //First do this with m_compress_on_raw == false
    hand.m_compress_on_raw = 0;
    int16_t buff;
-   
-   rv = xrif_set_raw( &hand, &buff, 120*120*3*120*sizeof(int16_t));
-   
+
+   rv = xrif_impl_set_raw( &hand, &buff, 120 * 120 * 3 * 120 * sizeof( int16_t ) );
+
    ck_assert( hand.m_own_raw == 0 );
    ck_assert( hand.m_raw_buffer == (char *) &buff );
    ck_assert( hand.m_raw_buffer_size = 120*120*3*120*sizeof(int16_t) );
@@ -271,9 +272,9 @@ START_TEST (set_raw_noerrors)
    
    //And then do this with m_compress_on_raw == true
    hand.m_compress_on_raw = 1;
-   
-   rv = xrif_set_raw( &hand, &buff, LZ4_compressBound( 120*120*3*120*sizeof(int16_t) ));
-   
+
+   rv = xrif_impl_set_raw( &hand, &buff, LZ4_compressBound( 120 * 120 * 3 * 120 * sizeof( int16_t ) ) );
+
    ck_assert( hand.m_own_raw == 0 );
    ck_assert( hand.m_raw_buffer == (char *) &buff );
    ck_assert( hand.m_raw_buffer_size = LZ4_compressBound( 120*120*3*120*sizeof(int16_t) ) );
@@ -286,14 +287,14 @@ END_TEST
 /// \test Rejected \ref xrif_set_raw attachments preserve owned storage in both buffer modes.
 START_TEST( set_raw_errors )
 {
-    ck_assert_int_eq( xrif_set_raw( NULL, NULL, 0 ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_set_raw( NULL, NULL, 0 ), XRIF_ERROR_NULLPTR );
     for( int on_raw = 0; on_raw <= 1; ++on_raw )
     {
-        xrif_t handle;
-        ck_assert_int_eq( xrif_new( &handle ), XRIF_NOERROR );
-        ck_assert_int_eq( xrif_set_size( handle, 4, 1, 1, 1, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
+        xrif_context handle;
+        ck_assert_int_eq( xrif_impl_new( &handle ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_impl_set_size( handle, 4, 1, 1, 1, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
         handle->m_compress_on_raw = on_raw;
-        ck_assert_int_eq( xrif_allocate_raw( handle ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_impl_allocate_raw( handle ), XRIF_NOERROR );
         char  *buffer   = handle->m_raw_buffer;
         size_t capacity = handle->m_raw_buffer_size;
         char   byte     = 0;
@@ -307,14 +308,14 @@ START_TEST( set_raw_errors )
                                       XRIF_ERROR_INSUFFICIENT_SIZE };
         for( size_t i = 0; i < sizeof( candidates ) / sizeof( candidates[0] ); ++i )
         {
-            ck_assert_int_eq( xrif_set_raw( handle, candidates[i], sizes[i] ), errors[i] );
+            ck_assert_int_eq( xrif_impl_set_raw( handle, candidates[i], sizes[i] ), errors[i] );
             ck_assert_ptr_eq( handle->m_raw_buffer, buffer );
             ck_assert( handle->m_raw_buffer_size == capacity );
             ck_assert_int_eq( handle->m_own_raw, 1 );
             for( size_t j = 0; j < capacity; ++j )
                 ck_assert_int_eq( (unsigned char)buffer[j], 0x5a );
         }
-        ck_assert_int_eq( xrif_delete( handle ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_impl_delete( handle ), XRIF_NOERROR );
     }
 }
 END_TEST
@@ -326,19 +327,19 @@ START_TEST (set_reordered_noerrors)
    //Verfiy that the reordered buffer setup works properly
    
    xrif_handle hand;
-   
-   xrif_error_t rv = xrif_initialize_handle(&hand);
-   
+
+   xrif_error_t rv = xrif_impl_initialize_handle( &hand );
+
    ck_assert( rv == XRIF_NOERROR );
-   
-   rv = xrif_set_size(&hand, 120,120,3,120, XRIF_TYPECODE_INT16);
-   
+
+   rv = xrif_impl_set_size( &hand, 120, 120, 3, 120, XRIF_TYPECODE_INT16 );
+
    ck_assert( rv == XRIF_NOERROR );
       
    int16_t buff;
-   
-   rv = xrif_set_reordered( &hand, &buff, 120*120*3*120*sizeof(int16_t));
-   
+
+   rv = xrif_impl_set_reordered( &hand, &buff, 120 * 120 * 3 * 120 * sizeof( int16_t ) );
+
    ck_assert( hand.m_own_reordered == 0 );
    ck_assert( hand.m_reordered_buffer == (char *) &buff );
    ck_assert( hand.m_reordered_buffer_size = 120*120*3*120*sizeof(int16_t) );
@@ -351,31 +352,31 @@ END_TEST
 START_TEST (set_reordered_errors)
 {
    //Verfiy that the raw buffer returns expected errors.
-   
-   xrif_error_t rv = xrif_set_reordered(NULL,0,0);
+
+   xrif_error_t rv = xrif_impl_set_reordered( NULL, 0, 0 );
    ck_assert( rv == XRIF_ERROR_NULLPTR );
    
    xrif_handle hand;
-   
-   rv = xrif_initialize_handle(&hand);
-   
+
+   rv = xrif_impl_initialize_handle( &hand );
+
    ck_assert( rv == XRIF_NOERROR );
-   
-   rv = xrif_set_size(&hand, 120,120,3,120, XRIF_TYPECODE_INT16);
-   
+
+   rv = xrif_impl_set_size( &hand, 120, 120, 3, 120, XRIF_TYPECODE_INT16 );
+
    ck_assert( rv == XRIF_NOERROR );
  
    // Test case where buffer is not null, but size is 0
    int16_t * buff = (uint16_t *) 10;
-   
-   rv = xrif_set_reordered( &hand, buff, 0); 
-   
+
+   rv = xrif_impl_set_reordered( &hand, buff, 0 );
+
    ck_assert( rv == XRIF_ERROR_INVALID_SIZE );
    
    buff = NULL;
-   
-   rv = xrif_set_reordered( &hand, buff, 10); 
-   
+
+   rv = xrif_impl_set_reordered( &hand, buff, 10 );
+
    ck_assert( rv == XRIF_ERROR_INVALID_SIZE );
 }
 END_TEST
@@ -385,20 +386,20 @@ START_TEST (set_compressed_noerrors)
    //Verfiy that the compress buffer setup works properly
    
    xrif_handle hand;
-   
-   xrif_error_t rv = xrif_initialize_handle(&hand);
-   
+
+   xrif_error_t rv = xrif_impl_initialize_handle( &hand );
+
    ck_assert( rv == XRIF_NOERROR );
-   
-   rv = xrif_set_size(&hand, 120,120,3,120, XRIF_TYPECODE_INT16);
-   
+
+   rv = xrif_impl_set_size( &hand, 120, 120, 3, 120, XRIF_TYPECODE_INT16 );
+
    ck_assert( rv == XRIF_NOERROR );
       
    int16_t buff;
    size_t lz4sz = LZ4_compressBound(120*120*3*120*sizeof(int16_t));
-   
-   rv = xrif_set_compressed( &hand, &buff, lz4sz);
-   
+
+   rv = xrif_impl_set_compressed( &hand, &buff, lz4sz );
+
    ck_assert( hand.m_own_compressed == 0 );
    ck_assert( hand.m_compressed_buffer == (char *) &buff );
    ck_assert( hand.m_compressed_buffer_size = lz4sz);
@@ -411,36 +412,36 @@ END_TEST
 START_TEST (set_compressed_errors)
 {
    //Verfiy that the raw buffer returns expected errors.
-   
-   xrif_error_t rv = xrif_set_compressed(NULL,0,0);
+
+   xrif_error_t rv = xrif_impl_set_compressed( NULL, 0, 0 );
    ck_assert( rv == XRIF_ERROR_NULLPTR );
    
    xrif_handle hand;
-   
-   rv = xrif_initialize_handle(&hand);
-   
+
+   rv = xrif_impl_initialize_handle( &hand );
+
    ck_assert( rv == XRIF_NOERROR );
-   
-   rv = xrif_set_size(&hand, 120,120,3,120, XRIF_TYPECODE_INT16);
-   
+
+   rv = xrif_impl_set_size( &hand, 120, 120, 3, 120, XRIF_TYPECODE_INT16 );
+
    ck_assert( rv == XRIF_NOERROR );
  
    // Test case where buffer is not null, but size is 0
    int16_t * buff = (uint16_t *) 10;
-   
-   rv = xrif_set_compressed( &hand, buff, 0); 
-   
+
+   rv = xrif_impl_set_compressed( &hand, buff, 0 );
+
    ck_assert( rv == XRIF_ERROR_INVALID_SIZE );
    
    buff = NULL;
-   
-   rv = xrif_set_compressed( &hand, buff, 10); 
-   
+
+   rv = xrif_impl_set_compressed( &hand, buff, 10 );
+
    ck_assert( rv == XRIF_ERROR_INVALID_SIZE );
    
    //Check that not matching LZ4_compressBound returns error
    buff = (uint16_t *) 10;
-   rv = xrif_set_compressed( &hand, buff, 1024); 
+   rv   = xrif_impl_set_compressed( &hand, buff, 1024 );
    ck_assert( rv == XRIF_ERROR_INSUFFICIENT_SIZE );
 }
 END_TEST
@@ -449,17 +450,17 @@ END_TEST
 START_TEST( allocate_raw_noerrors )
 {
     xrif_handle hand;
-    ck_assert_int_eq( xrif_initialize_handle( &hand ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_set_size( &hand, 120, 120, 3, 120, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_allocate_raw( &hand ), XRIF_NOERROR );
-    ck_assert_ptr_nonnull( xrif_raw_buffer( &hand ) );
-    ck_assert_uint_eq( xrif_raw_buffer_size( &hand ), xrif_min_raw_size( &hand ) );
-    ck_assert_int_eq( xrif_own_raw( &hand ), 1 );
+    ck_assert_int_eq( xrif_impl_initialize_handle( &hand ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_set_size( &hand, 120, 120, 3, 120, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_allocate_raw( &hand ), XRIF_NOERROR );
+    ck_assert_ptr_nonnull( xrif_impl_raw_buffer( &hand ) );
+    ck_assert_uint_eq( xrif_impl_raw_buffer_size( &hand ), xrif_impl_min_raw_size( &hand ) );
+    ck_assert_int_eq( xrif_impl_own_raw( &hand ), 1 );
 
-    ck_assert_int_eq( xrif_reset( &hand ), XRIF_NOERROR );
-    ck_assert_ptr_null( xrif_raw_buffer( &hand ) );
-    ck_assert_uint_eq( xrif_raw_buffer_size( &hand ), 0 );
-    ck_assert_int_eq( xrif_own_raw( &hand ), 0 );
+    ck_assert_int_eq( xrif_impl_reset( &hand ), XRIF_NOERROR );
+    ck_assert_ptr_null( xrif_impl_raw_buffer( &hand ) );
+    ck_assert_uint_eq( xrif_impl_raw_buffer_size( &hand ), 0 );
+    ck_assert_int_eq( xrif_impl_own_raw( &hand ), 0 );
 }
 END_TEST
 
@@ -478,20 +479,20 @@ START_TEST (header_write)
 {
    //This test verifies that header fields are correctly populated
    xrif_handle hand;
-   
-   xrif_error_t rv = xrif_initialize_handle(&hand);
-   
+
+   xrif_error_t rv = xrif_impl_initialize_handle( &hand );
+
    ck_assert( rv == XRIF_NOERROR );
-   
-   rv = xrif_set_size(&hand, 120,120,1,1000, XRIF_TYPECODE_INT16);
-      
+
+   rv = xrif_impl_set_size( &hand, 120, 120, 1, 1000, XRIF_TYPECODE_INT16 );
+
    ck_assert( rv == XRIF_NOERROR );
    
    hand.m_compressed_size = 256; 
    
    char header[XRIF_HEADER_SIZE];
-   
-   rv = xrif_write_header( header, &hand );
+
+   rv = xrif_impl_write_header( header, &hand );
 
    ck_assert( rv == XRIF_NOERROR );
    
@@ -522,28 +523,28 @@ START_TEST (header_write_lz4hc)
 {
    //This test verifies that header fields are correctly populated
    xrif_handle hand;
-   
-   xrif_error_t rv = xrif_initialize_handle(&hand);
-   
-   ck_assert( rv == XRIF_NOERROR );
-   
-   rv = xrif_set_size(&hand, 120,120,1,1000, XRIF_TYPECODE_INT16);
-      
-   ck_assert( rv == XRIF_NOERROR );
-   
-   hand.m_compressed_size = 256; 
-   
-   rv = xrif_set_compress_method(&hand, XRIF_COMPRESS_LZ4HC);
+
+   xrif_error_t rv = xrif_impl_initialize_handle( &hand );
 
    ck_assert( rv == XRIF_NOERROR );
 
-   rv = xrif_set_lz4hc_level(&hand, 3);
+   rv = xrif_impl_set_size( &hand, 120, 120, 1, 1000, XRIF_TYPECODE_INT16 );
+
+   ck_assert( rv == XRIF_NOERROR );
+
+   hand.m_compressed_size = 256;
+
+   rv = xrif_impl_set_compress_method( &hand, XRIF_COMPRESS_LZ4HC );
+
+   ck_assert( rv == XRIF_NOERROR );
+
+   rv = xrif_impl_set_lz4hc_level( &hand, 3 );
 
    ck_assert( rv == XRIF_NOERROR );
 
    char header[XRIF_HEADER_SIZE];
-   
-   rv = xrif_write_header( header, &hand );
+
+   rv = xrif_impl_write_header( header, &hand );
 
    ck_assert( rv == XRIF_NOERROR );
    
@@ -574,28 +575,28 @@ START_TEST (header_write_fastlz)
 {
    //This test verifies that header fields are correctly populated
    xrif_handle hand;
-   
-   xrif_error_t rv = xrif_initialize_handle(&hand);
-   
-   ck_assert( rv == XRIF_NOERROR );
-   
-   rv = xrif_set_size(&hand, 120,120,1,1000, XRIF_TYPECODE_INT16);
-      
-   ck_assert( rv == XRIF_NOERROR );
-   
-   hand.m_compressed_size = 256; 
-   
-   rv = xrif_set_compress_method(&hand, XRIF_COMPRESS_FASTLZ);
+
+   xrif_error_t rv = xrif_impl_initialize_handle( &hand );
 
    ck_assert( rv == XRIF_NOERROR );
 
-   rv = xrif_set_fastlz_level(&hand, 2);
+   rv = xrif_impl_set_size( &hand, 120, 120, 1, 1000, XRIF_TYPECODE_INT16 );
+
+   ck_assert( rv == XRIF_NOERROR );
+
+   hand.m_compressed_size = 256;
+
+   rv = xrif_impl_set_compress_method( &hand, XRIF_COMPRESS_FASTLZ );
+
+   ck_assert( rv == XRIF_NOERROR );
+
+   rv = xrif_impl_set_fastlz_level( &hand, 2 );
 
    ck_assert( rv == XRIF_NOERROR );
 
    char header[XRIF_HEADER_SIZE];
-   
-   rv = xrif_write_header( header, &hand );
+
+   rv = xrif_impl_write_header( header, &hand );
 
    ck_assert( rv == XRIF_NOERROR );
    
@@ -626,13 +627,13 @@ START_TEST (header_write_zstd)
 {
    //This test verifies that header fields are correctly populated
    xrif_handle hand;
-   
-   xrif_error_t rv = xrif_initialize_handle(&hand);
-   
+
+   xrif_error_t rv = xrif_impl_initialize_handle( &hand );
+
    ck_assert( rv == XRIF_NOERROR );
-   
-   rv = xrif_set_size(&hand, 120,120,1,1000, XRIF_TYPECODE_INT16);
-      
+
+   rv = xrif_impl_set_size( &hand, 120, 120, 1, 1000, XRIF_TYPECODE_INT16 );
+
    ck_assert( rv == XRIF_NOERROR );
    
    hand.m_compressed_size = 256;
@@ -642,8 +643,8 @@ START_TEST (header_write_zstd)
    hand.m_zstd_level      = -56789;
 
    char header[XRIF_HEADER_SIZE];
-   
-   rv = xrif_write_header( header, &hand );
+
+   rv = xrif_impl_write_header( header, &hand );
 
    ck_assert( rv == XRIF_NOERROR );
    
@@ -673,13 +674,13 @@ START_TEST (header_write_zlib)
 {
    //This test verifies that header fields are correctly populated
    xrif_handle hand;
-   
-   xrif_error_t rv = xrif_initialize_handle(&hand);
-   
+
+   xrif_error_t rv = xrif_impl_initialize_handle( &hand );
+
    ck_assert( rv == XRIF_NOERROR );
-   
-   rv = xrif_set_size(&hand, 120,120,1,1000, XRIF_TYPECODE_INT16);
-      
+
+   rv = xrif_impl_set_size( &hand, 120, 120, 1, 1000, XRIF_TYPECODE_INT16 );
+
    ck_assert( rv == XRIF_NOERROR );
    
    hand.m_compressed_size = 256;
@@ -689,8 +690,8 @@ START_TEST (header_write_zlib)
    hand.m_zlib_strategy   = 3;
 
    char header[XRIF_HEADER_SIZE];
-   
-   rv = xrif_write_header( header, &hand );
+
+   rv = xrif_impl_write_header( header, &hand );
 
    ck_assert( rv == XRIF_NOERROR );
    
@@ -724,33 +725,33 @@ START_TEST (header_read)
    //Then reads it to a new handle, verifying that members are set properly.
    
    xrif_handle hand;
-   
-   xrif_error_t rv = xrif_initialize_handle(&hand);
-   
+
+   xrif_error_t rv = xrif_impl_initialize_handle( &hand );
+
    ck_assert( rv == XRIF_NOERROR );
-   
-   rv = xrif_set_size(&hand, 120,240,2,1000, XRIF_TYPECODE_INT16);
-      
+
+   rv = xrif_impl_set_size( &hand, 120, 240, 2, 1000, XRIF_TYPECODE_INT16 );
+
    ck_assert( rv == XRIF_NOERROR );
    
    hand.m_compressed_size = 1025;
    hand.m_lz4_acceleration = 10; //Change this from init value
    
    char header[XRIF_HEADER_SIZE];
-   
-   rv = xrif_write_header( header, &hand );
+
+   rv = xrif_impl_write_header( header, &hand );
 
    ck_assert( rv == XRIF_NOERROR );
    
    //New handle to populate with read from header
    xrif_handle hand2;
-   
-   rv = xrif_initialize_handle(&hand2);
-   
+
+   rv = xrif_impl_initialize_handle( &hand2 );
+
    ck_assert( rv == XRIF_NOERROR );
    
    uint32_t header_size;
-   rv = xrif_read_header( &hand2, &header_size, header );
+   rv = xrif_impl_read_header( &hand2, &header_size, header );
 
    ck_assert( rv == XRIF_NOERROR );
 

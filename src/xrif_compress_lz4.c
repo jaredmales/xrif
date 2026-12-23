@@ -84,13 +84,14 @@ matter of this Agreement.
 
 */
 
-#include "xrif.h"
+#include "xrif_internal.h"
 #include "xrif_size_internal.h"
 
 // Set the LZ4 acceleration parameter
-xrif_error_t xrif_set_lz4_acceleration( xrif_t handle,    // [in/out] the xrif handle to be configured
-                                        int32_t lz4_accel // [in] LZ4 acceleration parameter, \>=1, higher is faster with less comporession.
-                                      )
+xrif_error_t xrif_impl_set_lz4_acceleration(
+    xrif_context handle,   // [in/out] the xrif handle to be configured
+    int32_t      lz4_accel // [in] LZ4 acceleration parameter, \>=1, higher is faster with less comporession.
+)
 {
    if( handle == NULL)
    {
@@ -118,7 +119,7 @@ xrif_error_t xrif_set_lz4_acceleration( xrif_t handle,    // [in/out] the xrif h
 }
 
 // Get the current value of the LZ4 acceleration parameter
-xrif_int_t xrif_lz4_acceleration( xrif_t handle )
+xrif_int_t xrif_impl_lz4_acceleration( xrif_context handle )
 {
    if( handle == NULL)
    {
@@ -130,9 +131,9 @@ xrif_int_t xrif_lz4_acceleration( xrif_t handle )
 }
 
 // Calculate the minimum size of the compressed buffer for LZ4 compression
-size_t xrif_min_compressed_size_lz4(xrif_t handle)
+size_t xrif_impl_min_compressed_size_lz4( xrif_context handle )
 {
-    size_t bytes = xrif_min_reordered_size( handle );
+    size_t bytes = xrif_impl_min_reordered_size( handle );
     if( bytes == 0 || bytes > LZ4_MAX_INPUT_SIZE )
         return 0;
     return (size_t)LZ4_compressBound( (int)bytes );
@@ -140,10 +141,10 @@ size_t xrif_min_compressed_size_lz4(xrif_t handle)
 
 
 //Compress using LZ4
-xrif_error_t xrif_compress_lz4( xrif_t handle )
+xrif_error_t xrif_impl_compress_lz4( xrif_context handle )
 {
-    size_t       bytes = xrif_min_reordered_size( handle );
-    size_t       bound = xrif_min_compressed_size_lz4( handle );
+    size_t       bytes = xrif_impl_min_reordered_size( handle );
+    size_t       bound = xrif_impl_min_compressed_size_lz4( handle );
     xrif_error_t rv    = xrif_validate_codec( handle, bytes, bound, 0 );
     if( rv != XRIF_NOERROR )
         return rv;
@@ -160,11 +161,11 @@ xrif_error_t xrif_compress_lz4( xrif_t handle )
 }
 
 //Decompress using LZ4
-xrif_error_t xrif_decompress_lz4( xrif_t handle )
+xrif_error_t xrif_impl_decompress_lz4( xrif_context handle )
 {
     if( handle == NULL )
         return XRIF_ERROR_NULLPTR;
-    size_t bytes = xrif_min_reordered_size( handle );
+    size_t bytes = xrif_impl_min_reordered_size( handle );
     if( bytes > INT_MAX || handle->m_compressed_size > INT_MAX )
         return XRIF_ERROR_INVALID_SIZE;
     xrif_error_t rv = xrif_validate_codec( handle, bytes, 0, 1 );

@@ -1,3 +1,6 @@
+/** \file testloop.c
+ * \brief Shared round-trip test body for public handle operations.
+ */
 #if XRIF_TESTLOOP_TYPECODE == XRIF_TYPECODE_INT16
    #define XRIF_TESTLOOP_TYPE int16_t
 #elif XRIF_TESTLOOP_TYPECODE == XRIF_TYPECODE_UINT16
@@ -84,22 +87,22 @@
    #define XRIF_TESTLOOP_COMP_STR "zlib"
 #endif
 
-   xrif_t hand = NULL;
-   
-   xrif_error_t rv = xrif_new(&hand);
-   
-   ck_assert( hand != NULL);
-   ck_assert( rv == XRIF_NOERROR );
-    
-   int fail = 0;
-   
-   for(int w =0; w < sizeof(ws)/sizeof(ws[0]); ++w)
-   {
-      for(int h=0; h < sizeof(hs)/sizeof(hs[0]); ++h)
-      {
-         //if(ws[w] == hs[h]) continue;
-         for(int p=0; p< sizeof(ps)/sizeof(ps[0]); ++p)
-         {
+xrif_t hand = XRIF_NULL_HANDLE;
+
+xrif_error_t rv = xrif_new( &hand );
+
+ck_assert( hand != XRIF_NULL_HANDLE );
+ck_assert( rv == XRIF_NOERROR );
+
+int fail = 0;
+
+for( int w = 0; w < sizeof( ws ) / sizeof( ws[0] ); ++w )
+{
+    for( int h = 0; h < sizeof( hs ) / sizeof( hs[0] ); ++h )
+    {
+        //if(ws[w] == hs[h]) continue;
+        for( int p = 0; p < sizeof( ps ) / sizeof( ps[0] ); ++p )
+        {
             double dt_difference=0;
             double dt_reorder = 0;
             double dt_compress = 0;
@@ -118,24 +121,25 @@
       
                rv = xrif_configure(hand, XRIF_TESTLOOP_DIFFERENCE, XRIF_TESTLOOP_REORDER, XRIF_TESTLOOP_COMPRESS);
                ck_assert( rv == XRIF_NOERROR );
-               
-               hand->m_omp_parallel = 0;
-               
+
+               ck_assert_int_eq( xrif_set_omp_parallel( hand, 0 ), XRIF_NOERROR );
+
                rv = xrif_allocate_raw(hand);
                ck_assert( rv == XRIF_NOERROR );
       
                rv = xrif_allocate_reordered(hand);
                ck_assert( rv == XRIF_NOERROR );
-      
-               XRIF_TESTLOOP_TYPE * buffer = (XRIF_TESTLOOP_TYPE *) hand->m_raw_buffer;
-               
-               rv = XRIF_TESTLOOP_FILL_FUNC(buffer, hand->m_width*hand->m_height*hand->m_frames,q);
-               
+
+               XRIF_TESTLOOP_TYPE *buffer   = (XRIF_TESTLOOP_TYPE *)xrif_raw_buffer( hand );
+               const size_t        elements = xrif_raw_size( hand ) / sizeof( *buffer );
+
+               rv = XRIF_TESTLOOP_FILL_FUNC( buffer, elements, q );
+
                ck_assert( rv == 0 );
-               
-               XRIF_TESTLOOP_TYPE * compbuff = (XRIF_TESTLOOP_TYPE *) malloc( hand->m_width*hand->m_height*hand->m_frames*sizeof(XRIF_TESTLOOP_TYPE));
-               memcpy(compbuff, buffer, hand->m_width*hand->m_height*hand->m_frames*sizeof(XRIF_TESTLOOP_TYPE));
-      
+
+               XRIF_TESTLOOP_TYPE *compbuff = (XRIF_TESTLOOP_TYPE *)malloc( elements * sizeof( XRIF_TESTLOOP_TYPE ) );
+               memcpy( compbuff, buffer, elements * sizeof( XRIF_TESTLOOP_TYPE ) );
+
                rv = XRIF_TESTLOOP_ENCODE(hand);
                ck_assert( rv == 0 );
                
@@ -146,7 +150,7 @@
                ck_assert( rv == 0 );
       
                int neq = 0;
-               for( size_t i = 0 ; i < hand->m_width*hand->m_height*hand->m_frames ; ++i ) 
+               for( size_t i = 0; i < elements; ++i )
                {
                   if(buffer[i] != compbuff[i]) 
                   {
@@ -189,11 +193,10 @@
             printf("      unreorder:    %0.2f MB/s\n", bytes/(dt_unreorder/test_trials)/1048576);
             printf("      undifference: %0.2f MB/s\n", bytes/(dt_undifference/test_trials)/1048576);
             #endif
-         }//p
-      }//h
-   }//w
-   
-   
+        } //p
+    } //h
+} //w
+
    ck_assert( fail == 0 );
    
    rv = xrif_delete(hand);

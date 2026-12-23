@@ -346,9 +346,9 @@ END_TEST;
   *  - \ref xrif_encode(xrif_t)
   *  - \ref xrif_difference(xrif_t)
   *  - \ref xrif_difference_previous(xrif_t)
-  *  - \ref xrif_difference_previous_sint16(xrif_t)
+  *  - \ref xrif_difference_previous_sint16(xrif_context)
   *  - \ref xrif_reorder(xrif_t)
-  *  - \ref xrif_reorder_bytepack_sint16(xrif_t)
+  *  - \ref xrif_reorder_bytepack_sint16(xrif_context)
   *  - \ref xrif_compress(xrif_t)
   *  - \ref xrif_compress_lz4(xrif_t)
   */

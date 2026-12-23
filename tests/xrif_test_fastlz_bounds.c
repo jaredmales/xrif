@@ -2,7 +2,8 @@
  * \brief FastLZ malformed-input boundaries and compatibility regressions.
  */
 
-#include "../src/xrif.h"
+/* Private fixtures exercise deliberately invalid state and allocation boundaries. */
+#include "../src/xrif_internal.h"
 #include "../src/fastlz/fastlz.h"
 #include <check.h>
 #include <limits.h>
@@ -45,12 +46,12 @@ static const stream_case streams[] = {
 /// Verify a stream through one XRIF entry point with truthful, independently sized storage.
 static void check_xrif( const stream_case *s, int on_raw, int path, int fault )
 {
-    xrif_t h;
-    ck_assert_int_eq( xrif_new( &h ), XRIF_NOERROR );
+    xrif_context h;
+    ck_assert_int_eq( xrif_impl_new( &h ), XRIF_NOERROR );
     h->m_compress_on_raw  = on_raw;
     h->m_calc_performance = 0;
-    ck_assert_int_eq( xrif_set_size( h, (uint32_t)s->m_output, 1, 1, 1, XRIF_TYPECODE_UINT8 ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_configure( h, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, XRIF_COMPRESS_FASTLZ ),
+    ck_assert_int_eq( xrif_impl_set_size( h, (uint32_t)s->m_output, 1, 1, 1, XRIF_TYPECODE_UINT8 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_configure( h, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, XRIF_COMPRESS_FASTLZ ),
                       XRIF_NOERROR );
     /* Full decode needs raw destination space; direct decompression only needs source space. */
     size_t capacity  = on_raw && path == 2 && s->m_output > s->m_length ? s->m_output : s->m_length;
@@ -94,7 +95,9 @@ static void check_xrif( const stream_case *s, int on_raw, int path, int fault )
     }
     size_t       declared           = h->m_compressed_size;
     size_t       reordered_capacity = h->m_reordered_buffer_size;
-    xrif_error_t result = path == 0 ? xrif_decompress_fastlz( h ) : path == 1 ? xrif_decompress( h ) : xrif_decode( h );
+    xrif_error_t result             = path == 0   ? xrif_impl_decompress_fastlz( h )
+                                      : path == 1 ? xrif_impl_decompress( h )
+                                                  : xrif_impl_decode( h );
     ck_assert_int_eq( result, expected );
     ck_assert_ptr_eq( h->m_raw_buffer, raw );
     ck_assert_ptr_eq( h->m_reordered_buffer, reordered );
@@ -112,7 +115,7 @@ static void check_xrif( const stream_case *s, int on_raw, int path, int fault )
     if( fault )
         for( size_t i = 0; i < s->m_output; ++i )
             ck_assert_int_eq( (unsigned char)reordered[i], 0x5a );
-    ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_delete( h ), XRIF_NOERROR );
     free( reordered );
     if( !on_raw )
         free( raw );
@@ -227,15 +230,15 @@ START_TEST( roundtrips )
     for( size_t si = 0; si < sizeof( sizes ) / sizeof( sizes[0] ); ++si )
         for( int pattern = 0; pattern < 3; ++pattern )
         {
-            xrif_t h;
+            xrif_context h;
             size_t bytes = sizes[si];
-            ck_assert_int_eq( xrif_new( &h ), XRIF_NOERROR );
+            ck_assert_int_eq( xrif_impl_new( &h ), XRIF_NOERROR );
             h->m_compress_on_raw = on_raw;
-            ck_assert_int_eq( xrif_set_size( h, (uint32_t)bytes, 1, 1, 1, XRIF_TYPECODE_UINT8 ), XRIF_NOERROR );
-            ck_assert_int_eq( xrif_configure( h, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, XRIF_COMPRESS_FASTLZ ),
+            ck_assert_int_eq( xrif_impl_set_size( h, (uint32_t)bytes, 1, 1, 1, XRIF_TYPECODE_UINT8 ), XRIF_NOERROR );
+            ck_assert_int_eq( xrif_impl_configure( h, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, XRIF_COMPRESS_FASTLZ ),
                               XRIF_NOERROR );
-            ck_assert_int_eq( xrif_set_fastlz_level( h, level ), XRIF_NOERROR );
-            ck_assert_int_eq( xrif_allocate( h ), XRIF_NOERROR );
+            ck_assert_int_eq( xrif_impl_set_fastlz_level( h, level ), XRIF_NOERROR );
+            ck_assert_int_eq( xrif_impl_allocate( h ), XRIF_NOERROR );
             char *original = malloc( bytes );
             ck_assert_ptr_nonnull( original );
             uint32_t state = 1234567;
@@ -247,7 +250,7 @@ START_TEST( roundtrips )
                 original[i] = (char)( pattern == 0 ? 'A' : pattern == 1 ? i % 251 : state & 255 );
             }
             memcpy( h->m_raw_buffer, original, bytes );
-            ck_assert_int_eq( xrif_encode( h ), XRIF_NOERROR );
+            ck_assert_int_eq( xrif_impl_encode( h ), XRIF_NOERROR );
             if( bytes < 16 )
             {
                 char *source = on_raw ? h->m_raw_buffer : h->m_compressed_buffer;
@@ -255,9 +258,9 @@ START_TEST( roundtrips )
                 ck_assert_int_eq( (unsigned char)source[0], (int)( bytes - 1 ) + ( level == 2 ? 32 : 0 ) );
                 ck_assert_int_eq( memcmp( source + 1, original, bytes ), 0 );
             }
-            ck_assert_int_eq( xrif_decode( h ), XRIF_NOERROR );
+            ck_assert_int_eq( xrif_impl_decode( h ), XRIF_NOERROR );
             ck_assert_int_eq( memcmp( h->m_raw_buffer, original, bytes ), 0 );
-            ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
+            ck_assert_int_eq( xrif_impl_delete( h ), XRIF_NOERROR );
             free( original );
         }
 }

@@ -117,12 +117,12 @@ int ps[] = {1,2,4,5,27,63,64}; //planes of the cube
 START_TEST (diff_first_int16_white)
 {
    fprintf(stderr, "Testing first differencing for signed 16-bit white noise.\n");
-   
-   xrif_t hand = NULL;
-   
+
+   xrif_t hand = XRIF_NULL_HANDLE;
+
    xrif_error_t rv = xrif_new(&hand);
-   
-   ck_assert( hand != NULL);
+
+   ck_assert( hand != XRIF_NULL_HANDLE );
    ck_assert( rv == XRIF_NOERROR );
  
    for(int q=0; q < test_trials; ++q)
@@ -142,19 +142,20 @@ START_TEST (diff_first_int16_white)
                
                rv = xrif_allocate_reordered(hand);
                ck_assert( rv == XRIF_NOERROR );
-               
-               int16_t * buffer = (int16_t *) hand->m_raw_buffer;
-               rv = fill_int16_white( buffer, hand->m_width*hand->m_height*hand->m_frames, q);
+
+               int16_t     *buffer   = (int16_t *)xrif_raw_buffer( hand );
+               const size_t elements = xrif_raw_size( hand ) / sizeof( *buffer );
+               rv                    = fill_int16_white( buffer, elements, q );
                ck_assert( rv == 0 );
-               
-               int16_t * compbuff = (int16_t *) malloc( hand->m_width*hand->m_height*hand->m_frames*sizeof(int16_t));
-               memcpy(compbuff, buffer, hand->m_width*hand->m_height*hand->m_frames*sizeof(int16_t));
-            
+
+               int16_t *compbuff = (int16_t *)malloc( elements * sizeof( int16_t ) );
+               memcpy( compbuff, buffer, elements * sizeof( int16_t ) );
+
                xrif_difference_first(hand);
                xrif_undifference_first(hand);
                
                int neq = 0;
-               for( size_t i = 0 ; i < hand->m_width*hand->m_height*hand->m_frames ; ++i ) 
+               for( size_t i = 0; i < elements; ++i )
                {
                   if(buffer[i] != compbuff[i]) 
                   {
@@ -182,12 +183,12 @@ END_TEST;
 START_TEST (diff_first_uint16_white)
 {
    fprintf(stderr, "Testing first differencing for unsigned 16-bit white noise.\n");
-   
-   xrif_t hand = NULL;
-   
+
+   xrif_t hand = XRIF_NULL_HANDLE;
+
    xrif_error_t rv = xrif_new(&hand);
-   
-   ck_assert( hand != NULL);
+
+   ck_assert( hand != XRIF_NULL_HANDLE );
    ck_assert( rv == XRIF_NOERROR );
  
    for(int q=0; q < test_trials; ++q)
@@ -207,19 +208,20 @@ START_TEST (diff_first_uint16_white)
                
                rv = xrif_allocate_reordered(hand);
                ck_assert( rv == XRIF_NOERROR );
-               
-               uint16_t * buffer = (uint16_t *) hand->m_raw_buffer;
-               rv = fill_uint16_white( buffer, hand->m_width*hand->m_height*hand->m_frames,q);
+
+               uint16_t    *buffer   = (uint16_t *)xrif_raw_buffer( hand );
+               const size_t elements = xrif_raw_size( hand ) / sizeof( *buffer );
+               rv                    = fill_uint16_white( buffer, elements, q );
                ck_assert( rv == 0 );
-               
-               uint16_t * compbuff = (uint16_t *) malloc( hand->m_width*hand->m_height*hand->m_frames*sizeof(uint16_t));
-               memcpy(compbuff, buffer, hand->m_width*hand->m_height*hand->m_frames*sizeof(uint16_t));
-            
+
+               uint16_t *compbuff = (uint16_t *)malloc( elements * sizeof( uint16_t ) );
+               memcpy( compbuff, buffer, elements * sizeof( uint16_t ) );
+
                xrif_difference_first(hand);
                xrif_undifference_first(hand);
                
                int neq = 0;
-               for( size_t i = 0 ; i < hand->m_width*hand->m_height*hand->m_frames ; ++i ) 
+               for( size_t i = 0; i < elements; ++i )
                {
                   if(buffer[i] != compbuff[i]) 
                   {
@@ -247,12 +249,12 @@ END_TEST;
 START_TEST (diff_first_int32_white)
 {
    fprintf(stderr, "Testing first differencing for signed 32-bit white noise.\n");
-   
-   xrif_t hand = NULL;
-   
+
+   xrif_t hand = XRIF_NULL_HANDLE;
+
    xrif_error_t rv = xrif_new(&hand);
-   
-   ck_assert( hand != NULL);
+
+   ck_assert( hand != XRIF_NULL_HANDLE );
    ck_assert( rv == XRIF_NOERROR );
 
    for(int q=0; q < test_trials; ++q)
@@ -272,19 +274,20 @@ START_TEST (diff_first_int32_white)
                
                rv = xrif_allocate_reordered(hand);
                ck_assert( rv == XRIF_NOERROR );
-               
-               int32_t * buffer = (int32_t *) hand->m_raw_buffer;
-               rv = fill_int32_white( buffer, hand->m_width*hand->m_height*hand->m_frames,q);
+
+               int32_t     *buffer   = (int32_t *)xrif_raw_buffer( hand );
+               const size_t elements = xrif_raw_size( hand ) / sizeof( *buffer );
+               rv                    = fill_int32_white( buffer, elements, q );
                ck_assert( rv == 0 );
-               
-               int32_t * compbuff = (int32_t *) malloc( hand->m_width*hand->m_height*hand->m_frames*sizeof(int32_t));
-               memcpy(compbuff, buffer, hand->m_width*hand->m_height*hand->m_frames*sizeof(int32_t));
-            
+
+               int32_t *compbuff = (int32_t *)malloc( elements * sizeof( int32_t ) );
+               memcpy( compbuff, buffer, elements * sizeof( int32_t ) );
+
                xrif_difference_first(hand);
                xrif_undifference_first(hand);
                
                int neq = 0;
-               for( size_t i = 0 ; i < hand->m_width*hand->m_height*hand->m_frames ; ++i ) 
+               for( size_t i = 0; i < elements; ++i )
                {
                   if(buffer[i] != compbuff[i]) 
                   {
@@ -312,12 +315,12 @@ END_TEST;
 START_TEST (diff_first_uint32_white)
 {
    fprintf(stderr, "Testing first differencing for unsigned 32-bit white noise.\n");
-   
-   xrif_t hand = NULL;
-   
+
+   xrif_t hand = XRIF_NULL_HANDLE;
+
    xrif_error_t rv = xrif_new(&hand);
-   
-   ck_assert( hand != NULL);
+
+   ck_assert( hand != XRIF_NULL_HANDLE );
    ck_assert( rv == XRIF_NOERROR );
 
    for(int q=0; q < test_trials; ++q)
@@ -337,19 +340,20 @@ START_TEST (diff_first_uint32_white)
                
                rv = xrif_allocate_reordered(hand);
                ck_assert( rv == XRIF_NOERROR );
-               
-               uint32_t * buffer = (uint32_t *) hand->m_raw_buffer;
-               rv = fill_uint32_white( buffer, hand->m_width*hand->m_height*hand->m_frames,q);
+
+               uint32_t    *buffer   = (uint32_t *)xrif_raw_buffer( hand );
+               const size_t elements = xrif_raw_size( hand ) / sizeof( *buffer );
+               rv                    = fill_uint32_white( buffer, elements, q );
                ck_assert( rv == 0 );
-               
-               uint32_t * compbuff = (uint32_t *) malloc( hand->m_width*hand->m_height*hand->m_frames*sizeof(uint32_t));
-               memcpy(compbuff, buffer, hand->m_width*hand->m_height*hand->m_frames*sizeof(uint32_t));
-            
+
+               uint32_t *compbuff = (uint32_t *)malloc( elements * sizeof( uint32_t ) );
+               memcpy( compbuff, buffer, elements * sizeof( uint32_t ) );
+
                xrif_difference_first(hand);
                xrif_undifference_first(hand);
                
                int neq = 0;
-               for( size_t i = 0 ; i < hand->m_width*hand->m_height*hand->m_frames ; ++i ) 
+               for( size_t i = 0; i < elements; ++i )
                {
                   if(buffer[i] != compbuff[i]) 
                   {
@@ -377,12 +381,12 @@ END_TEST;
 START_TEST (diff_first_int64_white)
 {
    fprintf(stderr, "Testing first differencing for signed 64-bit white noise.\n");
-   
-   xrif_t hand = NULL;
-   
+
+   xrif_t hand = XRIF_NULL_HANDLE;
+
    xrif_error_t rv = xrif_new(&hand);
-   
-   ck_assert( hand != NULL);
+
+   ck_assert( hand != XRIF_NULL_HANDLE );
    ck_assert( rv == XRIF_NOERROR );
 
    for(int q=0; q < test_trials; ++q)
@@ -402,19 +406,20 @@ START_TEST (diff_first_int64_white)
                
                rv = xrif_allocate_reordered(hand);
                ck_assert( rv == XRIF_NOERROR );
-               
-               int64_t * buffer = (int64_t *) hand->m_raw_buffer;
-               rv = fill_int64_white( buffer, hand->m_width*hand->m_height*hand->m_frames,q);
+
+               int64_t     *buffer   = (int64_t *)xrif_raw_buffer( hand );
+               const size_t elements = xrif_raw_size( hand ) / sizeof( *buffer );
+               rv                    = fill_int64_white( buffer, elements, q );
                ck_assert( rv == 0 );
-               
-               int64_t * compbuff = (int64_t *) malloc( hand->m_width*hand->m_height*hand->m_frames*sizeof(int64_t));
-               memcpy(compbuff, buffer, hand->m_width*hand->m_height*hand->m_frames*sizeof(int64_t));
-            
+
+               int64_t *compbuff = (int64_t *)malloc( elements * sizeof( int64_t ) );
+               memcpy( compbuff, buffer, elements * sizeof( int64_t ) );
+
                xrif_difference_first(hand);
                xrif_undifference_first(hand);
                
                int neq = 0;
-               for( size_t i = 0 ; i < hand->m_width*hand->m_height*hand->m_frames ; ++i ) 
+               for( size_t i = 0; i < elements; ++i )
                {
                   if(buffer[i] != compbuff[i]) 
                   {
@@ -442,12 +447,12 @@ END_TEST;
 START_TEST (diff_first_uint64_white)
 {
    fprintf(stderr, "Testing first differencing for unsigned 64-bit white noise.\n");
-   
-   xrif_t hand = NULL;
-   
+
+   xrif_t hand = XRIF_NULL_HANDLE;
+
    xrif_error_t rv = xrif_new(&hand);
-   
-   ck_assert( hand != NULL);
+
+   ck_assert( hand != XRIF_NULL_HANDLE );
    ck_assert( rv == XRIF_NOERROR );
  
    for(int q=0; q < test_trials; ++q)
@@ -467,19 +472,20 @@ START_TEST (diff_first_uint64_white)
                
                rv = xrif_allocate_reordered(hand);
                ck_assert( rv == XRIF_NOERROR );
-               
-               uint64_t * buffer = (uint64_t *) hand->m_raw_buffer;
-               rv = fill_uint64_white( buffer, hand->m_width*hand->m_height*hand->m_frames,q);
+
+               uint64_t    *buffer   = (uint64_t *)xrif_raw_buffer( hand );
+               const size_t elements = xrif_raw_size( hand ) / sizeof( *buffer );
+               rv                    = fill_uint64_white( buffer, elements, q );
                ck_assert( rv == 0 );
-               
-               uint64_t * compbuff = (uint64_t *) malloc( hand->m_width*hand->m_height*hand->m_frames*sizeof(uint64_t));
-               memcpy(compbuff, buffer, hand->m_width*hand->m_height*hand->m_frames*sizeof(uint64_t));
-            
+
+               uint64_t *compbuff = (uint64_t *)malloc( elements * sizeof( uint64_t ) );
+               memcpy( compbuff, buffer, elements * sizeof( uint64_t ) );
+
                xrif_difference_first(hand);
                xrif_undifference_first(hand);
                
                int neq = 0;
-               for( size_t i = 0 ; i < hand->m_width*hand->m_height*hand->m_frames ; ++i ) 
+               for( size_t i = 0; i < elements; ++i )
                {
                   if(buffer[i] != compbuff[i]) 
                   {

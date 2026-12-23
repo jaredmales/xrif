@@ -84,7 +84,7 @@ matter of this Agreement.
 
 */
 
-#include "xrif.h"
+#include "xrif_internal.h"
 #include "xrif_size_internal.h"
 
 //--------------------------------------------------------------------
@@ -99,8 +99,8 @@ matter of this Agreement.
   * 
   * 
   * \ingroup xrif_reorder_bytepack
-  */ 
-xrif_error_t xrif_reorder_bitpack_sint16( xrif_t handle )
+  */
+xrif_error_t xrif_reorder_bitpack_sint16( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_reorder( handle, &geometry, 2, XRIF_REORDER_BITPACK );
@@ -207,7 +207,7 @@ xrif_error_t xrif_reorder_bitpack_sint16( xrif_t handle )
 
 
 //Dispatch bitpack reordering according to type
-xrif_error_t xrif_reorder_bitpack( xrif_t handle )
+xrif_error_t xrif_impl_reorder_bitpack( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_reorder( handle, &geometry, 0, XRIF_REORDER_BITPACK );
@@ -259,7 +259,7 @@ xrif_error_t xrif_reorder_bitpack( xrif_t handle )
   * 
   * \ingroup xrif_reorder_bitpack
   */
-xrif_error_t xrif_unreorder_bitpack_sint16( xrif_t handle )
+xrif_error_t xrif_unreorder_bitpack_sint16( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_reorder( handle, &geometry, 2, XRIF_REORDER_BITPACK );
@@ -337,7 +337,7 @@ xrif_error_t xrif_unreorder_bitpack_sint16( xrif_t handle )
 }
 
 //Dispatch bitpack unreordering according to type
-xrif_error_t xrif_unreorder_bitpack( xrif_t handle )
+xrif_error_t xrif_impl_unreorder_bitpack( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_reorder( handle, &geometry, 0, XRIF_REORDER_BITPACK );

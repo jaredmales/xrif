@@ -2,7 +2,8 @@
  * \brief Decoder source selection, capacity, header length, and truncation regressions.
  */
 
-#include "../src/xrif.h"
+/* Private fixtures exercise deliberately invalid state and allocation boundaries. */
+#include "../src/xrif_internal.h"
 #include <check.h>
 #include <limits.h>
 #include <stdlib.h>
@@ -10,12 +11,12 @@
 
 /// \cond
 /// Production adapters, ordered identically to their method identifiers below.
-static xrif_error_t ( *const decoders[] )( xrif_t ) = { xrif_decompress_none,
-                                                        xrif_decompress_lz4,
-                                                        xrif_decompress_lz4hc,
-                                                        xrif_decompress_fastlz,
-                                                        xrif_decompress_zstd,
-                                                        xrif_decompress_zlib };
+static xrif_error_t ( *const decoders[] )( xrif_context ) = { xrif_impl_decompress_none,
+                                                              xrif_impl_decompress_lz4,
+                                                              xrif_impl_decompress_lz4hc,
+                                                              xrif_impl_decompress_fastlz,
+                                                              xrif_impl_decompress_zstd,
+                                                              xrif_impl_decompress_zlib };
 static const int methods[]                          = { XRIF_COMPRESS_NONE,
                                                         XRIF_COMPRESS_LZ4,
                                                         XRIF_COMPRESS_LZ4HC,
@@ -26,7 +27,7 @@ static const int methods[]                          = { XRIF_COMPRESS_NONE,
 /// A valid encoded image with a padded reordered extent (8 raw bytes, 12 reordered bytes).
 typedef struct
 {
-    xrif_t m_encoder;
+    xrif_context m_encoder;
     char   m_image[8];
 } fixture;
 
@@ -36,39 +37,39 @@ static fixture make_fixture( int codec )
     fixture       f;
     const int16_t pixels[] = { 1, 2, 3, 4 };
     memcpy( f.m_image, pixels, sizeof( pixels ) );
-    ck_assert_int_eq( xrif_new( &f.m_encoder ), XRIF_NOERROR );
-    xrif_t h              = f.m_encoder;
+    ck_assert_int_eq( xrif_impl_new( &f.m_encoder ), XRIF_NOERROR );
+    xrif_context h        = f.m_encoder;
     h->m_compress_on_raw  = 0;
     h->m_calc_performance = 0;
-    ck_assert_int_eq( xrif_set_size( h, 2, 1, 1, 2, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_configure( h, XRIF_DIFFERENCE_NONE, XRIF_REORDER_BYTEPACK_RENIBBLE, methods[codec] ),
+    ck_assert_int_eq( xrif_impl_set_size( h, 2, 1, 1, 2, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_configure( h, XRIF_DIFFERENCE_NONE, XRIF_REORDER_BYTEPACK_RENIBBLE, methods[codec] ),
                       XRIF_NOERROR );
-    ck_assert( xrif_min_reordered_size( h ) == 12 );
-    ck_assert_int_eq( xrif_allocate( h ), XRIF_NOERROR );
+    ck_assert( xrif_impl_min_reordered_size( h ) == 12 );
+    ck_assert_int_eq( xrif_impl_allocate( h ), XRIF_NOERROR );
     memcpy( h->m_raw_buffer, f.m_image, sizeof( f.m_image ) );
-    ck_assert_int_eq( xrif_encode( h ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_encode( h ), XRIF_NOERROR );
     ck_assert( h->m_compressed_size >= sizeof( f.m_image ) + 1 );
     return f;
 }
 
 /// Configure a decoder, including live inflate/Zstandard contexts, without allocating image buffers.
-static xrif_t make_decoder( int codec, int on_raw )
+static xrif_context make_decoder( int codec, int on_raw )
 {
-    xrif_t h;
-    ck_assert_int_eq( xrif_new( &h ), XRIF_NOERROR );
+    xrif_context h;
+    ck_assert_int_eq( xrif_impl_new( &h ), XRIF_NOERROR );
     h->m_compress_on_raw  = on_raw;
     h->m_calc_performance = 0;
-    ck_assert_int_eq( xrif_set_size( h, 2, 1, 1, 2, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_configure( h, XRIF_DIFFERENCE_NONE, XRIF_REORDER_BYTEPACK_RENIBBLE, methods[codec] ),
+    ck_assert_int_eq( xrif_impl_set_size( h, 2, 1, 1, 2, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_configure( h, XRIF_DIFFERENCE_NONE, XRIF_REORDER_BYTEPACK_RENIBBLE, methods[codec] ),
                       XRIF_NOERROR );
-    ck_assert_int_eq( xrif_set_compress_direction( h, XRIF_DIRECTION_DECOMPRESS ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_set_compress_direction( h, XRIF_DIRECTION_DECOMPRESS ), XRIF_NOERROR );
     return h;
 }
 
 /// Invoke a direct adapter, the dispatcher, or the complete pipeline.
-static xrif_error_t decode( xrif_t h, int codec, int path )
+static xrif_error_t decode( xrif_context h, int codec, int path )
 {
-    return path == 0 ? decoders[codec]( h ) : path == 1 ? xrif_decompress( h ) : xrif_decode( h );
+    return path == 0 ? decoders[codec]( h ) : path == 1 ? xrif_impl_decompress( h ) : xrif_impl_decode( h );
 }
 
 /// Allocate truthful capacity, retaining a non-null one-byte allocation for zero-capacity checks.
@@ -106,7 +107,7 @@ enum fault
 
 /// Exercise independent source/destination faults; -1 expected means a bounded parse/size error.
 static void exercise( const fixture *f,
-                      xrif_t         h,
+                      xrif_context   h,
                       int            codec,
                       int            path,
                       enum fault     fault,
@@ -114,7 +115,7 @@ static void exercise( const fixture *f,
                       size_t         available,
                       xrif_error_t   expected )
 {
-    size_t output               = xrif_min_reordered_size( h );
+    size_t output               = xrif_impl_min_reordered_size( h );
     size_t raw_size             = h->m_raw_size;
     int    on_raw               = h->m_compress_on_raw;
     size_t source_capacity      = available;
@@ -222,7 +223,7 @@ static void exercise( const fixture *f,
         sentinel( source, copied, source_capacity );
     if( raw && !on_raw && result != XRIF_NOERROR )
         sentinel( raw, 0, raw_size );
-    ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_delete( h ), XRIF_NOERROR );
     free( reordered );
     if( !on_raw )
         free( raw );
@@ -261,7 +262,7 @@ START_TEST( storage_matrix )
                   f.m_encoder->m_compressed_size,
                   expected );
     }
-    ck_assert_int_eq( xrif_delete( f.m_encoder ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_delete( f.m_encoder ), XRIF_NOERROR );
 }
 END_TEST
 
@@ -286,7 +287,7 @@ START_TEST( codec_limits )
                           f.m_encoder->m_compressed_size,
                           above ? XRIF_ERROR_INVALID_SIZE : XRIF_ERROR_INSUFFICIENT_SIZE );
             }
-    ck_assert_int_eq( xrif_delete( f.m_encoder ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_delete( f.m_encoder ), XRIF_NOERROR );
 }
 END_TEST
 
@@ -306,17 +307,17 @@ START_TEST( truncated_streams )
                 size_t capacity = on_raw && path == 2 && ends[i] < 8 ? 8 : ends[i];
                 exercise( &f, make_decoder( codec, on_raw ), codec, path, EXACT, ends[i], capacity, -1 );
             }
-    ck_assert_int_eq( xrif_delete( f.m_encoder ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_delete( f.m_encoder ), XRIF_NOERROR );
 }
 END_TEST
 
 /// \test \ref xrif_decode rejects the original F04 LZ4 source overclaim before entering the backend.
 START_TEST( original_lz4 )
 {
-    xrif_t h;
-    ck_assert_int_eq( xrif_new( &h ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_set_size( h, 4, 1, 1, 1, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_configure( h, XRIF_DIFFERENCE_NONE, XRIF_REORDER_BYTEPACK, XRIF_COMPRESS_LZ4 ),
+    xrif_context h;
+    ck_assert_int_eq( xrif_impl_new( &h ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_set_size( h, 4, 1, 1, 1, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_configure( h, XRIF_DIFFERENCE_NONE, XRIF_REORDER_BYTEPACK, XRIF_COMPRESS_LZ4 ),
                       XRIF_NOERROR );
     char *source      = malloc( 24 );
     char *destination = storage( 8 );
@@ -327,11 +328,11 @@ START_TEST( original_lz4 )
     h->m_reordered_buffer      = destination;
     h->m_reordered_buffer_size = 8;
     h->m_compressed_size       = 1000;
-    ck_assert_int_eq( xrif_decode( h ), XRIF_ERROR_INSUFFICIENT_SIZE );
+    ck_assert_int_eq( xrif_impl_decode( h ), XRIF_ERROR_INSUFFICIENT_SIZE );
     sentinel( destination, 0, 8 );
     for( size_t i = 0; i < 24; ++i )
         ck_assert_int_eq( (unsigned char)source[i], 0xff );
-    ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_delete( h ), XRIF_NOERROR );
     free( source );
     free( destination );
 }
@@ -353,7 +354,7 @@ START_TEST( header_lengths )
             {
                 size_t saved                   = f.m_encoder->m_compressed_size;
                 f.m_encoder->m_compressed_size = (size_t)declared;
-                ck_assert_int_eq( xrif_write_header( header, f.m_encoder ), XRIF_NOERROR );
+                ck_assert_int_eq( xrif_impl_write_header( header, f.m_encoder ), XRIF_NOERROR );
                 f.m_encoder->m_compressed_size = saved;
             }
             else
@@ -370,7 +371,7 @@ START_TEST( header_lengths )
                 memcpy( header + 36, &length, sizeof( length ) );
                 /* Codec options have the same bytes, at different offsets, in these test headers. */
                 char current[XRIF_HEADER_SIZE];
-                ck_assert_int_eq( xrif_write_header( current, f.m_encoder ), XRIF_NOERROR );
+                ck_assert_int_eq( xrif_impl_write_header( current, f.m_encoder ), XRIF_NOERROR );
                 /* Use native-endian fields for legacy options, including on big-endian hosts. */
                 int16_t option = codec == 1   ? f.m_encoder->m_lz4_acceleration
                                  : codec == 2 ? f.m_encoder->m_lz4hc_level
@@ -388,16 +389,16 @@ START_TEST( header_lengths )
             for( int on_raw = 0; on_raw < 2; ++on_raw )
                 for( int path = 0; path < 3; ++path )
                 {
-                    xrif_t h;
-                    ck_assert_int_eq( xrif_new( &h ), XRIF_NOERROR );
+                    xrif_context h;
+                    ck_assert_int_eq( xrif_impl_new( &h ), XRIF_NOERROR );
                     h->m_compress_on_raw  = on_raw;
                     h->m_calc_performance = 0;
                     uint32_t header_size  = 0;
-                    ck_assert_int_eq( xrif_read_header_sized( h, &header_size, header, sizeof( header ) ),
+                    ck_assert_int_eq( xrif_impl_read_header_sized( h, &header_size, header, sizeof( header ) ),
                                       XRIF_NOERROR );
                     ck_assert( header_size == ( version ? XRIF_HEADER_SIZE : XRIF_HEADER_SIZE_V0 ) );
                     ck_assert( h->m_compressed_size == declared );
-                    ck_assert_int_eq( xrif_set_compress_direction( h, XRIF_DIRECTION_DECOMPRESS ), XRIF_NOERROR );
+                    ck_assert_int_eq( xrif_impl_set_compress_direction( h, XRIF_DIRECTION_DECOMPRESS ), XRIF_NOERROR );
                     xrif_error_t expected =
                         wide && ( ( codec >= 1 && codec <= 3 ) || ( codec == 4 && declared > PTRDIFF_MAX ) )
                             ? XRIF_ERROR_INVALID_SIZE
@@ -406,7 +407,7 @@ START_TEST( header_lengths )
                         &f, h, codec, path, EXACT, h->m_compressed_size, f.m_encoder->m_compressed_size, expected );
                 }
         }
-    ck_assert_int_eq( xrif_delete( f.m_encoder ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_delete( f.m_encoder ), XRIF_NOERROR );
 }
 END_TEST
 
@@ -416,12 +417,12 @@ START_TEST( none_shortcut )
     int on_raw = _i;
     for( int fault = 0; fault < 7; ++fault )
     {
-        xrif_t h;
-        ck_assert_int_eq( xrif_new( &h ), XRIF_NOERROR );
+        xrif_context h;
+        ck_assert_int_eq( xrif_impl_new( &h ), XRIF_NOERROR );
         h->m_compress_on_raw  = on_raw;
         h->m_calc_performance = 0;
-        ck_assert_int_eq( xrif_set_size( h, 8, 1, 1, 1, XRIF_TYPECODE_UINT8 ), XRIF_NOERROR );
-        ck_assert_int_eq( xrif_configure( h, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, XRIF_COMPRESS_NONE ),
+        ck_assert_int_eq( xrif_impl_set_size( h, 8, 1, 1, 1, XRIF_TYPECODE_UINT8 ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_impl_configure( h, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, XRIF_COMPRESS_NONE ),
                           XRIF_NOERROR );
         char *raw    = storage( 8 );
         char *source = on_raw ? raw : storage( 8 );
@@ -458,7 +459,7 @@ START_TEST( none_shortcut )
                 h->m_compressed_buffer_size = 0;
             expected = XRIF_ERROR_INSUFFICIENT_SIZE;
         }
-        ck_assert_int_eq( xrif_decode( h ), expected );
+        ck_assert_int_eq( xrif_impl_decode( h ), expected );
         for( size_t i = 0; i < 8; ++i )
         {
             ck_assert_int_eq( source[i], 'A' );
@@ -466,7 +467,7 @@ START_TEST( none_shortcut )
         }
         ck_assert_ptr_null( h->m_reordered_buffer );
         ck_assert( !h->m_own_raw && !h->m_own_compressed );
-        ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_impl_delete( h ), XRIF_NOERROR );
         if( !on_raw )
             free( source );
         free( raw );
@@ -479,16 +480,16 @@ END_TEST
 START_TEST( zlib_trailers )
 {
     int    on_raw = _i;
-    xrif_t encoder;
-    ck_assert_int_eq( xrif_new( &encoder ), XRIF_NOERROR );
+    xrif_context encoder;
+    ck_assert_int_eq( xrif_impl_new( &encoder ), XRIF_NOERROR );
     encoder->m_compress_on_raw = 0;
-    ck_assert_int_eq( xrif_set_size( encoder, 256, 1, 1, 1, XRIF_TYPECODE_UINT8 ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_configure( encoder, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, XRIF_COMPRESS_ZLIB ),
+    ck_assert_int_eq( xrif_impl_set_size( encoder, 256, 1, 1, 1, XRIF_TYPECODE_UINT8 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_configure( encoder, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, XRIF_COMPRESS_ZLIB ),
                       XRIF_NOERROR );
-    ck_assert_int_eq( xrif_allocate( encoder ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_allocate( encoder ), XRIF_NOERROR );
     for( size_t i = 0; i < 256; ++i )
         encoder->m_raw_buffer[i] = (char)i;
-    ck_assert_int_eq( xrif_encode( encoder ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_encode( encoder ), XRIF_NOERROR );
     size_t length = encoder->m_compressed_size;
     ck_assert( length > 256 ); /* Both input and output cross many 17-byte windows in the companion target. */
     const size_t cuts[] = { 0, 1, 2, 3, 4, 5, length - 17, length - 18 };
@@ -496,14 +497,14 @@ START_TEST( zlib_trailers )
         for( size_t ci = 0; ci < sizeof( cuts ) / sizeof( cuts[0] ); ++ci )
         {
             size_t end = length - cuts[ci];
-            xrif_t h;
-            ck_assert_int_eq( xrif_new( &h ), XRIF_NOERROR );
+            xrif_context h;
+            ck_assert_int_eq( xrif_impl_new( &h ), XRIF_NOERROR );
             h->m_compress_on_raw  = on_raw;
             h->m_calc_performance = 0;
-            ck_assert_int_eq( xrif_set_size( h, 256, 1, 1, 1, XRIF_TYPECODE_UINT8 ), XRIF_NOERROR );
-            ck_assert_int_eq( xrif_configure( h, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, XRIF_COMPRESS_ZLIB ),
+            ck_assert_int_eq( xrif_impl_set_size( h, 256, 1, 1, 1, XRIF_TYPECODE_UINT8 ), XRIF_NOERROR );
+            ck_assert_int_eq( xrif_impl_configure( h, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, XRIF_COMPRESS_ZLIB ),
                               XRIF_NOERROR );
-            ck_assert_int_eq( xrif_set_compress_direction( h, XRIF_DIRECTION_DECOMPRESS ), XRIF_NOERROR );
+            ck_assert_int_eq( xrif_impl_set_compress_direction( h, XRIF_DIRECTION_DECOMPRESS ), XRIF_NOERROR );
             size_t capacity = on_raw && path == 2 && end < 256 ? 256 : end;
             char  *source   = storage( capacity );
             memcpy( source, encoder->m_compressed_buffer, end );
@@ -520,13 +521,13 @@ START_TEST( zlib_trailers )
             ck_assert_int_eq( result, cuts[ci] ? XRIF_ERROR_LIBERR : XRIF_NOERROR );
             if( !cuts[ci] )
                 ck_assert_int_eq( memcmp( path == 2 ? raw : output, encoder->m_raw_buffer, 256 ), 0 );
-            ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
+            ck_assert_int_eq( xrif_impl_delete( h ), XRIF_NOERROR );
             free( output );
             if( !on_raw )
                 free( raw );
             free( source );
         }
-    ck_assert_int_eq( xrif_delete( encoder ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_delete( encoder ), XRIF_NOERROR );
 }
 END_TEST
 

@@ -3,7 +3,8 @@
  */
 
 /* Include all core prerequisites before substituting allocation calls. */
-#include "../src/xrif.h"
+/* Private fixtures exercise deliberately invalid state and allocation boundaries. */
+#include "../src/xrif_internal.h"
 #include "../src/xrif_size_internal.h"
 #include <check.h>
 #include <stdlib.h>
@@ -104,12 +105,12 @@ enum cleanup_kind
     RETRY
 };
 
-static xrif_error_t ( *const allocate_buffer[] )( xrif_t ) = {
-    xrif_allocate_raw, xrif_allocate_reordered, xrif_allocate_compressed };
-static xrif_error_t ( *const attach_buffer[] )( xrif_t, void *, size_t ) = {
-    xrif_set_raw, xrif_set_reordered, xrif_set_compressed };
-static size_t ( *const minimum_size[] )( xrif_t ) = {
-    xrif_min_raw_size, xrif_min_reordered_size, xrif_min_compressed_size };
+static xrif_error_t ( *const allocate_buffer[] )( xrif_context ) = {
+    xrif_impl_allocate_raw, xrif_impl_allocate_reordered, xrif_impl_allocate_compressed };
+static xrif_error_t ( *const attach_buffer[] )( xrif_context, void *, size_t ) = {
+    xrif_impl_set_raw, xrif_impl_set_reordered, xrif_impl_set_compressed };
+static size_t ( *const minimum_size[] )( xrif_context ) = {
+    xrif_impl_min_raw_size, xrif_impl_min_reordered_size, xrif_impl_min_compressed_size };
 
 /// Snapshot only the buffer contract, not unrelated context state or struct padding.
 typedef struct
@@ -121,7 +122,7 @@ typedef struct
 } buffer_state;
 
 /// Read one buffer's current storage and allocation identity.
-static buffer_state buffer_snapshot( xrif_t handle, int kind )
+static buffer_state buffer_snapshot( xrif_context handle, int kind )
 {
     buffer_state state;
     if( kind == RAW )
@@ -148,7 +149,7 @@ static void assert_sentinel( size_t id )
 }
 
 /// Check storage preservation, including ownership and initialized contents.
-static void assert_preserved( xrif_t handle, int kind, buffer_state before )
+static void assert_preserved( xrif_context handle, int kind, buffer_state before )
 {
     if( before.m_id != SIZE_MAX )
         assert_sentinel( before.m_id );
@@ -160,7 +161,7 @@ static void assert_preserved( xrif_t handle, int kind, buffer_state before )
 }
 
 /// Check replacement using allocation identities, never dereferencing the old allocation.
-static void assert_replaced( xrif_t handle, int kind, buffer_state before )
+static void assert_replaced( xrif_context handle, int kind, buffer_state before )
 {
     buffer_state after = buffer_snapshot( handle, kind );
     ck_assert_ptr_nonnull( after.m_pointer );
@@ -189,12 +190,12 @@ static void assert_failure_reached( size_t position )
 }
 
 /// Set up small NONE-codec storage, also seeding compressed storage in on-raw mode.
-static xrif_t make_handle( int storage, int on_raw )
+static xrif_context make_handle( int storage, int on_raw )
 {
-    xrif_t handle;
-    ck_assert_int_eq( xrif_new( &handle ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_set_size( handle, 4, 3, 1, 2, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_configure( handle, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, XRIF_COMPRESS_NONE ),
+    xrif_context handle;
+    ck_assert_int_eq( xrif_impl_new( &handle ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_set_size( handle, 4, 3, 1, 2, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_configure( handle, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, XRIF_COMPRESS_NONE ),
                       XRIF_NOERROR );
     handle->m_compress_on_raw = on_raw;
     for( int kind = 0; kind < BUFFER_COUNT; ++kind )
@@ -215,13 +216,13 @@ static xrif_t make_handle( int storage, int on_raw )
 }
 
 /// Reset twice when requested, delete the handle, then release only caller-owned blocks.
-static void finish_handle( xrif_t handle, int cleanup )
+static void finish_handle( xrif_context handle, int cleanup )
 {
     if( cleanup == RESET_TWICE )
     {
         for( int repeat = 0; repeat < 2; ++repeat )
         {
-            ck_assert_int_eq( xrif_reset( handle ), XRIF_NOERROR );
+            ck_assert_int_eq( xrif_impl_reset( handle ), XRIF_NOERROR );
             for( int kind = 0; kind < BUFFER_COUNT; ++kind )
             {
                 buffer_state state = buffer_snapshot( handle, kind );
@@ -231,7 +232,7 @@ static void finish_handle( xrif_t handle, int cleanup )
             }
         }
     }
-    ck_assert_int_eq( xrif_delete( handle ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_delete( handle ), XRIF_NOERROR );
     for( size_t i = 0; i < record_count; ++i )
     {
         if( records[i].m_borrowed )
@@ -271,15 +272,15 @@ static void allocation_teardown( void )
 START_TEST( constructor_failure )
 {
     xrif_handle placeholder;
-    xrif_t      handle = &placeholder;
+    xrif_context handle = &placeholder;
     arm_failure( 1 );
-    ck_assert_int_eq( xrif_new( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_new( NULL ), XRIF_ERROR_NULLPTR );
     ck_assert( attempts == 0 );
-    ck_assert_int_eq( xrif_new( &handle ), XRIF_ERROR_MALLOC );
+    ck_assert_int_eq( xrif_impl_new( &handle ), XRIF_ERROR_MALLOC );
     ck_assert_ptr_null( handle );
     assert_failure_reached( 1 );
     ck_assert( record_count == 0 );
-    ck_assert_int_eq( xrif_new( &handle ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_new( &handle ), XRIF_NOERROR );
     finish_handle( handle, DELETE_NOW );
 }
 END_TEST
@@ -290,11 +291,11 @@ START_TEST( individual_failures )
     int          kind    = _i % BUFFER_COUNT;
     int          storage = ( _i / BUFFER_COUNT ) % 3;
     int          cleanup = _i / ( BUFFER_COUNT * 3 );
-    xrif_t       handle  = make_handle( storage, 0 );
+    xrif_context handle  = make_handle( storage, 0 );
     buffer_state before[BUFFER_COUNT];
     for( int i = 0; i < BUFFER_COUNT; ++i )
         before[i] = buffer_snapshot( handle, i );
-    ck_assert_int_eq( xrif_set_size( handle, 8, 3, 1, 2, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_set_size( handle, 8, 3, 1, 2, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
     size_t released_before = releases;
     for( int repeat = 0; repeat < 2; ++repeat )
     {
@@ -325,13 +326,13 @@ START_TEST( aggregate_failures )
     size_t       failure_position = on_raw ? position + 1 : position - 1;
     int          storage          = ( _i / 5 ) % 3;
     int          cleanup          = _i / 15;
-    xrif_t       handle           = make_handle( storage, on_raw );
+    xrif_context handle           = make_handle( storage, on_raw );
     buffer_state before[BUFFER_COUNT];
     for( int i = 0; i < BUFFER_COUNT; ++i )
         before[i] = buffer_snapshot( handle, i );
-    ck_assert_int_eq( xrif_set_size( handle, 8, 3, 1, 2, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_set_size( handle, 8, 3, 1, 2, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
     arm_failure( failure_position );
-    ck_assert_int_eq( xrif_allocate( handle ), XRIF_ERROR_MALLOC );
+    ck_assert_int_eq( xrif_impl_allocate( handle ), XRIF_ERROR_MALLOC );
     assert_failure_reached( failure_position );
     for( int i = 0; i < BUFFER_COUNT; ++i )
     {
@@ -345,7 +346,7 @@ START_TEST( aggregate_failures )
         buffer_state partial[BUFFER_COUNT];
         for( int i = 0; i < BUFFER_COUNT; ++i )
             partial[i] = buffer_snapshot( handle, i );
-        ck_assert_int_eq( xrif_allocate( handle ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_impl_allocate( handle ), XRIF_NOERROR );
         for( int i = 0; i < ( on_raw ? REORDERED + 1 : BUFFER_COUNT ); ++i )
             assert_replaced( handle, i, partial[i] );
         if( on_raw )
@@ -360,7 +361,7 @@ START_TEST( setter_lifetimes )
 {
     int          kind         = _i % BUFFER_COUNT;
     int          storage      = _i / BUFFER_COUNT == 0 ? OWNED : BORROWED;
-    xrif_t       handle       = make_handle( storage, 0 );
+    xrif_context handle       = make_handle( storage, 0 );
     buffer_state before       = buffer_snapshot( handle, kind );
     char         byte         = 0;
     void        *candidates[] = { &byte, NULL, NULL, &byte };
@@ -396,7 +397,7 @@ END_TEST
 /// \test Unconfigured geometry and unsupported method/codec bounds reject before allocation or release.
 START_TEST( validation_preflight )
 {
-    xrif_t       handle = make_handle( _i / 2, _i % 2 );
+    xrif_context handle = make_handle( _i / 2, _i % 2 );
     buffer_state before[BUFFER_COUNT];
     for( int i = 0; i < BUFFER_COUNT; ++i )
         before[i] = buffer_snapshot( handle, i );
@@ -409,15 +410,15 @@ START_TEST( validation_preflight )
         char byte = 0;
         ck_assert_int_eq( attach_buffer[i]( handle, &byte, 1 ), XRIF_ERROR_INVALID_SIZE );
     }
-    ck_assert_int_eq( xrif_allocate( handle ), XRIF_ERROR_NOT_SETUP );
+    ck_assert_int_eq( xrif_impl_allocate( handle ), XRIF_ERROR_NOT_SETUP );
     handle->m_width          = 4;
     handle->m_reorder_method = -999;
-    ck_assert_int_eq( xrif_allocate( handle ), XRIF_ERROR_INVALID_SIZE );
+    ck_assert_int_eq( xrif_impl_allocate( handle ), XRIF_ERROR_INVALID_SIZE );
     handle->m_reorder_method = XRIF_REORDER_NONE;
-    ck_assert_int_eq( xrif_set_compress_method( handle, XRIF_COMPRESS_LZ4 ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_set_size( handle, 1073741824, 1, 1, 1, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_allocate( handle ), XRIF_ERROR_INVALID_SIZE );
-    ck_assert_int_eq( xrif_allocate_compressed( handle ), XRIF_ERROR_INVALID_SIZE );
+    ck_assert_int_eq( xrif_impl_set_compress_method( handle, XRIF_COMPRESS_LZ4 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_set_size( handle, 1073741824, 1, 1, 1, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_allocate( handle ), XRIF_ERROR_INVALID_SIZE );
+    ck_assert_int_eq( xrif_impl_allocate_compressed( handle ), XRIF_ERROR_INVALID_SIZE );
     ck_assert( attempts == 0 && failures == 0 );
     ck_assert( releases == released_before );
     for( int i = 0; i < BUFFER_COUNT; ++i )
@@ -436,7 +437,7 @@ START_TEST( null_arguments )
         ck_assert_int_eq( allocate_buffer[i]( NULL ), XRIF_ERROR_NULLPTR );
         ck_assert_int_eq( attach_buffer[i]( NULL, NULL, 0 ), XRIF_ERROR_NULLPTR );
     }
-    ck_assert_int_eq( xrif_allocate( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_allocate( NULL ), XRIF_ERROR_NULLPTR );
     ck_assert( attempts == 0 && failures == 0 && releases == 0 );
     fail_at = 0;
 }

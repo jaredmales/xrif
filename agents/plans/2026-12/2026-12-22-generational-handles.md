@@ -1,6 +1,6 @@
 # Private XRIF handles and a fixed-capacity registry
 
-**Reviewed and approved for implementation.** The starting point is the public pointer API on `dev` at `b3f45a9`.
+**Implemented on `jrmales/generational-handles`.** The starting point was the public pointer API on `dev` at `b3f45a9`. The reviewed plan was committed separately as `346dc83`.
 
 ## Decision and scope
 
@@ -78,7 +78,7 @@ Use [zlib's deflateBound()](https://zlib.net/manual.html#Advanced) with a freshl
 
 For a well-formed call, check for a stale or out-of-range ID before testing contention. A stale ID must never report the access state of a replacement object. Reject a conflicting request before reading or modifying private data.
 
-| Condition | Proposed status |
+| Condition | Status |
 | --- | --- |
 | Null pointer argument such as `xrif_new(NULL)` | Existing `XRIF_ERROR_NULLPTR`, subject to the existing buffer setter contracts |
 | Zero, malformed, stale or out-of-range ID | New `XRIF_ERROR_INVALID_HANDLE` |
@@ -130,6 +130,25 @@ Run C11 and C++17 static and shared consumers, the existing codec round trips an
 
 Use fresh CMake builds. Check the default, minimum and maximum capacities, reject invalid configuration values and limit the one-slot build to compatible tests. Compile installed-package examples, verify no private headers are required, compare exported symbols and confirm existing version-0 reads and version-1 wire fixtures. Rebuild Doxygen, compare warnings with the baseline and check changed regions with clang-format 21.
 
-## Design validation so far
+## Implementation record
 
-A temporary C11 pthread model on Linux exercised 100 controlled reader and writer schedules, including rejection of deletion while busy, progress on another slot, release and retry. It also checked invalid IDs, reader overflow and stale IDs after reuse. It passed both a normal run and a combined AddressSanitizer and UndefinedBehaviorSanitizer run with leak detection disabled. This checked the access rules in isolation. Production integration, actual codec behavior and platform testing remain for implementation.
+- `src/xrif_registry.c` owns reservation, publication, admission, release, invalidation and retirement. `src/xrif_operations.h` lists the access mode and rejection result for each wrapped call. The private declarations and the public wrappers expand this same list. Creation and deletion manage their own transitions.
+- `src/xrif_internal.h` holds the private context. Codecs, transforms, geometry validation and nested pipeline stages take context pointers. The ABI-specific shared library name is `xrif-2`. The CMake target names and wire format are unchanged. Rebuild consumers, including static consumers.
+- `src/xrif_compress_zlib.c` caches the bound for a reordered input length, compression level and strategy. The window and memory levels are fixed at build time. A zero bound permits a later standalone retry. The header reader invalidates the old cache without changing codec state.
+- During validation Clang reported an existing missing return for unsupported Bayer pixel types. The private dispatch now returns the documented `XRIF_ERROR_NOTIMPL`. The registry test verifies that the caller can reset the handle after that failure.
+
+## Verification results
+
+- The [before-and-after benchmarks](2026-12-22-handle-benchmarks.md) found median paired round-trip times within 1% of the baseline for all 20 cube configurations. The report also covers contention on small frames and the cost of standalone zlib sizing.
+- Fresh Linux C11 builds passed 20/20 CTest targets with zlib, Zstandard and OpenMP enabled and 17/17 with all three disabled. The enabled build used temporary Zstandard development headers and the system runtime. The suites include the wire fixtures, lossless round trips, multiple OpenMP workers and optional codec failure paths.
+- Registry, configuration and size tests passed at capacities 1 and 65536. The default test fills the registry with real IDs. Very large test builds simulate reservations up to the final slot. Configuration rejected zero, negative, fractional, nonnumeric, leading-zero and over-limit values.
+- C11 and C++17 installed-package consumers passed with static and shared linkage in both configurations. They exercised the README example and stale IDs at all 159 entry points taking an ID by value. Both shared libraries exported the expected 165 XRIF symbols.
+- ThreadSanitizer passed all eight registry checks. A separate stress run against the production static library completed 256,016 concurrent calls during 10,000 creation and deletion cycles. AddressSanitizer, UndefinedBehaviorSanitizer and LeakSanitizer passed the registry, allocation and configuration targets, including injected zlib failures. The three focused null size and header tests also passed ASan and UBSan.
+- MinGW cross-compiled Windows static and shared libraries with optional dependencies disabled and linked both C11 consumers. The DLL exposed 165 XRIF functions. Windows execution, native MSVC and macOS builds remain unverified.
+- Changed-region clang-format 21 checks and whitespace checks passed. Doxygen built with the same 69 warnings as the baseline.
+
+## Affected files
+
+- **Build and documentation**  `CMakeLists.txt`, `README.md`, `agents/plans/2026-12/2026-12-22-generational-handles.md`, `cmake/xrifConfig.cmake.in`, `doc/overview.h`.
+- **C library in `src/`**  `CMakeLists.txt`, `xrif.c`, `xrif.h`, `xrif_compress_fastlz.c`, `xrif_compress_lz4.c`, `xrif_compress_lz4hc.c`, `xrif_compress_optional.c`, `xrif_compress_zlib.c`, `xrif_compress_zstd.c`, `xrif_config.h.in`, `xrif_difference_bayer.c`, `xrif_difference_first.c`, `xrif_difference_pixel0.c`, `xrif_difference_pixelL.c`, `xrif_difference_previous.c`, `xrif_difference_previous0.c`, `xrif_internal.h`, `xrif_operations.h`, `xrif_registry.c`, `xrif_reorder_bitpack.c`, `xrif_reorder_bytepack.c`, `xrif_reorder_bytepack_renibble.c`, `xrif_size_internal.h`.
+- **Tests in `tests/`**  `CMakeLists.txt`, `testloop.c`, `xrif_test_allocations.c`, `xrif_test_ascii.c`, `xrif_test_capacities.c`, `xrif_test_configuration.c`, `xrif_test_decoder_bounds.c`, `xrif_test_difference_first_whitenoise.c`, `xrif_test_fastlz_bounds.c`, `xrif_test_increment.c`, `xrif_test_init.c`, `xrif_test_pixel_parallel.c`, `xrif_test_registry.c`, `xrif_test_sizes.c`.

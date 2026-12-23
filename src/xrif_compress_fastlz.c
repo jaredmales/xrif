@@ -84,13 +84,13 @@ matter of this Agreement.
 
 */
 
-#include "xrif.h"
+#include "xrif_internal.h"
 #include "xrif_size_internal.h"
 
 // Set the FastLZ compression level
-xrif_error_t xrif_set_fastlz_level( xrif_t handle,     // [in/out] the xrif handle to be configured
-                                    int32_t fastlz_lev // [in] FastLZ level
-                                  )
+xrif_error_t xrif_impl_set_fastlz_level( xrif_context handle,    // [in/out] the xrif handle to be configured
+                                         int32_t      fastlz_lev // [in] FastLZ level
+)
 {
    if( handle == NULL)
    {
@@ -118,7 +118,7 @@ xrif_error_t xrif_set_fastlz_level( xrif_t handle,     // [in/out] the xrif hand
 }
 
 // Get the FastLZ compression level of the configured handle.
-xrif_int_t xrif_fastlz_level( xrif_t handle )
+xrif_int_t xrif_impl_fastlz_level( xrif_context handle )
 {
    if( handle == NULL)
    {
@@ -130,9 +130,9 @@ xrif_int_t xrif_fastlz_level( xrif_t handle )
 }
 
 // Calculate the minimum size of the compressed buffer for FastLZ compression
-size_t xrif_min_compressed_size_fastlz(xrif_t handle)
+size_t xrif_impl_min_compressed_size_fastlz( xrif_context handle )
 {
-    size_t bytes = xrif_min_reordered_size( handle );
+    size_t bytes = xrif_impl_min_reordered_size( handle );
     size_t bound;
     if( bytes == 0 || bytes > INT_MAX || !xrif_size_add( bytes, bytes / 20 + 1, &bound ) )
         return 0;
@@ -142,10 +142,10 @@ size_t xrif_min_compressed_size_fastlz(xrif_t handle)
 }
 
 // Compress using FastLZ
-xrif_error_t xrif_compress_fastlz( xrif_t handle )
+xrif_error_t xrif_impl_compress_fastlz( xrif_context handle )
 {
-    size_t       bytes = xrif_min_reordered_size( handle );
-    size_t       bound = xrif_min_compressed_size_fastlz( handle );
+    size_t       bytes = xrif_impl_min_reordered_size( handle );
+    size_t       bound = xrif_impl_min_compressed_size_fastlz( handle );
     xrif_error_t rv    = xrif_validate_codec( handle, bytes, bound, 0 );
     if( rv != XRIF_NOERROR )
         return rv;
@@ -172,11 +172,11 @@ xrif_error_t xrif_compress_fastlz( xrif_t handle )
 }
 
 // Decompress using FastLZ
-xrif_error_t xrif_decompress_fastlz( xrif_t handle )
+xrif_error_t xrif_impl_decompress_fastlz( xrif_context handle )
 {
     if( handle == NULL )
         return XRIF_ERROR_NULLPTR;
-    size_t bytes = xrif_min_reordered_size( handle );
+    size_t bytes = xrif_impl_min_reordered_size( handle );
     if( bytes > INT_MAX || handle->m_compressed_size > INT_MAX )
         return XRIF_ERROR_INVALID_SIZE;
     xrif_error_t rv = xrif_validate_codec( handle, bytes, 0, 1 );

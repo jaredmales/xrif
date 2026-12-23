@@ -84,7 +84,7 @@ matter of this Agreement.
 
 */
 
-#include "xrif.h"
+#include "xrif_internal.h"
 #include "xrif_size_internal.h"
 
 #define BIT15 (32768)
@@ -104,8 +104,8 @@ matter of this Agreement.
 #define BIT01 (2)
 #define BIT00 (1)
 
-// Allocate an xrif_handle object, which is pointed to by an xrif_t
-xrif_error_t xrif_new( xrif_t *handle_ptr )
+// Allocate a private handle
+xrif_error_t xrif_impl_new( xrif_context *handle_ptr )
 {
     if( handle_ptr == NULL )
     {
@@ -120,12 +120,12 @@ xrif_error_t xrif_new( xrif_t *handle_ptr )
         return XRIF_ERROR_MALLOC;
     }
 
-    return xrif_initialize_handle( *handle_ptr );
+    return xrif_impl_initialize_handle( *handle_ptr );
 }
 
-// Set the basic parameters of an xrif handle
-xrif_error_t xrif_set_size(
-    xrif_t handle, xrif_dimension_t w, xrif_dimension_t h, xrif_dimension_t d, xrif_dimension_t f, xrif_int_t c )
+/// Set dimensions on a live context or staged header without touching any codec state.
+static xrif_error_t set_geometry(
+    xrif_context handle, xrif_dimension_t w, xrif_dimension_t h, xrif_dimension_t d, xrif_dimension_t f, xrif_int_t c )
 {
     if( handle == NULL )
         return XRIF_ERROR_NULLPTR;
@@ -143,25 +143,32 @@ xrif_error_t xrif_set_size(
     return XRIF_NOERROR;
 }
 
+xrif_error_t xrif_impl_set_size(
+    xrif_context handle, xrif_dimension_t w, xrif_dimension_t h, xrif_dimension_t d, xrif_dimension_t f, xrif_int_t c )
+{
+    xrif_error_t rv = set_geometry( handle, w, h, d, f, c );
+#if XRIF_HAVE_ZLIB
+    if( rv == XRIF_NOERROR && handle->m_compress_method == XRIF_COMPRESS_ZLIB )
+        xrif_refresh_zlib_bound( handle, NULL );
+#endif
+    return rv;
+}
+
 // Configure the difference, reorder, and compression methods.
-xrif_error_t xrif_configure( xrif_t handle,      
-                             int difference_method,
-                             int reorder_method,
-                             int compress_method
-                           )
+xrif_error_t xrif_impl_configure( xrif_context handle, int difference_method, int reorder_method, int compress_method )
 {
    if( handle == NULL)
    {
       XRIF_ERROR_PRINT("xrif_configure", "can not configure null pointer");
       return XRIF_ERROR_NULLPTR;
    }
-   
-   xrif_error_t rv1 = xrif_set_difference_method(handle, difference_method);
-   
-   xrif_error_t rv2 = xrif_set_reorder_method(handle, reorder_method);
-   
-   xrif_error_t rv3 = xrif_set_compress_method(handle, compress_method);
-   
+
+   xrif_error_t rv1 = xrif_impl_set_difference_method( handle, difference_method );
+
+   xrif_error_t rv2 = xrif_impl_set_reorder_method( handle, reorder_method );
+
+   xrif_error_t rv3 = xrif_impl_set_compress_method( handle, compress_method );
+
    if(rv1 != XRIF_NOERROR) return rv1;
    if(rv2 != XRIF_NOERROR) return rv2;
    if(rv3 != XRIF_NOERROR) return rv3;
@@ -171,7 +178,7 @@ xrif_error_t xrif_configure( xrif_t handle,
 }
 
 // Allocate all memory buffers according to the configuration specified in the handle.
-xrif_error_t xrif_allocate( xrif_t handle )
+xrif_error_t xrif_impl_allocate( xrif_context handle )
 {
    if( handle == NULL) 
    {
@@ -183,17 +190,17 @@ xrif_error_t xrif_allocate( xrif_t handle )
    xrif_error_t  rv = xrif_geometry_get( handle, &geometry );
    if( rv != XRIF_NOERROR )
        return rv;
-   if( xrif_min_raw_size( handle ) == 0 || xrif_min_reordered_size( handle ) == 0 ||
-       xrif_min_compressed_size( handle ) == 0 )
+   if( xrif_impl_min_raw_size( handle ) == 0 || xrif_impl_min_reordered_size( handle ) == 0 ||
+       xrif_impl_min_compressed_size( handle ) == 0 )
        return XRIF_ERROR_INVALID_SIZE;
 
-   rv = xrif_allocate_raw(handle);
+   rv = xrif_impl_allocate_raw( handle );
    if(rv < 0) 
    {
       XRIF_ERROR_PRINT("xrif_allocate", "error from xrif_allocate_raw");
       return rv;
    }
-   rv = xrif_allocate_reordered(handle);
+   rv = xrif_impl_allocate_reordered( handle );
    if(rv < 0) 
    {
       XRIF_ERROR_PRINT("xrif_allocate", "error from xrif_allocate_reordered");
@@ -202,12 +209,12 @@ xrif_error_t xrif_allocate( xrif_t handle )
    
    if(handle->m_compress_on_raw == 0)
    {
-      rv = xrif_allocate_compressed(handle);
-      if(rv < 0) 
-      {
-         XRIF_ERROR_PRINT("xrif_allocate", "error from xrif_allocate_compressed");
-         return rv;
-      }
+       rv = xrif_impl_allocate_compressed( handle );
+       if( rv < 0 )
+       {
+           XRIF_ERROR_PRINT( "xrif_allocate", "error from xrif_allocate_compressed" );
+           return rv;
+       }
    }
    
    return XRIF_NOERROR;
@@ -215,7 +222,7 @@ xrif_error_t xrif_allocate( xrif_t handle )
 }
 
 // Reset a handle, restoring it to the initialized state. De-allocates owned pointers and re-initializes.
-xrif_error_t xrif_reset( xrif_t handle )
+xrif_error_t xrif_impl_reset( xrif_context handle )
 {
    int rv;
 
@@ -239,39 +246,33 @@ xrif_error_t xrif_reset( xrif_t handle )
    {
       free(handle->m_compressed_buffer);
    }
-   
-   xrif_shutdown_zlib(handle);
-   
-   xrif_shutdown_zstd(handle);
 
-   rv = xrif_initialize_handle(handle);
-   
-   if(rv != XRIF_NOERROR)
-   {
-      XRIF_ERROR_PRINT("xrif_reset", "error from xrif_initialize_handle");
-   }
-   
-   return rv;
+   xrif_error_t zlib_status = xrif_impl_shutdown_zlib( handle );
+   xrif_error_t zstd_status = xrif_impl_shutdown_zstd( handle );
+   rv                       = xrif_impl_initialize_handle( handle );
+   if( zlib_status != XRIF_NOERROR )
+       return zlib_status;
+   return zstd_status != XRIF_NOERROR ? zstd_status : rv;
 }
 
-// De-allocate an xrif_handle object, which is pointed to by an xrif_t
-xrif_error_t xrif_delete(xrif_t handle )
+// De-allocate a private handle
+xrif_error_t xrif_impl_delete( xrif_context handle )
 {
    if( handle == NULL)
    {
       XRIF_ERROR_PRINT("xrif_delete", "can not delete null pointer.");
       return XRIF_ERROR_NULLPTR;
    }
-   
-   xrif_error_t rv = xrif_reset( handle );
-   
+
+   xrif_error_t rv = xrif_impl_reset( handle );
+
    free(handle);
    
    return rv;
 }
 
 // Initialize an xrif handle object.
-xrif_error_t xrif_initialize_handle( xrif_t handle )
+xrif_error_t xrif_impl_initialize_handle( xrif_context handle )
 {
    if( handle == NULL)
    {
@@ -310,6 +311,9 @@ xrif_error_t xrif_initialize_handle( xrif_t handle )
 
    //zlib
    handle->m_zlib_stream = NULL;
+#if XRIF_HAVE_ZLIB
+   handle->m_zlib_bound = (xrif_zlib_bound){ 0 };
+#endif
    handle->m_zlib_level = XRIF_ZLIB_LEVEL_DEFAULT;
    handle->m_zlib_strategy = XRIF_ZLIB_STRATEGY_DEFAULT;
 
@@ -370,9 +374,7 @@ xrif_error_t xrif_initialize_handle( xrif_t handle )
 }
 
 // Set the difference method.
-xrif_error_t xrif_set_difference_method( xrif_t handle,
-                                         int difference_method
-                                       )
+xrif_error_t xrif_impl_set_difference_method( xrif_context handle, int difference_method )
 {
    if( handle == NULL)
    {
@@ -399,34 +401,29 @@ xrif_error_t xrif_set_difference_method( xrif_t handle,
 }
 
 // Set the reorder method.
-xrif_error_t xrif_set_reorder_method( xrif_t handle,
-                                      int reorder_method
-                                    )
+xrif_error_t xrif_impl_set_reorder_method( xrif_context handle, int reorder_method )
 {
    if( handle == NULL)
    {
       XRIF_ERROR_PRINT("xrif_set_reorder_method", "can not configure null pointer");
       return XRIF_ERROR_NULLPTR;
    }
-   
-   if( reorder_method == XRIF_REORDER_NONE ) handle->m_reorder_method = XRIF_REORDER_NONE;
-   else if( reorder_method == XRIF_REORDER_DEFAULT ) handle->m_reorder_method = XRIF_REORDER_DEFAULT;
-   else if( reorder_method == XRIF_REORDER_BYTEPACK ) handle->m_reorder_method = XRIF_REORDER_BYTEPACK;
-   else if( reorder_method == XRIF_REORDER_BYTEPACK_RENIBBLE ) handle->m_reorder_method = XRIF_REORDER_BYTEPACK_RENIBBLE;
-   else if( reorder_method == XRIF_REORDER_BITPACK ) handle->m_reorder_method = XRIF_REORDER_BITPACK;
-   else
-   {
-      handle->m_reorder_method = XRIF_REORDER_DEFAULT;
-      XRIF_ERROR_PRINT("xrif_set_reorder_method", "unrecognized reorder method.  Setting default");
-      return XRIF_ERROR_BADARG;
-   }
-   
-   return XRIF_NOERROR;
+
+   int invalid = reorder_method != XRIF_REORDER_NONE && reorder_method != XRIF_REORDER_DEFAULT &&
+                 reorder_method != XRIF_REORDER_BYTEPACK && reorder_method != XRIF_REORDER_BYTEPACK_RENIBBLE &&
+                 reorder_method != XRIF_REORDER_BITPACK;
+   handle->m_reorder_method = invalid ? XRIF_REORDER_DEFAULT : reorder_method;
+#if XRIF_HAVE_ZLIB
+   if( handle->m_compress_method == XRIF_COMPRESS_ZLIB )
+       xrif_refresh_zlib_bound( handle, NULL );
+#endif
+   return invalid ? XRIF_ERROR_BADARG : XRIF_NOERROR;
 }
 
 // Set the compress method with direction if needed.
-xrif_error_t
-xrif_set_compress_method_direction( xrif_t handle, xrif_int_t compress_method, xrif_int_t compress_direction )
+xrif_error_t xrif_impl_set_compress_method_direction( xrif_context handle,
+                                                      xrif_int_t   compress_method,
+                                                      xrif_int_t   compress_direction )
 {
     if( handle == NULL )
         return XRIF_ERROR_NULLPTR;
@@ -460,40 +457,41 @@ xrif_set_compress_method_direction( xrif_t handle, xrif_int_t compress_method, x
     configured.m_zstd_dctx          = NULL;
     xrif_error_t rv                 = XRIF_NOERROR;
     if( compress_method == XRIF_COMPRESS_ZLIB )
-        rv = xrif_setup_zlib( &configured );
+        rv = xrif_impl_setup_zlib( &configured );
     if( compress_method == XRIF_COMPRESS_ZSTD )
-        rv = xrif_setup_zstd( &configured );
+        rv = xrif_impl_setup_zstd( &configured );
     if( rv != XRIF_NOERROR )
     {
-        xrif_shutdown_zlib( &configured );
-        xrif_shutdown_zstd( &configured );
+        xrif_impl_shutdown_zlib( &configured );
+        xrif_impl_shutdown_zstd( &configured );
         return rv;
     }
-    rv = xrif_shutdown_zlib( handle );
+    rv = xrif_impl_shutdown_zlib( handle );
     if( rv == XRIF_NOERROR )
-        rv = xrif_shutdown_zstd( handle );
+        rv = xrif_impl_shutdown_zstd( handle );
     if( rv != XRIF_NOERROR )
     {
-        xrif_shutdown_zlib( &configured );
-        xrif_shutdown_zstd( &configured );
+        xrif_impl_shutdown_zlib( &configured );
+        xrif_impl_shutdown_zstd( &configured );
         return rv;
     }
     handle->m_compress_method    = configured.m_compress_method;
     handle->m_compress_direction = configured.m_compress_direction;
     handle->m_zlib_stream        = configured.m_zlib_stream;
+#if XRIF_HAVE_ZLIB
+    handle->m_zlib_bound = configured.m_zlib_bound;
+#endif
     handle->m_zstd_cctx          = configured.m_zstd_cctx;
     handle->m_zstd_dctx          = configured.m_zstd_dctx;
     return XRIF_NOERROR;
 }
 
 // Set the compress method.
-xrif_error_t xrif_set_compress_method( xrif_t handle,
-                                       xrif_int_t compress_method
-                                     )
+xrif_error_t xrif_impl_set_compress_method( xrif_context handle, xrif_int_t compress_method )
 {
    int rv;
 
-   rv = xrif_set_compress_method_direction(handle, compress_method, XRIF_DIRECTION_COMPRESS);
+   rv = xrif_impl_set_compress_method_direction( handle, compress_method, XRIF_DIRECTION_COMPRESS );
 
    if(rv != XRIF_NOERROR)
    {
@@ -504,13 +502,11 @@ xrif_error_t xrif_set_compress_method( xrif_t handle,
 }
 
 // Set the decompress method.
-xrif_error_t xrif_set_decompress_method( xrif_t handle,
-                                         xrif_int_t compress_method
-                                       )
+xrif_error_t xrif_impl_set_decompress_method( xrif_context handle, xrif_int_t compress_method )
 {
    int rv;
 
-   rv = xrif_set_compress_method_direction(handle, compress_method, XRIF_DIRECTION_DECOMPRESS);
+   rv = xrif_impl_set_compress_method_direction( handle, compress_method, XRIF_DIRECTION_DECOMPRESS );
 
    if(rv != XRIF_NOERROR)
    {
@@ -521,16 +517,14 @@ xrif_error_t xrif_set_decompress_method( xrif_t handle,
 }
 
 // Set the compression direction.
-xrif_error_t xrif_set_compress_direction( xrif_t handle,
-                                          xrif_int_t compress_direction
-                                        )
+xrif_error_t xrif_impl_set_compress_direction( xrif_context handle, xrif_int_t compress_direction )
 {
     if( handle == NULL )
         return XRIF_ERROR_NULLPTR;
 
     int rv;
 
-    rv = xrif_set_compress_method_direction( handle, handle->m_compress_method, compress_direction );
+    rv = xrif_impl_set_compress_method_direction( handle, handle->m_compress_method, compress_direction );
 
     if( rv != XRIF_NOERROR )
     {
@@ -541,21 +535,21 @@ xrif_error_t xrif_set_compress_direction( xrif_t handle,
 }
 
 // Calculate the minimum size of the raw buffer.
-size_t xrif_min_raw_size(xrif_t handle)
+size_t xrif_impl_min_raw_size( xrif_context handle )
 {
     xrif_geometry geometry;
     if( xrif_geometry_get( handle, &geometry ) != XRIF_NOERROR )
         return 0;
     if( !handle->m_compress_on_raw )
         return geometry.m_raw_bytes;
-    size_t compressed = xrif_min_compressed_size( handle );
+    size_t compressed = xrif_impl_min_compressed_size( handle );
     if( compressed == 0 )
         return 0;
     return compressed > geometry.m_raw_bytes ? compressed : geometry.m_raw_bytes;
 }
 
 // Calculate the minimum size of the reordered buffer.
-size_t xrif_min_reordered_size(xrif_t handle)
+size_t xrif_impl_min_reordered_size( xrif_context handle )
 {
     xrif_geometry geometry;
     if( xrif_geometry_get( handle, &geometry ) != XRIF_NOERROR )
@@ -564,7 +558,7 @@ size_t xrif_min_reordered_size(xrif_t handle)
 }
 
 /// Calculate the minimum size of the compressed buffer.
-size_t xrif_min_compressed_size(xrif_t handle)
+size_t xrif_impl_min_compressed_size( xrif_context handle )
 {
    if( handle == NULL)
    {
@@ -574,27 +568,27 @@ size_t xrif_min_compressed_size(xrif_t handle)
 
    if(handle->m_compress_method == XRIF_COMPRESS_NONE)
    {
-      return xrif_min_reordered_size(handle);
+       return xrif_impl_min_reordered_size( handle );
    }
    else if(handle->m_compress_method == XRIF_COMPRESS_LZ4)
    {
-      return xrif_min_compressed_size_lz4(handle);   
+       return xrif_impl_min_compressed_size_lz4( handle );
    }
    else if(handle->m_compress_method == XRIF_COMPRESS_LZ4HC)
    {
-      return xrif_min_compressed_size_lz4hc(handle);   
+       return xrif_impl_min_compressed_size_lz4hc( handle );
    }
    else if(handle->m_compress_method == XRIF_COMPRESS_FASTLZ)
    {
-      return xrif_min_compressed_size_fastlz(handle);
+       return xrif_impl_min_compressed_size_fastlz( handle );
    }
    else if(handle->m_compress_method == XRIF_COMPRESS_ZLIB)
    {
-      return xrif_min_compressed_size_zlib(handle);
+       return xrif_impl_min_compressed_size_zlib( handle );
    }
    else if(handle->m_compress_method == XRIF_COMPRESS_ZSTD)
    {
-      return xrif_min_compressed_size_zstd(handle);
+       return xrif_impl_min_compressed_size_zstd( handle );
    }
 
    XRIF_ERROR_PRINT("xrif_min_compressed_size", "unknown compression method");
@@ -602,13 +596,13 @@ size_t xrif_min_compressed_size(xrif_t handle)
 }
 
 // Set the raw data buffer to a pre-allocated pointer
-xrif_error_t xrif_set_raw( xrif_t handle, void *buffer, size_t size )
+xrif_error_t xrif_impl_set_raw( xrif_context handle, void *buffer, size_t size )
 {
     if( handle == NULL )
         return XRIF_ERROR_NULLPTR;
     if( ( buffer == NULL ) != ( size == 0 ) )
         return XRIF_ERROR_INVALID_SIZE;
-    size_t required = xrif_min_raw_size( handle );
+    size_t required = xrif_impl_min_raw_size( handle );
     if( required == 0 )
         return XRIF_ERROR_INVALID_SIZE;
     if( size < required )
@@ -626,13 +620,13 @@ xrif_error_t xrif_set_raw( xrif_t handle, void *buffer, size_t size )
 }
 
 // Allocate the raw buffer based on the already set stream dimensions.
-xrif_error_t xrif_allocate_raw( xrif_t handle )
+xrif_error_t xrif_impl_allocate_raw( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  rv = xrif_geometry_get( handle, &geometry );
     if( rv != XRIF_NOERROR )
         return rv;
-    size_t required = xrif_min_raw_size( handle );
+    size_t required = xrif_impl_min_raw_size( handle );
     if( required == 0 )
         return XRIF_ERROR_INVALID_SIZE;
     char *buffer = malloc( required );
@@ -647,13 +641,13 @@ xrif_error_t xrif_allocate_raw( xrif_t handle )
 }
 
 // Set the reordered (working) data buffer to a pre-allocated pointer
-xrif_error_t xrif_set_reordered( xrif_t handle, void *buffer, size_t size )
+xrif_error_t xrif_impl_set_reordered( xrif_context handle, void *buffer, size_t size )
 {
     if( handle == NULL )
         return XRIF_ERROR_NULLPTR;
     if( ( buffer == NULL ) != ( size == 0 ) )
         return XRIF_ERROR_INVALID_SIZE;
-    size_t required = xrif_min_reordered_size( handle );
+    size_t required = xrif_impl_min_reordered_size( handle );
     if( required == 0 )
         return XRIF_ERROR_INVALID_SIZE;
     if( size < required )
@@ -671,13 +665,13 @@ xrif_error_t xrif_set_reordered( xrif_t handle, void *buffer, size_t size )
 }
 
 // Allocate the reordered buffer based on the already set stream dimensions.
-xrif_error_t xrif_allocate_reordered( xrif_t handle )
+xrif_error_t xrif_impl_allocate_reordered( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  rv = xrif_geometry_get( handle, &geometry );
     if( rv != XRIF_NOERROR )
         return rv;
-    size_t required = xrif_min_reordered_size( handle );
+    size_t required = xrif_impl_min_reordered_size( handle );
     if( required == 0 )
         return XRIF_ERROR_INVALID_SIZE;
     char *buffer = malloc( required );
@@ -691,13 +685,13 @@ xrif_error_t xrif_allocate_reordered( xrif_t handle )
     return XRIF_NOERROR;
 }
 
-xrif_error_t xrif_set_compressed( xrif_t handle, void *buffer, size_t size )
+xrif_error_t xrif_impl_set_compressed( xrif_context handle, void *buffer, size_t size )
 {
     if( handle == NULL )
         return XRIF_ERROR_NULLPTR;
     if( ( buffer == NULL ) != ( size == 0 ) )
         return XRIF_ERROR_INVALID_SIZE;
-    size_t required = xrif_min_compressed_size( handle );
+    size_t required = xrif_impl_min_compressed_size( handle );
     if( required == 0 )
         return XRIF_ERROR_INVALID_SIZE;
     if( size < required )
@@ -714,13 +708,13 @@ xrif_error_t xrif_set_compressed( xrif_t handle, void *buffer, size_t size )
     return XRIF_NOERROR;
 }
 
-xrif_error_t xrif_allocate_compressed( xrif_t handle )
+xrif_error_t xrif_impl_allocate_compressed( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  rv = xrif_geometry_get( handle, &geometry );
     if( rv != XRIF_NOERROR )
         return rv;
-    size_t required = xrif_min_compressed_size( handle );
+    size_t required = xrif_impl_min_compressed_size( handle );
     if( required == 0 )
         return XRIF_ERROR_INVALID_SIZE;
     char *buffer = malloc( required );
@@ -734,7 +728,7 @@ xrif_error_t xrif_allocate_compressed( xrif_t handle )
     return XRIF_NOERROR;
 }
 
-xrif_error_t xrif_set_compress_on_raw( xrif_t handle, unsigned char enabled )
+xrif_error_t xrif_impl_set_compress_on_raw( xrif_context handle, unsigned char enabled )
 {
     if( handle == NULL )
         return XRIF_ERROR_NULLPTR;
@@ -742,57 +736,57 @@ xrif_error_t xrif_set_compress_on_raw( xrif_t handle, unsigned char enabled )
     return XRIF_NOERROR;
 }
 
-unsigned char xrif_compress_on_raw( xrif_t handle )
+unsigned char xrif_impl_compress_on_raw( xrif_context handle )
 {
     return handle ? handle->m_compress_on_raw : 0;
 }
 
-unsigned char xrif_own_raw( xrif_t handle )
+unsigned char xrif_impl_own_raw( xrif_context handle )
 {
     return handle ? handle->m_own_raw : 0;
 }
 
-char *xrif_raw_buffer( xrif_t handle )
+char *xrif_impl_raw_buffer( xrif_context handle )
 {
     return handle ? handle->m_raw_buffer : NULL;
 }
 
-size_t xrif_raw_buffer_size( xrif_t handle )
+size_t xrif_impl_raw_buffer_size( xrif_context handle )
 {
     return handle ? handle->m_raw_buffer_size : 0;
 }
 
-unsigned char xrif_own_reordered( xrif_t handle )
+unsigned char xrif_impl_own_reordered( xrif_context handle )
 {
     return handle ? handle->m_own_reordered : 0;
 }
 
-char *xrif_reordered_buffer( xrif_t handle )
+char *xrif_impl_reordered_buffer( xrif_context handle )
 {
     return handle ? handle->m_reordered_buffer : NULL;
 }
 
-size_t xrif_reordered_buffer_size( xrif_t handle )
+size_t xrif_impl_reordered_buffer_size( xrif_context handle )
 {
     return handle ? handle->m_reordered_buffer_size : 0;
 }
 
-unsigned char xrif_own_compressed( xrif_t handle )
+unsigned char xrif_impl_own_compressed( xrif_context handle )
 {
     return handle ? handle->m_own_compressed : 0;
 }
 
-char *xrif_compressed_buffer( xrif_t handle )
+char *xrif_impl_compressed_buffer( xrif_context handle )
 {
     return handle ? handle->m_compressed_buffer : NULL;
 }
 
-size_t xrif_compressed_buffer_size( xrif_t handle )
+size_t xrif_impl_compressed_buffer_size( xrif_context handle )
 {
     return handle ? handle->m_compressed_buffer_size : 0;
 }
 
-xrif_dimension_t xrif_width( xrif_t handle )
+xrif_dimension_t xrif_impl_width( xrif_context handle )
 {
    if( handle == NULL)
    {
@@ -801,9 +795,9 @@ xrif_dimension_t xrif_width( xrif_t handle )
    }
 
    return handle->m_width;
-}   
+}
 
-xrif_dimension_t xrif_height( xrif_t handle )
+xrif_dimension_t xrif_impl_height( xrif_context handle )
 {
    if( handle == NULL)
    {
@@ -814,7 +808,7 @@ xrif_dimension_t xrif_height( xrif_t handle )
    return handle->m_height;
 }
 
-xrif_dimension_t xrif_depth( xrif_t handle )
+xrif_dimension_t xrif_impl_depth( xrif_context handle )
 {
    if( handle == NULL)
    {
@@ -825,7 +819,7 @@ xrif_dimension_t xrif_depth( xrif_t handle )
    return handle->m_depth;
 }
 
-xrif_dimension_t xrif_frames( xrif_t handle )
+xrif_dimension_t xrif_impl_frames( xrif_context handle )
 {
    if( handle == NULL)
    {
@@ -834,9 +828,9 @@ xrif_dimension_t xrif_frames( xrif_t handle )
    }
    
    return handle->m_frames;
-}   
+}
 
-xrif_int_t xrif_type_code( xrif_t handle )
+xrif_int_t xrif_impl_type_code( xrif_context handle )
 {
    if( handle == NULL)
    {
@@ -845,9 +839,9 @@ xrif_int_t xrif_type_code( xrif_t handle )
    }
    
    return handle->m_type_code;
-}   
+}
 
-size_t xrif_data_size( xrif_t handle )
+size_t xrif_impl_data_size( xrif_context handle )
 {
    if( handle == NULL)
    {
@@ -856,9 +850,9 @@ size_t xrif_data_size( xrif_t handle )
    }
    
    return handle->m_data_size;
-}   
+}
 
-size_t xrif_raw_size( xrif_t handle )
+size_t xrif_impl_raw_size( xrif_context handle )
 {
    if( handle == NULL)
    {
@@ -869,7 +863,7 @@ size_t xrif_raw_size( xrif_t handle )
    return handle->m_raw_size;
 }
 
-xrif_error_t xrif_set_compressed_size( xrif_t handle, size_t bytes )
+xrif_error_t xrif_impl_set_compressed_size( xrif_context handle, size_t bytes )
 {
     if( handle == NULL )
         return XRIF_ERROR_NULLPTR;
@@ -877,7 +871,7 @@ xrif_error_t xrif_set_compressed_size( xrif_t handle, size_t bytes )
     return XRIF_NOERROR;
 }
 
-size_t xrif_compressed_size( xrif_t handle )
+size_t xrif_impl_compressed_size( xrif_context handle )
 {
    if( handle == NULL)
    {
@@ -886,9 +880,9 @@ size_t xrif_compressed_size( xrif_t handle )
    }
    
    return handle->m_compressed_size;
-}   
+}
 
-xrif_int_t xrif_difference_method( xrif_t handle )
+xrif_int_t xrif_impl_difference_method( xrif_context handle )
 {
    if( handle == NULL)
    {
@@ -897,9 +891,9 @@ xrif_int_t xrif_difference_method( xrif_t handle )
    }
    
    return handle->m_difference_method;
-}   
+}
 
-xrif_int_t xrif_reorder_method( xrif_t handle )
+xrif_int_t xrif_impl_reorder_method( xrif_context handle )
 {
    if( handle == NULL)
    {
@@ -910,7 +904,7 @@ xrif_int_t xrif_reorder_method( xrif_t handle )
    return handle->m_reorder_method;
 }
 
-xrif_int_t xrif_compress_method( xrif_t handle )
+xrif_int_t xrif_impl_compress_method( xrif_context handle )
 {
    if( handle == NULL)
    {
@@ -921,12 +915,12 @@ xrif_int_t xrif_compress_method( xrif_t handle )
    return handle->m_compress_method;
 }
 
-xrif_int_t xrif_compress_direction( xrif_t handle )
+xrif_int_t xrif_impl_compress_direction( xrif_context handle )
 {
     return handle ? handle->m_compress_direction : XRIF_ERROR_NULLPTR;
 }
 
-xrif_error_t xrif_set_omp_parallel( xrif_t handle, xrif_int_t enabled )
+xrif_error_t xrif_impl_set_omp_parallel( xrif_context handle, xrif_int_t enabled )
 {
     if( handle == NULL )
         return XRIF_ERROR_NULLPTR;
@@ -934,7 +928,7 @@ xrif_error_t xrif_set_omp_parallel( xrif_t handle, xrif_int_t enabled )
     return XRIF_NOERROR;
 }
 
-xrif_error_t xrif_set_omp_numthreads( xrif_t handle, xrif_int_t count )
+xrif_error_t xrif_impl_set_omp_numthreads( xrif_context handle, xrif_int_t count )
 {
     if( handle == NULL )
         return XRIF_ERROR_NULLPTR;
@@ -944,7 +938,7 @@ xrif_error_t xrif_set_omp_numthreads( xrif_t handle, xrif_int_t count )
     return XRIF_NOERROR;
 }
 
-int xrif_omp_parallel( xrif_t handle )
+int xrif_impl_omp_parallel( xrif_context handle )
 {
    if( handle == NULL)
    {
@@ -955,7 +949,7 @@ int xrif_omp_parallel( xrif_t handle )
    return handle->m_omp_parallel;
 }
 
-int xrif_omp_numthreads( xrif_t handle )
+int xrif_impl_omp_numthreads( xrif_context handle )
 {
    if( handle == NULL)
    {
@@ -1005,7 +999,7 @@ static int xrif_header_method( const char *header, size_t offset, int legacy )
     return value <= INT16_MAX ? (int)value : (int)value - 65536;
 }
 
-xrif_error_t xrif_write_header_sized( char *header, size_t capacity, xrif_t handle )
+xrif_error_t xrif_impl_write_header_sized( char *header, size_t capacity, xrif_context handle )
 {
     if( header == NULL || handle == NULL )
         return XRIF_ERROR_NULLPTR;
@@ -1052,12 +1046,13 @@ xrif_error_t xrif_write_header_sized( char *header, size_t capacity, xrif_t hand
     return XRIF_NOERROR;
 }
 
-xrif_error_t xrif_write_header( char *header, xrif_t handle )
+xrif_error_t xrif_impl_write_header( char *header, xrif_context handle )
 {
-    return xrif_write_header_sized( header, XRIF_HEADER_SIZE, handle );
+    return xrif_impl_write_header_sized( header, XRIF_HEADER_SIZE, handle );
 }
 
-xrif_error_t xrif_read_header_sized( xrif_t handle, uint32_t *header_size, const char *header, size_t available )
+xrif_error_t
+xrif_impl_read_header_sized( xrif_context handle, uint32_t *header_size, const char *header, size_t available )
 {
     if( handle == NULL || header_size == NULL || header == NULL )
         return XRIF_ERROR_NULLPTR;
@@ -1077,12 +1072,12 @@ xrif_error_t xrif_read_header_sized( xrif_t handle, uint32_t *header_size, const
 
     /* Stage metadata; failed parsing must not disturb buffers or codec contexts. */
     xrif_handle  parsed = *handle;
-    xrif_error_t rv     = xrif_set_size( &parsed,
-                                     (uint32_t)xrif_header_get( header, 12, 4, legacy ),
-                                     (uint32_t)xrif_header_get( header, 16, 4, legacy ),
-                                     (uint32_t)xrif_header_get( header, 20, 4, legacy ),
-                                     (uint32_t)xrif_header_get( header, 24, 4, legacy ),
-                                     (int)xrif_header_get( header, 28, 2, legacy ) );
+    xrif_error_t rv     = set_geometry( &parsed,
+                                    (uint32_t)xrif_header_get( header, 12, 4, legacy ),
+                                    (uint32_t)xrif_header_get( header, 16, 4, legacy ),
+                                    (uint32_t)xrif_header_get( header, 20, 4, legacy ),
+                                    (uint32_t)xrif_header_get( header, 24, 4, legacy ),
+                                    (int)xrif_header_get( header, 28, 2, legacy ) );
     if( rv != XRIF_NOERROR )
         return rv;
     uint64_t compressed = xrif_header_get( header, legacy ? 36 : 40, legacy ? 4 : 8, legacy );
@@ -1109,18 +1104,31 @@ xrif_error_t xrif_read_header_sized( xrif_t handle, uint32_t *header_size, const
         uint64_t value      = xrif_header_get( header, options, 4, legacy );
         parsed.m_zstd_level = value <= INT32_MAX ? (int32_t)value : (int32_t)( (int64_t)value - INT64_C( 4294967296 ) );
     }
+#if XRIF_HAVE_ZLIB
+    parsed.m_zlib_bound = (xrif_zlib_bound){ 0 };
+#endif
     *handle      = parsed;
     *header_size = length;
     return XRIF_NOERROR;
 }
 
-xrif_error_t xrif_read_header( xrif_t handle, uint32_t *header_size, char *header )
+xrif_error_t xrif_impl_read_header( xrif_context handle, uint32_t *header_size, char *header )
 {
     /* The historical API has no capacity; callers must provide a complete header. */
-    return xrif_read_header_sized( handle, header_size, header, SIZE_MAX );
+    return xrif_impl_read_header_sized( handle, header_size, header, SIZE_MAX );
 }
 
-xrif_error_t xrif_encode( xrif_t handle )
+/// Record wall-clock timestamps on both POSIX and native Windows builds.
+static void record_time( struct timespec *timestamp )
+{
+#if defined( _MSC_VER )
+    timespec_get( timestamp, TIME_UTC );
+#else
+    clock_gettime( CLOCK_REALTIME, timestamp );
+#endif
+}
+
+xrif_error_t xrif_impl_encode( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 0 );
@@ -1135,11 +1143,11 @@ xrif_error_t xrif_encode( xrif_t handle )
    
    xrif_error_t rv;
 
-   if( xrif_min_compressed_size( handle ) == 0 )
+   if( xrif_impl_min_compressed_size( handle ) == 0 )
        return XRIF_ERROR_INVALID_SIZE;
 
-   clock_gettime(CLOCK_REALTIME, &handle->m_ts_difference_start);
-   
+   record_time( &handle->m_ts_difference_start );
+
    if( handle->m_difference_method == XRIF_DIFFERENCE_NONE && handle->m_reorder_method == XRIF_REORDER_NONE && handle->m_compress_method == XRIF_COMPRESS_NONE)
    {
       //Set compressed size.
@@ -1156,63 +1164,63 @@ xrif_error_t xrif_encode( xrif_t handle )
       if(handle->m_calc_performance)
       {
          //So that we have some non-inifinities in the performance metrics.
-         clock_gettime(CLOCK_REALTIME, &handle->m_ts_reorder_start);
-         clock_gettime(CLOCK_REALTIME, &handle->m_ts_compress_start);
-         clock_gettime(CLOCK_REALTIME, &handle->m_ts_compress_done);
+         record_time( &handle->m_ts_reorder_start );
+         record_time( &handle->m_ts_compress_start );
+         record_time( &handle->m_ts_compress_done );
       }
       
       //but otherwise do nothing.
    }
    else
    {
-      rv = xrif_difference( handle);
-   
-      if( rv != XRIF_NOERROR ) 
-      {
-         XRIF_ERROR_PRINT("xrif_encode", "error in xrif_difference");
-         return rv;
-      }
-      
-      clock_gettime(CLOCK_REALTIME, &handle->m_ts_reorder_start);
-      
-      rv = xrif_reorder(handle);
-      
-      if( rv != XRIF_NOERROR ) 
-      {
-         XRIF_ERROR_PRINT("xrif_encode", "error in xrif_reorder");
-         return rv;
-      }
-      
-      clock_gettime(CLOCK_REALTIME, &handle->m_ts_compress_start);
-      
-      rv = xrif_compress(handle);
-      
-      if( rv != XRIF_NOERROR ) 
-      {
-         XRIF_ERROR_PRINT("xrif_encode", "error in xrif_compress");
-         return rv;
-      }
-      
-      clock_gettime(CLOCK_REALTIME, &handle->m_ts_compress_done);
+       rv = xrif_impl_difference( handle );
+
+       if( rv != XRIF_NOERROR )
+       {
+           XRIF_ERROR_PRINT( "xrif_encode", "error in xrif_difference" );
+           return rv;
+       }
+
+       record_time( &handle->m_ts_reorder_start );
+
+       rv = xrif_impl_reorder( handle );
+
+       if( rv != XRIF_NOERROR )
+       {
+           XRIF_ERROR_PRINT( "xrif_encode", "error in xrif_reorder" );
+           return rv;
+       }
+
+       record_time( &handle->m_ts_compress_start );
+
+       rv = xrif_impl_compress( handle );
+
+       if( rv != XRIF_NOERROR )
+       {
+           XRIF_ERROR_PRINT( "xrif_encode", "error in xrif_compress" );
+           return rv;
+       }
+
+       record_time( &handle->m_ts_compress_done );
    }
    
    if(handle->m_calc_performance)
    {
-       handle->m_compression_ratio = xrif_calc_compression_ratio( handle );
-       handle->m_encode_time       = xrif_calc_encode_time( handle );
-       handle->m_encode_rate       = xrif_calc_encode_rate( handle );
-       handle->m_difference_time   = xrif_calc_difference_time( handle );
-       handle->m_difference_rate   = xrif_calc_difference_rate( handle );
-       handle->m_reorder_time      = xrif_calc_reorder_time( handle );
-       handle->m_reorder_rate      = xrif_calc_reorder_rate( handle );
-       handle->m_compress_time     = xrif_calc_compress_time( handle );
-       handle->m_compress_rate     = xrif_calc_compress_rate( handle );
+       handle->m_compression_ratio = xrif_impl_calc_compression_ratio( handle );
+       handle->m_encode_time       = xrif_impl_calc_encode_time( handle );
+       handle->m_encode_rate       = xrif_impl_calc_encode_rate( handle );
+       handle->m_difference_time   = xrif_impl_calc_difference_time( handle );
+       handle->m_difference_rate   = xrif_impl_calc_difference_rate( handle );
+       handle->m_reorder_time      = xrif_impl_calc_reorder_time( handle );
+       handle->m_reorder_rate      = xrif_impl_calc_reorder_rate( handle );
+       handle->m_compress_time     = xrif_impl_calc_compress_time( handle );
+       handle->m_compress_rate     = xrif_impl_calc_compress_rate( handle );
    }
    
    return XRIF_NOERROR;
 }
 
-xrif_error_t xrif_decode( xrif_t handle )
+xrif_error_t xrif_impl_decode( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 0 );
@@ -1226,9 +1234,9 @@ xrif_error_t xrif_decode( xrif_t handle )
     }
    
    xrif_error_t rv;
-   
-   clock_gettime(CLOCK_REALTIME, &handle->m_ts_decompress_start);
-   
+
+   record_time( &handle->m_ts_decompress_start );
+
    if( handle->m_difference_method == XRIF_DIFFERENCE_NONE && handle->m_reorder_method == XRIF_REORDER_NONE && handle->m_compress_method == XRIF_COMPRESS_NONE)
    {
        if( handle->m_compressed_size != geometry.m_raw_bytes )
@@ -1245,61 +1253,61 @@ xrif_error_t xrif_decode( xrif_t handle )
       if(handle->m_calc_performance)
       {
          //So that we have some non-inifinities in the performance metrics.
-         clock_gettime(CLOCK_REALTIME, &handle->m_ts_unreorder_start);
-         clock_gettime(CLOCK_REALTIME, &handle->m_ts_undifference_start);
-         clock_gettime(CLOCK_REALTIME, &handle->m_ts_undifference_done);
+         record_time( &handle->m_ts_unreorder_start );
+         record_time( &handle->m_ts_undifference_start );
+         record_time( &handle->m_ts_undifference_done );
       }
       
       //but otherwise do nothing.
    }
    else
    {
-      rv = xrif_decompress(handle);
-      
-      if( rv != XRIF_NOERROR ) 
-      {
-         fprintf(stderr, "xrif_decode: error returned by xrif_decompress\n");
-         return rv;
-      }
-      clock_gettime(CLOCK_REALTIME, &handle->m_ts_unreorder_start);
-      
-      rv = xrif_unreorder(handle);
-      
-      if( rv != XRIF_NOERROR )
-      {
-         fprintf(stderr, "xrif_decode: error returned by xrif_unreorder\n");
-         return rv;
-      }
+       rv = xrif_impl_decompress( handle );
 
-      clock_gettime(CLOCK_REALTIME, &handle->m_ts_undifference_start);
-         
-      rv = xrif_undifference(handle);
-      
-      if( rv != XRIF_NOERROR )
-      {
-         fprintf(stderr, "xrif_decode: error returned by xrif_undifference\n");
-         return rv;
-      }
+       if( rv != XRIF_NOERROR )
+       {
+           fprintf( stderr, "xrif_decode: error returned by xrif_decompress\n" );
+           return rv;
+       }
+       record_time( &handle->m_ts_unreorder_start );
 
-      clock_gettime(CLOCK_REALTIME, &handle->m_ts_undifference_done);
+       rv = xrif_impl_unreorder( handle );
+
+       if( rv != XRIF_NOERROR )
+       {
+           fprintf( stderr, "xrif_decode: error returned by xrif_unreorder\n" );
+           return rv;
+       }
+
+       record_time( &handle->m_ts_undifference_start );
+
+       rv = xrif_impl_undifference( handle );
+
+       if( rv != XRIF_NOERROR )
+       {
+           fprintf( stderr, "xrif_decode: error returned by xrif_undifference\n" );
+           return rv;
+       }
+
+       record_time( &handle->m_ts_undifference_done );
    }
 
    if( handle->m_calc_performance )
    {
-       handle->m_decode_time       = xrif_calc_decode_time( handle );
-       handle->m_decode_rate       = xrif_calc_decode_rate( handle );
-       handle->m_decompress_time   = xrif_calc_decompress_time( handle );
-       handle->m_decompress_rate   = xrif_calc_decompress_rate( handle );
-       handle->m_unreorder_time    = xrif_calc_unreorder_time( handle );
-       handle->m_unreorder_rate    = xrif_calc_unreorder_rate( handle );
-       handle->m_undifference_time = xrif_calc_undifference_time( handle );
-       handle->m_undifference_rate = xrif_calc_undifference_rate( handle );
+       handle->m_decode_time       = xrif_impl_calc_decode_time( handle );
+       handle->m_decode_rate       = xrif_impl_calc_decode_rate( handle );
+       handle->m_decompress_time   = xrif_impl_calc_decompress_time( handle );
+       handle->m_decompress_rate   = xrif_impl_calc_decompress_rate( handle );
+       handle->m_unreorder_time    = xrif_impl_calc_unreorder_time( handle );
+       handle->m_unreorder_rate    = xrif_impl_calc_unreorder_rate( handle );
+       handle->m_undifference_time = xrif_impl_calc_undifference_time( handle );
+       handle->m_undifference_rate = xrif_impl_calc_undifference_rate( handle );
    }
 
    return XRIF_NOERROR;
 }
 
-xrif_error_t xrif_difference( xrif_t handle )
+xrif_error_t xrif_impl_difference( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 0 );
@@ -1321,21 +1329,21 @@ xrif_error_t xrif_difference( xrif_t handle )
       case XRIF_DIFFERENCE_NONE:
          return XRIF_NOERROR;
       case XRIF_DIFFERENCE_PREVIOUS0:
-         return xrif_difference_previous0(handle);
+          return xrif_impl_difference_previous0( handle );
       case XRIF_DIFFERENCE_PREVIOUS:
-         return xrif_difference_previous(handle);
+          return xrif_impl_difference_previous( handle );
       case XRIF_DIFFERENCE_FIRST:
-         return xrif_difference_first(handle);
+          return xrif_impl_difference_first( handle );
       case XRIF_DIFFERENCE_PIXEL0:
-         return xrif_difference_pixel0(handle);
+          return xrif_impl_difference_pixel0( handle );
       case XRIF_DIFFERENCE_PIXELL:
-         return xrif_difference_pixelL(handle);
+          return xrif_impl_difference_pixelL( handle );
       default:
          return XRIF_ERROR_NOTIMPL;
    }
 }
 
-xrif_error_t xrif_undifference( xrif_t handle )
+xrif_error_t xrif_impl_undifference( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 0 );
@@ -1357,21 +1365,21 @@ xrif_error_t xrif_undifference( xrif_t handle )
       case XRIF_DIFFERENCE_NONE:
          return XRIF_NOERROR;
       case XRIF_DIFFERENCE_PREVIOUS0:
-         return xrif_undifference_previous0(handle);
+          return xrif_impl_undifference_previous0( handle );
       case XRIF_DIFFERENCE_PREVIOUS:
-         return xrif_undifference_previous(handle);
+          return xrif_impl_undifference_previous( handle );
       case XRIF_DIFFERENCE_FIRST:
-         return xrif_undifference_first(handle);
+          return xrif_impl_undifference_first( handle );
       case XRIF_DIFFERENCE_PIXEL0:
-         return xrif_undifference_pixel0(handle);
+          return xrif_impl_undifference_pixel0( handle );
       case XRIF_DIFFERENCE_PIXELL:
-         return xrif_undifference_pixelL(handle);
+          return xrif_impl_undifference_pixelL( handle );
       default:
          return XRIF_ERROR_NOTIMPL;
    }
 }
 
-xrif_error_t xrif_reorder( xrif_t handle )
+xrif_error_t xrif_impl_reorder( xrif_context handle )
 {
     if( handle == NULL )
         return XRIF_ERROR_NULLPTR;
@@ -1384,19 +1392,19 @@ xrif_error_t xrif_reorder( xrif_t handle )
     switch( method )
     {
     case XRIF_REORDER_NONE:
-        return xrif_reorder_none( handle );
+        return xrif_impl_reorder_none( handle );
     case XRIF_REORDER_BYTEPACK:
-        return xrif_reorder_bytepack( handle );
+        return xrif_impl_reorder_bytepack( handle );
     case XRIF_REORDER_BYTEPACK_RENIBBLE:
-        return xrif_reorder_bytepack_renibble( handle );
+        return xrif_impl_reorder_bytepack_renibble( handle );
     case XRIF_REORDER_BITPACK:
-        return xrif_reorder_bitpack( handle );
+        return xrif_impl_reorder_bitpack( handle );
     default:
         return XRIF_ERROR_NOTIMPL;
     }
 }
 
-xrif_error_t xrif_unreorder( xrif_t handle )
+xrif_error_t xrif_impl_unreorder( xrif_context handle )
 {
     if( handle == NULL )
         return XRIF_ERROR_NULLPTR;
@@ -1409,20 +1417,20 @@ xrif_error_t xrif_unreorder( xrif_t handle )
     switch( method )
     {
     case XRIF_REORDER_NONE:
-        return xrif_unreorder_none( handle );
+        return xrif_impl_unreorder_none( handle );
     case XRIF_REORDER_BYTEPACK:
-        return xrif_unreorder_bytepack( handle );
+        return xrif_impl_unreorder_bytepack( handle );
     case XRIF_REORDER_BYTEPACK_RENIBBLE:
-        return xrif_unreorder_bytepack_renibble( handle );
+        return xrif_impl_unreorder_bytepack_renibble( handle );
     case XRIF_REORDER_BITPACK:
-        return xrif_unreorder_bitpack( handle );
+        return xrif_impl_unreorder_bitpack( handle );
     default:
         return XRIF_ERROR_NOTIMPL;
     }
 }
 
 /// Perform no re-ordering, simply copy raw to reordered.
-xrif_error_t xrif_reorder_none( xrif_t handle )
+xrif_error_t xrif_impl_reorder_none( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  rv = xrif_validate_reorder( handle, &geometry, 0, XRIF_REORDER_NONE );
@@ -1448,7 +1456,7 @@ xrif_error_t xrif_reorder_none( xrif_t handle )
 //--------------------------------------------------------------------
 
 /// Perform no unreordering, simply copy reordered to raw.
-xrif_error_t xrif_unreorder_none( xrif_t handle )
+xrif_error_t xrif_impl_unreorder_none( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  rv = xrif_validate_reorder( handle, &geometry, 0, XRIF_REORDER_NONE );
@@ -1475,7 +1483,7 @@ xrif_error_t xrif_unreorder_none( xrif_t handle )
 //==========================================================
 
 // Dispatch compression based on method
-xrif_error_t xrif_compress( xrif_t handle )
+xrif_error_t xrif_impl_compress( xrif_context handle )
 {
    if(handle == NULL)
    {
@@ -1490,17 +1498,17 @@ xrif_error_t xrif_compress( xrif_t handle )
    switch( method )
    {
       case XRIF_COMPRESS_NONE:
-         return xrif_compress_none(handle);
+          return xrif_impl_compress_none( handle );
       case XRIF_COMPRESS_LZ4:
-         return xrif_compress_lz4(handle);
+          return xrif_impl_compress_lz4( handle );
       case XRIF_COMPRESS_LZ4HC:
-         return xrif_compress_lz4hc(handle);
+          return xrif_impl_compress_lz4hc( handle );
       case XRIF_COMPRESS_FASTLZ:
-         return xrif_compress_fastlz(handle);
+          return xrif_impl_compress_fastlz( handle );
       case XRIF_COMPRESS_ZLIB:
-         return xrif_compress_zlib(handle);
+          return xrif_impl_compress_zlib( handle );
       case XRIF_COMPRESS_ZSTD:
-         return xrif_compress_zstd(handle);
+          return xrif_impl_compress_zstd( handle );
       default:
          XRIF_ERROR_PRINT("xrif_compress", "unknown compression method");
          return XRIF_ERROR_NOTIMPL;
@@ -1509,7 +1517,7 @@ xrif_error_t xrif_compress( xrif_t handle )
 } //xrif_error_t xrif_compress( xrif_t handle )
 
 // Dispatch decompression based on method
-xrif_error_t xrif_decompress( xrif_t handle )
+xrif_error_t xrif_impl_decompress( xrif_context handle )
 {
    if(handle == NULL)
    {
@@ -1524,17 +1532,17 @@ xrif_error_t xrif_decompress( xrif_t handle )
    switch( method )
    {
       case XRIF_COMPRESS_NONE:
-         return xrif_decompress_none(handle);
+          return xrif_impl_decompress_none( handle );
       case XRIF_COMPRESS_LZ4:
-         return xrif_decompress_lz4(handle);
+          return xrif_impl_decompress_lz4( handle );
       case XRIF_COMPRESS_LZ4HC:
-         return xrif_decompress_lz4hc(handle);
+          return xrif_impl_decompress_lz4hc( handle );
       case XRIF_COMPRESS_FASTLZ:
-         return xrif_decompress_fastlz(handle);
+          return xrif_impl_decompress_fastlz( handle );
       case XRIF_COMPRESS_ZLIB:
-         return xrif_decompress_zlib(handle);
+          return xrif_impl_decompress_zlib( handle );
       case XRIF_COMPRESS_ZSTD:
-         return xrif_decompress_zstd(handle);
+          return xrif_impl_decompress_zstd( handle );
       default:
          XRIF_ERROR_PRINT("xrif_decompress", "unknown compression method");
          return XRIF_ERROR_NOTIMPL;
@@ -1542,9 +1550,9 @@ xrif_error_t xrif_decompress( xrif_t handle )
       
 } //xrif_error_t xrif_decompress( xrif_t handle )
 
-xrif_error_t xrif_compress_none( xrif_t handle )
+xrif_error_t xrif_impl_compress_none( xrif_context handle )
 {
-    size_t       bytes = xrif_min_reordered_size( handle );
+    size_t       bytes = xrif_impl_min_reordered_size( handle );
     xrif_error_t rv    = xrif_validate_codec( handle, bytes, bytes, 0 );
     if( rv != XRIF_NOERROR )
         return rv;
@@ -1554,9 +1562,9 @@ xrif_error_t xrif_compress_none( xrif_t handle )
     return XRIF_NOERROR;
 } //xrif_error_t xrif_compress_none( xrif_t handle )
 
-xrif_error_t xrif_decompress_none( xrif_t handle )
+xrif_error_t xrif_impl_decompress_none( xrif_context handle )
 {
-    size_t       bytes = xrif_min_reordered_size( handle );
+    size_t       bytes = xrif_impl_min_reordered_size( handle );
     xrif_error_t rv    = xrif_validate_codec( handle, bytes, 0, 1 );
     if( rv != XRIF_NOERROR )
         return rv;
@@ -1571,7 +1579,7 @@ xrif_error_t xrif_decompress_none( xrif_t handle )
 //             Performance
 //==========================================================
 
-xrif_error_t xrif_set_calc_performance( xrif_t handle, unsigned char enabled )
+xrif_error_t xrif_impl_set_calc_performance( xrif_context handle, unsigned char enabled )
 {
     if( handle == NULL )
         return XRIF_ERROR_NULLPTR;
@@ -1579,137 +1587,137 @@ xrif_error_t xrif_set_calc_performance( xrif_t handle, unsigned char enabled )
     return XRIF_NOERROR;
 }
 
-unsigned char xrif_calc_performance( xrif_t handle )
+unsigned char xrif_impl_calc_performance( xrif_context handle )
 {
     return handle ? handle->m_calc_performance : 0;
 }
 
-double xrif_compression_ratio( xrif_t handle )
+double xrif_impl_compression_ratio( xrif_context handle )
 {
     return handle ? handle->m_compression_ratio : 0.0;
 }
 
-double xrif_encode_time( xrif_t handle )
+double xrif_impl_encode_time( xrif_context handle )
 {
     return handle ? handle->m_encode_time : 0.0;
 }
 
-double xrif_encode_rate( xrif_t handle )
+double xrif_impl_encode_rate( xrif_context handle )
 {
     return handle ? handle->m_encode_rate : 0.0;
 }
 
-double xrif_difference_time( xrif_t handle )
+double xrif_impl_difference_time( xrif_context handle )
 {
     return handle ? handle->m_difference_time : 0.0;
 }
 
-double xrif_difference_rate( xrif_t handle )
+double xrif_impl_difference_rate( xrif_context handle )
 {
     return handle ? handle->m_difference_rate : 0.0;
 }
 
-double xrif_reorder_time( xrif_t handle )
+double xrif_impl_reorder_time( xrif_context handle )
 {
     return handle ? handle->m_reorder_time : 0.0;
 }
 
-double xrif_reorder_rate( xrif_t handle )
+double xrif_impl_reorder_rate( xrif_context handle )
 {
     return handle ? handle->m_reorder_rate : 0.0;
 }
 
-double xrif_compress_time( xrif_t handle )
+double xrif_impl_compress_time( xrif_context handle )
 {
     return handle ? handle->m_compress_time : 0.0;
 }
 
-double xrif_compress_rate( xrif_t handle )
+double xrif_impl_compress_rate( xrif_context handle )
 {
     return handle ? handle->m_compress_rate : 0.0;
 }
 
-double xrif_decode_time( xrif_t handle )
+double xrif_impl_decode_time( xrif_context handle )
 {
     return handle ? handle->m_decode_time : 0.0;
 }
 
-double xrif_decode_rate( xrif_t handle )
+double xrif_impl_decode_rate( xrif_context handle )
 {
     return handle ? handle->m_decode_rate : 0.0;
 }
 
-double xrif_decompress_time( xrif_t handle )
+double xrif_impl_decompress_time( xrif_context handle )
 {
     return handle ? handle->m_decompress_time : 0.0;
 }
 
-double xrif_decompress_rate( xrif_t handle )
+double xrif_impl_decompress_rate( xrif_context handle )
 {
     return handle ? handle->m_decompress_rate : 0.0;
 }
 
-double xrif_unreorder_time( xrif_t handle )
+double xrif_impl_unreorder_time( xrif_context handle )
 {
     return handle ? handle->m_unreorder_time : 0.0;
 }
 
-double xrif_unreorder_rate( xrif_t handle )
+double xrif_impl_unreorder_rate( xrif_context handle )
 {
     return handle ? handle->m_unreorder_rate : 0.0;
 }
 
-double xrif_undifference_time( xrif_t handle )
+double xrif_impl_undifference_time( xrif_context handle )
 {
     return handle ? handle->m_undifference_time : 0.0;
 }
 
-double xrif_undifference_rate( xrif_t handle )
+double xrif_impl_undifference_rate( xrif_context handle )
 {
     return handle ? handle->m_undifference_rate : 0.0;
 }
 
-struct timespec xrif_ts_difference_start( xrif_t handle )
+struct timespec xrif_impl_ts_difference_start( xrif_context handle )
 {
     return handle ? handle->m_ts_difference_start : (struct timespec){ 0 };
 }
 
-struct timespec xrif_ts_reorder_start( xrif_t handle )
+struct timespec xrif_impl_ts_reorder_start( xrif_context handle )
 {
     return handle ? handle->m_ts_reorder_start : (struct timespec){ 0 };
 }
 
-struct timespec xrif_ts_compress_start( xrif_t handle )
+struct timespec xrif_impl_ts_compress_start( xrif_context handle )
 {
     return handle ? handle->m_ts_compress_start : (struct timespec){ 0 };
 }
 
-struct timespec xrif_ts_compress_done( xrif_t handle )
+struct timespec xrif_impl_ts_compress_done( xrif_context handle )
 {
     return handle ? handle->m_ts_compress_done : (struct timespec){ 0 };
 }
 
-struct timespec xrif_ts_decompress_start( xrif_t handle )
+struct timespec xrif_impl_ts_decompress_start( xrif_context handle )
 {
     return handle ? handle->m_ts_decompress_start : (struct timespec){ 0 };
 }
 
-struct timespec xrif_ts_unreorder_start( xrif_t handle )
+struct timespec xrif_impl_ts_unreorder_start( xrif_context handle )
 {
     return handle ? handle->m_ts_unreorder_start : (struct timespec){ 0 };
 }
 
-struct timespec xrif_ts_undifference_start( xrif_t handle )
+struct timespec xrif_impl_ts_undifference_start( xrif_context handle )
 {
     return handle ? handle->m_ts_undifference_start : (struct timespec){ 0 };
 }
 
-struct timespec xrif_ts_undifference_done( xrif_t handle )
+struct timespec xrif_impl_ts_undifference_done( xrif_context handle )
 {
     return handle ? handle->m_ts_undifference_done : (struct timespec){ 0 };
 }
 
-double xrif_calc_compression_ratio( xrif_t handle )
+double xrif_impl_calc_compression_ratio( xrif_context handle )
 {
     if( handle == NULL || handle->m_raw_size == 0 )
         return 0.0;
@@ -1724,110 +1732,110 @@ static double xrif_elapsed( struct timespec *end, struct timespec *start )
 }
 
 /// A stage can start and finish within a single clock tick.
-static double xrif_rate( xrif_t handle, double seconds )
+static double xrif_rate( xrif_context handle, double seconds )
 {
     if( handle == NULL || seconds <= 0.0 )
         return 0.0;
     return (double)handle->m_raw_size / seconds;
 }
 
-double xrif_calc_encode_time( xrif_t handle )
+double xrif_impl_calc_encode_time( xrif_context handle )
 {
     if( handle == NULL )
         return 0.0;
     return xrif_elapsed( &handle->m_ts_compress_done, &handle->m_ts_difference_start );
 }
 
-double xrif_calc_encode_rate( xrif_t handle )
+double xrif_impl_calc_encode_rate( xrif_context handle )
 {
-    return xrif_rate( handle, xrif_calc_encode_time( handle ) );
+    return xrif_rate( handle, xrif_impl_calc_encode_time( handle ) );
 }
 
-double xrif_calc_difference_time( xrif_t handle )
+double xrif_impl_calc_difference_time( xrif_context handle )
 {
     if( handle == NULL )
         return 0.0;
     return xrif_elapsed( &handle->m_ts_reorder_start, &handle->m_ts_difference_start );
 }
 
-double xrif_calc_difference_rate( xrif_t handle )
+double xrif_impl_calc_difference_rate( xrif_context handle )
 {
-    return xrif_rate( handle, xrif_calc_difference_time( handle ) );
+    return xrif_rate( handle, xrif_impl_calc_difference_time( handle ) );
 }
 
-double xrif_calc_reorder_time( xrif_t handle )
+double xrif_impl_calc_reorder_time( xrif_context handle )
 {
     if( handle == NULL )
         return 0.0;
     return xrif_elapsed( &handle->m_ts_compress_start, &handle->m_ts_reorder_start );
 }
 
-double xrif_calc_reorder_rate( xrif_t handle )
+double xrif_impl_calc_reorder_rate( xrif_context handle )
 {
-    return xrif_rate( handle, xrif_calc_reorder_time( handle ) );
+    return xrif_rate( handle, xrif_impl_calc_reorder_time( handle ) );
 }
 
-double xrif_calc_compress_time( xrif_t handle )
+double xrif_impl_calc_compress_time( xrif_context handle )
 {
     if( handle == NULL )
         return 0.0;
     return xrif_elapsed( &handle->m_ts_compress_done, &handle->m_ts_compress_start );
 }
 
-double xrif_calc_compress_rate( xrif_t handle )
+double xrif_impl_calc_compress_rate( xrif_context handle )
 {
-    return xrif_rate( handle, xrif_calc_compress_time( handle ) );
+    return xrif_rate( handle, xrif_impl_calc_compress_time( handle ) );
 }
 
-double xrif_calc_decode_time( xrif_t handle )
+double xrif_impl_calc_decode_time( xrif_context handle )
 {
     if( handle == NULL )
         return 0.0;
     return xrif_elapsed( &handle->m_ts_undifference_done, &handle->m_ts_decompress_start );
 }
 
-double xrif_calc_decode_rate( xrif_t handle )
+double xrif_impl_calc_decode_rate( xrif_context handle )
 {
-    return xrif_rate( handle, xrif_calc_decode_time( handle ) );
+    return xrif_rate( handle, xrif_impl_calc_decode_time( handle ) );
 }
 
-double xrif_calc_undifference_time( xrif_t handle )
+double xrif_impl_calc_undifference_time( xrif_context handle )
 {
     if( handle == NULL )
         return 0.0;
     return xrif_elapsed( &handle->m_ts_undifference_done, &handle->m_ts_undifference_start );
 }
 
-double xrif_calc_undifference_rate( xrif_t handle )
+double xrif_impl_calc_undifference_rate( xrif_context handle )
 {
-    return xrif_rate( handle, xrif_calc_undifference_time( handle ) );
+    return xrif_rate( handle, xrif_impl_calc_undifference_time( handle ) );
 }
 
-double xrif_calc_unreorder_time( xrif_t handle )
+double xrif_impl_calc_unreorder_time( xrif_context handle )
 {
     if( handle == NULL )
         return 0.0;
     return xrif_elapsed( &handle->m_ts_undifference_start, &handle->m_ts_unreorder_start );
 }
 
-double xrif_calc_unreorder_rate( xrif_t handle )
+double xrif_impl_calc_unreorder_rate( xrif_context handle )
 {
-    return xrif_rate( handle, xrif_calc_unreorder_time( handle ) );
+    return xrif_rate( handle, xrif_impl_calc_unreorder_time( handle ) );
 }
 
-double xrif_calc_decompress_time( xrif_t handle )
+double xrif_impl_calc_decompress_time( xrif_context handle )
 {
     if( handle == NULL )
         return 0.0;
     return xrif_elapsed( &handle->m_ts_unreorder_start, &handle->m_ts_decompress_start );
 }
 
-double xrif_calc_decompress_rate( xrif_t handle )
+double xrif_impl_calc_decompress_rate( xrif_context handle )
 {
-    return xrif_rate( handle, xrif_calc_decompress_time( handle ) );
+    return xrif_rate( handle, xrif_impl_calc_decompress_time( handle ) );
 }
 
-size_t xrif_typesize( xrif_int_t type_code)
+XRIF_EXPORT size_t xrif_typesize( xrif_int_t type_code )
 {
    switch( type_code )
    {
@@ -1862,9 +1870,7 @@ size_t xrif_typesize( xrif_int_t type_code)
    }
 }
 
-double xrif_ts_difference( struct timespec * ts1,
-                           struct timespec * ts0
-                         )
+XRIF_EXPORT double xrif_ts_difference( struct timespec *ts1, struct timespec *ts0 )
 {
     if( ts1 == NULL || ts0 == NULL || ts1->tv_nsec < 0 || ts1->tv_nsec >= 1000000000L || ts0->tv_nsec < 0 ||
         ts0->tv_nsec >= 1000000000L )
@@ -1874,7 +1880,7 @@ double xrif_ts_difference( struct timespec * ts1,
     return ( (double)ts1->tv_sec - (double)ts0->tv_sec ) + ( (double)ts1->tv_nsec - (double)ts0->tv_nsec ) / 1e9;
 }
 
-const char * xrif_difference_method_string( int diff_method )
+XRIF_EXPORT const char *xrif_difference_method_string( int diff_method )
 {
    switch(diff_method)
    {
@@ -1889,7 +1895,7 @@ const char * xrif_difference_method_string( int diff_method )
    }
 }
 
-const char * xrif_reorder_method_string( int reorder_method )
+XRIF_EXPORT const char *xrif_reorder_method_string( int reorder_method )
 {
    switch(reorder_method)
    {
@@ -1906,7 +1912,7 @@ const char * xrif_reorder_method_string( int reorder_method )
    }
 }
 
-const char * xrif_compress_method_string( int compress_method )
+XRIF_EXPORT const char *xrif_compress_method_string( int compress_method )
 {
    switch(compress_method)
    {

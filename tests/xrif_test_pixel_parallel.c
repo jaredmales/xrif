@@ -2,7 +2,8 @@
  * \brief Independent-reference regressions for serial and parallel pixel differencing.
  */
 
-#include "../src/xrif.h"
+/* Private fixtures exercise deliberately invalid state and allocation boundaries. */
+#include "../src/xrif_internal.h"
 #include <check.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -14,22 +15,22 @@
 
 /// \cond
 /// Typed implementation symbols are linked from production code but are not public-header declarations.
-extern xrif_error_t xrif_difference_pixel0_sint8( xrif_t handle );
-extern xrif_error_t xrif_difference_pixel0_sint16( xrif_t handle );
-extern xrif_error_t xrif_difference_pixel0_sint32( xrif_t handle );
-extern xrif_error_t xrif_difference_pixel0_sint64( xrif_t handle );
-extern xrif_error_t xrif_undifference_pixel0_sint8( xrif_t handle );
-extern xrif_error_t xrif_undifference_pixel0_sint16( xrif_t handle );
-extern xrif_error_t xrif_undifference_pixel0_sint32( xrif_t handle );
-extern xrif_error_t xrif_undifference_pixel0_sint64( xrif_t handle );
-extern xrif_error_t xrif_difference_pixelL_sint8( xrif_t handle );
-extern xrif_error_t xrif_difference_pixelL_sint16( xrif_t handle );
-extern xrif_error_t xrif_difference_pixelL_sint32( xrif_t handle );
-extern xrif_error_t xrif_difference_pixelL_sint64( xrif_t handle );
-extern xrif_error_t xrif_undifference_pixelL_sint8( xrif_t handle );
-extern xrif_error_t xrif_undifference_pixelL_sint16( xrif_t handle );
-extern xrif_error_t xrif_undifference_pixelL_sint32( xrif_t handle );
-extern xrif_error_t xrif_undifference_pixelL_sint64( xrif_t handle );
+extern xrif_error_t xrif_difference_pixel0_sint8( xrif_context handle );
+extern xrif_error_t xrif_difference_pixel0_sint16( xrif_context handle );
+extern xrif_error_t xrif_difference_pixel0_sint32( xrif_context handle );
+extern xrif_error_t xrif_difference_pixel0_sint64( xrif_context handle );
+extern xrif_error_t xrif_undifference_pixel0_sint8( xrif_context handle );
+extern xrif_error_t xrif_undifference_pixel0_sint16( xrif_context handle );
+extern xrif_error_t xrif_undifference_pixel0_sint32( xrif_context handle );
+extern xrif_error_t xrif_undifference_pixel0_sint64( xrif_context handle );
+extern xrif_error_t xrif_difference_pixelL_sint8( xrif_context handle );
+extern xrif_error_t xrif_difference_pixelL_sint16( xrif_context handle );
+extern xrif_error_t xrif_difference_pixelL_sint32( xrif_context handle );
+extern xrif_error_t xrif_difference_pixelL_sint64( xrif_context handle );
+extern xrif_error_t xrif_undifference_pixelL_sint8( xrif_context handle );
+extern xrif_error_t xrif_undifference_pixelL_sint16( xrif_context handle );
+extern xrif_error_t xrif_undifference_pixelL_sint32( xrif_context handle );
+extern xrif_error_t xrif_undifference_pixelL_sint64( xrif_context handle );
 
 /// Include narrow planes, row crossings, plane boundaries, and uneven worker partitions.
 typedef struct
@@ -58,22 +59,22 @@ static const int   types[]                             = { XRIF_TYPECODE_INT8,
                                                            XRIF_TYPECODE_INT64,
                                                            XRIF_TYPECODE_UINT64 };
 static const int   methods[]                           = { XRIF_DIFFERENCE_PIXEL0, XRIF_DIFFERENCE_PIXELL };
-static xrif_error_t ( *const forward[2][4] )( xrif_t ) = { { xrif_difference_pixel0_sint8,
-                                                             xrif_difference_pixel0_sint16,
-                                                             xrif_difference_pixel0_sint32,
-                                                             xrif_difference_pixel0_sint64 },
-                                                           { xrif_difference_pixelL_sint8,
-                                                             xrif_difference_pixelL_sint16,
-                                                             xrif_difference_pixelL_sint32,
-                                                             xrif_difference_pixelL_sint64 } };
-static xrif_error_t ( *const inverse[2][4] )( xrif_t ) = { { xrif_undifference_pixel0_sint8,
-                                                             xrif_undifference_pixel0_sint16,
-                                                             xrif_undifference_pixel0_sint32,
-                                                             xrif_undifference_pixel0_sint64 },
-                                                           { xrif_undifference_pixelL_sint8,
-                                                             xrif_undifference_pixelL_sint16,
-                                                             xrif_undifference_pixelL_sint32,
-                                                             xrif_undifference_pixelL_sint64 } };
+static xrif_error_t ( *const forward[2][4] )( xrif_context ) = { { xrif_difference_pixel0_sint8,
+                                                                   xrif_difference_pixel0_sint16,
+                                                                   xrif_difference_pixel0_sint32,
+                                                                   xrif_difference_pixel0_sint64 },
+                                                                 { xrif_difference_pixelL_sint8,
+                                                                   xrif_difference_pixelL_sint16,
+                                                                   xrif_difference_pixelL_sint32,
+                                                                   xrif_difference_pixelL_sint64 } };
+static xrif_error_t ( *const inverse[2][4] )( xrif_context ) = { { xrif_undifference_pixel0_sint8,
+                                                                   xrif_undifference_pixel0_sint16,
+                                                                   xrif_undifference_pixel0_sint32,
+                                                                   xrif_undifference_pixel0_sint64 },
+                                                                 { xrif_undifference_pixelL_sint8,
+                                                                   xrif_undifference_pixelL_sint16,
+                                                                   xrif_undifference_pixelL_sint32,
+                                                                   xrif_undifference_pixelL_sint64 } };
 
 /// Verify the actual team size so a serialized runtime cannot silently pass parallel coverage.
 static void workers( int requested )
@@ -153,26 +154,27 @@ static void reference( char *original, char *encoded, const shape *s, int type, 
 }
 
 /// Construct a configured handle; tests choose exact storage or the production allocator explicitly.
-static xrif_t make_handle( const shape *s, int type, int method )
+static xrif_context make_handle( const shape *s, int type, int method )
 {
-    xrif_t h;
-    ck_assert_int_eq( xrif_new( &h ), XRIF_NOERROR );
+    xrif_context h;
+    ck_assert_int_eq( xrif_impl_new( &h ), XRIF_NOERROR );
     h->m_calc_performance = 0;
-    ck_assert_int_eq( xrif_set_size( h, s->m_width, s->m_height, s->m_depth, s->m_frames, types[type] ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_configure( h, methods[method], XRIF_REORDER_NONE, XRIF_COMPRESS_NONE ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_set_size( h, s->m_width, s->m_height, s->m_depth, s->m_frames, types[type] ),
+                      XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_configure( h, methods[method], XRIF_REORDER_NONE, XRIF_COMPRESS_NONE ), XRIF_NOERROR );
     return h;
 }
 
 /// Exercise each exported typed function and both dispatcher layers.
-static xrif_error_t transform( xrif_t h, int type, int method, int path, int undo )
+static xrif_error_t transform( xrif_context h, int type, int method, int path, int undo )
 {
     if( path == 0 )
         return undo ? inverse[method][type / 2]( h ) : forward[method][type / 2]( h );
     if( path == 2 )
-        return undo ? xrif_undifference( h ) : xrif_difference( h );
+        return undo ? xrif_impl_undifference( h ) : xrif_impl_difference( h );
     if( method == 0 )
-        return undo ? xrif_undifference_pixel0( h ) : xrif_difference_pixel0( h );
-    return undo ? xrif_undifference_pixelL( h ) : xrif_difference_pixelL( h );
+        return undo ? xrif_impl_undifference_pixel0( h ) : xrif_impl_difference_pixel0( h );
+    return undo ? xrif_impl_undifference_pixelL( h ) : xrif_impl_difference_pixelL( h );
 }
 
 /// Report which shape/type/direction failed instead of relying only on a round-trip comparison.
@@ -216,7 +218,7 @@ START_TEST( independent_directions )
         workers( threads );
         for( size_t si = 0; si < sizeof( shapes ) / sizeof( shapes[0] ); ++si )
         {
-            xrif_t h        = make_handle( &shapes[si], type, method );
+            xrif_context h        = make_handle( &shapes[si], type, method );
             size_t bytes    = h->m_raw_size;
             size_t guard    = si % 2 ? 16 : 0; /* Alternate exact allocations and writable canary tails. */
             char  *raw      = malloc( bytes + guard );
@@ -251,7 +253,7 @@ START_TEST( independent_directions )
                     ck_assert( h->m_raw_buffer_size == bytes && !h->m_own_raw );
                 }
             }
-            ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
+            ck_assert_int_eq( xrif_impl_delete( h ), XRIF_NOERROR );
             free( encoded );
             free( original );
             free( raw );
@@ -267,7 +269,7 @@ START_TEST( pipeline_modes )
     int on_raw = _i % 2;
     workers( 4 );
     const shape s        = { 19, 7, 2, 3 };
-    xrif_t      h        = make_handle( &s, type, 0 );
+    xrif_context h        = make_handle( &s, type, 0 );
     h->m_compress_on_raw = on_raw;
     size_t bytes         = h->m_raw_size;
     char  *original      = malloc( bytes );
@@ -278,8 +280,8 @@ START_TEST( pipeline_modes )
     const int codecs[] = { XRIF_COMPRESS_NONE, XRIF_COMPRESS_LZ4 };
     for( size_t ci = 0; ci < sizeof( codecs ) / sizeof( codecs[0] ); ++ci )
     {
-        ck_assert_int_eq( xrif_set_compress_method( h, codecs[ci] ), XRIF_NOERROR );
-        ck_assert_int_eq( xrif_allocate( h ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_impl_set_compress_method( h, codecs[ci] ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_impl_allocate( h ), XRIF_NOERROR );
         char  *serial_payload = NULL;
         size_t serial_size    = 0;
         for( int encoding = 0; encoding < 2; ++encoding )
@@ -287,7 +289,7 @@ START_TEST( pipeline_modes )
             {
                 memcpy( h->m_raw_buffer, original, bytes );
                 h->m_omp_parallel = encoding;
-                ck_assert_int_eq( xrif_encode( h ), XRIF_NOERROR );
+                ck_assert_int_eq( xrif_impl_encode( h ), XRIF_NOERROR );
                 char *source = on_raw ? h->m_raw_buffer : h->m_compressed_buffer;
                 if( !serial_payload )
                 {
@@ -306,12 +308,12 @@ START_TEST( pipeline_modes )
                 if( !on_raw )
                     memset( h->m_raw_buffer, 0x5a, bytes );
                 h->m_omp_parallel = decoding;
-                ck_assert_int_eq( xrif_decode( h ), XRIF_NOERROR );
+                ck_assert_int_eq( xrif_impl_decode( h ), XRIF_NOERROR );
                 ck_assert_int_eq( memcmp( h->m_raw_buffer, original, bytes ), 0 );
             }
         free( serial_payload );
     }
-    ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_delete( h ), XRIF_NOERROR );
     free( encoded );
     free( original );
 }
@@ -326,7 +328,7 @@ START_TEST( parallel_preflight )
     for( int path = 0; path < 3; ++path )
         for( int undo = 0; undo < 2; ++undo )
         {
-            xrif_t h          = make_handle( &s, type, 0 );
+            xrif_context h    = make_handle( &s, type, 0 );
             h->m_omp_parallel = 1;
             size_t capacity   = h->m_raw_size - 1;
             char  *raw        = malloc( capacity );
@@ -343,7 +345,7 @@ START_TEST( parallel_preflight )
             h->m_raw_buffer_size = h->m_raw_size;
             ck_assert_int_eq( transform( h, type, 0, path, undo ), XRIF_ERROR_NOT_SETUP );
             ck_assert_int_eq( transform( NULL, type, 0, path, undo ), XRIF_ERROR_NULLPTR );
-            ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
+            ck_assert_int_eq( xrif_impl_delete( h ), XRIF_NOERROR );
             free( raw );
         }
 }
@@ -354,8 +356,8 @@ START_TEST( repeated_planes )
 {
     workers( 4 );
     const shape s = { 4096, 1, _i ? 3 : 1, _i ? 2 : 1 };
-    xrif_t      h = make_handle( &s, 2, 0 );
-    ck_assert_int_eq( xrif_allocate_raw( h ), XRIF_NOERROR );
+    xrif_context h = make_handle( &s, 2, 0 );
+    ck_assert_int_eq( xrif_impl_allocate_raw( h ), XRIF_NOERROR );
     size_t bytes    = h->m_raw_size;
     char  *original = malloc( bytes );
     char  *encoded  = malloc( bytes );
@@ -366,15 +368,15 @@ START_TEST( repeated_planes )
     for( int trial = 0; trial < 100; ++trial )
     {
         memcpy( h->m_raw_buffer, original, bytes );
-        ck_assert_int_eq( xrif_difference_pixel0( h ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_impl_difference_pixel0( h ), XRIF_NOERROR );
         ck_assert_int_eq( memcmp( h->m_raw_buffer, encoded, bytes ), 0 );
-        ck_assert_int_eq( xrif_undifference_pixel0( h ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_impl_undifference_pixel0( h ), XRIF_NOERROR );
         ck_assert_int_eq( memcmp( h->m_raw_buffer, original, bytes ), 0 );
         memcpy( h->m_raw_buffer, encoded, bytes );
-        ck_assert_int_eq( xrif_undifference_pixel0( h ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_impl_undifference_pixel0( h ), XRIF_NOERROR );
         ck_assert_int_eq( memcmp( h->m_raw_buffer, original, bytes ), 0 );
     }
-    ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_delete( h ), XRIF_NOERROR );
     free( encoded );
     free( original );
 }

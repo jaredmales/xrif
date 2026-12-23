@@ -451,232 +451,51 @@ typedef uint32_t xrif_dimension_t;
 /// complex float  \ingroup typecodes
 #define XRIF_TYPECODE_COMPLEX_FLOAT  (11) 
 /// complex double \ingroup typecodes
-#define XRIF_TYPECODE_COMPLEX_DOUBLE (12) 
+#define XRIF_TYPECODE_COMPLEX_DOUBLE ( 12 )
 
+/// An ID is zero, stale, malformed or outside this instance's registry. \ingroup error_codes
+#define XRIF_ERROR_INVALID_HANDLE ( -130 )
+/// Another operation holds incompatible access. No work was started. \ingroup error_codes
+#define XRIF_ERROR_BUSY ( -135 )
+/// No handle slot is available in this instance. \ingroup error_codes
+#define XRIF_ERROR_HANDLE_LIMIT ( -140 )
 
+/// Opaque ID local to the loaded XRIF library. Obtain it from \ref xrif_new.
+/** Copies refer to the same object and do not extend its lifetime. Never persist an ID
+ * or pass it to another copy of the library. A successful delete invalidates all copies.
+ *
+ * \anchor xrif_access_rules
+ * \par Access rules for all handle calls
+ * Getters, size calculations, live measurements and header writers can share access.
+ * All other operations require exclusive access to the handle. On a conflict the call
+ * is rejected immediately, without changing the handle or writing to output buffers.
+ * Independent handles can run concurrently.
+ *
+ * Status results and signed getters that report errors return XRIF_ERROR_INVALID_HANDLE
+ * for an invalid ID and XRIF_ERROR_BUSY for conflicting access. Other queries return
+ * zero, a zero timestamp or NULL as appropriate. These results may also be valid data.
+ * A borrowed buffer or codec pointer is protected only during the getter. Coordinate
+ * all subsequent use with changes to the object, including reset and deletion. Never
+ * change codec settings through a borrowed pointer. Synchronize shared external buffers
+ * even when they are attached to different handles.
+ * \ingroup xrif_types
+ */
+typedef uint64_t xrif_t;
 
+/// Reserved invalid ID for initialization and comparison. \ingroup xrif_types
+#define XRIF_NULL_HANDLE UINT64_C( 0 )
 
-/// The xrif library configuration structure, organizing various parameters used by the functions.
-/** This structure provides for setup and management of memory allocation, though externally allocated
-  * buffers can be used when desired.
-  *
-  * Options related to compression level and speed for the supported compressors are also provided.
-  * 
-  * It is intended that this structure be interacted with via the xrif_t typedef, which is a pointer
-  * to xrif_handle. Values of this structure should generally be changed by one of the xrif_set_*() functions,
-  * to allow for error checking and consistency.  Unless you know what you're doing, of course.
-  * 
-  * \todo need xrif_set_XXXX function unit tests
-  * 
-  * \todo LZ4 has a max input size, need to check this
-  * 
-  * \ingroup xrif_hacking
-  */ 
-typedef struct
-{
-   /** \name Data Dimensions
-     * @{
-     */
-   
-   xrif_dimension_t m_width;     ///< The width of a single image, in pixels
-   xrif_dimension_t m_height;    ///< The height of a single image, in pixels
-   xrif_dimension_t m_depth;     ///< The depth of a single image, in pixels
-   xrif_dimension_t m_frames;    ///< The number of frames in the stream
-   
-   xrif_int_t  m_type_code;  ///< The code specifying the data type of the pixels
-   
-   size_t m_data_size;     ///< The size of the pixels, bytes.  This corresponds to `sizeof(type)`.
-
-   size_t m_raw_size;         ///< Size of the stream before compression.  Set dynamically by xrif_set_size or from header.
-
-   /// Payload length in bytes, set by compression, header parsing or \ref xrif_set_compressed_size.
-   /** Before decoding, the caller must have read this many bytes into the selected source.
-     * This is not allocation capacity; see \ref xrif_decoder_buffers.
-     */
-   size_t m_compressed_size;
-
-   ///@}
-
-   /** \name xrif sequence configuration 
-     * @{
-     */
-   
-   xrif_int_t m_difference_method; ///< The difference method to use.
-   
-   xrif_int_t m_reorder_method;   ///< The method to use for bit reordering.
-   
-   xrif_int_t m_compress_method; ///< The compression method used.
-   
-   xrif_int_t m_compress_direction; ///< The compression direction.
-
-   ///@}
-   
-   /** \name LZ4 configuration 
-     * @{
-     */
-   
-   xrif_int_t m_lz4_acceleration; ///< LZ4 acceleration parameter, >=1, higher is faster with less comporession.  Default is 1.
-   
-   ///@}
-   
-   /** \name LZ4 HC configuration 
-     * @{
-     */
-   
-   xrif_int_t m_lz4hc_level; ///< LZ4 HC compression level.  1 <= clevel <= 12.  Default is 9.
-
-   ///@}
-
-   /** \name FastLZ configuration 
-     * @{
-     */
-      
-   xrif_int_t m_fastlz_level; ///< FastLZ compression level. 
-                       /**< According to the docs, 1 = faster, lower compression,  2 = slower, better compression.  
-                         *  No other valid values.  xrif default is 2, which seems to be faster for large image cubes.
-                         */
-
-   ///@}
-                     
-   /** \name zlib configuration 
-     * @{
-     */
-
-   z_stream *m_zlib_stream; ///< zlib stream structure, holds the compression/decompression configuration
-                            /**< Is allocated and configured when the compression method is set to zlib.
-                         */
-
-   xrif_int_t m_zlib_level; ///< zlib compression level
-                            /**< Valid values 0 to 9.  0 is no compression.  1 is fastest, 9 highest compression.
-                              * The default level is XRIF_ZLIB_LEVEL_DEFAULT; Z_RLE is the default strategy.
-                              */
-
-   xrif_int_t m_zlib_strategy; ///< zlib compression strategy.
-                               /**< Possible values
-                                 * - Z_DEFAULT_STRATEGY = 0
-                                 * - Z_FILTERED  = 1
-                                 * - Z_HUFFMAN_ONLY = 2
-                                 * - Z_RLE = 3
-                                 * - Z_FIXED = 4
-                                 * 
-                                 * Z_RLE is the default, set by XRIF_ZLIB_DEFAULT_STRATEGY.
-                                 */
-   ///@}
-
-   /** \name zstd configuration 
-     * @{
-     */
-
-   ZSTD_CCtx * m_zstd_cctx; ///< zstd compression context.  
-
-   ZSTD_DCtx * m_zstd_dctx; ///< zstd decompression context.
-
-   xrif_int_t m_zstd_level; ///< zstd compression level.  Positive values can only go to +22. This can be negative down to -131072.  
-
-   ///@}
-
-   /** \name OpenMP Configuration
-     * @{
-     */
-   
-   xrif_int_t m_omp_parallel;   ///< Flag controlling whether OMP parallelization is used to speed up xrif processing.  
-                                /**< This has no effect if XRIF_NO_OMP is defined at compile time, 
-                                  *   which completely removes OMP code. Default is 0.
-                                  */
-
-   xrif_int_t m_omp_numthreads; ///< Stored thread count, default 1. Current loops use the OpenMP runtime's team size.
-
-   ///@}
-   
-   /** \name Working Memory
-     * @{
-     */
-
-   unsigned char m_compress_on_raw; ///< Select raw storage for compressed bytes when true; default true.
-
-   unsigned char m_own_raw; ///< True when the handle owns and releases the raw buffer.
-   char *m_raw_buffer;      ///< Image storage; also the compressed source/destination when m_compress_on_raw is true.
-   /// Accessible raw allocation capacity in bytes, not payload length.
-   /** Full encode/decode requires at least m_raw_size bytes. Compression on raw also requires the
-     * configured codec's bound when encoding, or m_compressed_size bytes when decoding. Allocation
-     * uses \ref xrif_min_raw_size; see \ref xrif_decoder_buffers.
-     */
-   size_t m_raw_buffer_size;
-
-   unsigned char m_own_reordered;    ///< True when the handle owns and releases the reordered buffer.
-   char         *m_reordered_buffer; ///< Reordered representation, including method padding; decompression destination.
-   /// Accessible allocation capacity in bytes; at least \ref xrif_min_reordered_size, including padding.
-   size_t m_reordered_buffer_size;
-
-   unsigned char m_own_compressed;    ///< True when the handle owns and releases the separate compressed buffer.
-   char         *m_compressed_buffer; ///< Compressed storage used when m_compress_on_raw is false.
-   /// Accessible compressed allocation capacity in bytes, not payload length.
-   /** Encoding requires the configured codec's \ref xrif_min_compressed_size bound; decoding requires
-     * m_compressed_size readable payload bytes. This buffer is unused when m_compress_on_raw is true;
-     * see \ref xrif_decoder_buffers.
-     */
-   size_t m_compressed_buffer_size;
-   ///@}
-
-   /** \name Performance Measurements
-     * @{ 
-     */
-   unsigned char m_calc_performance; ///< Cache successful encode and decode measurements. Default is true.
-
-   double m_compression_ratio; ///< The compression ratio, calculated as output-size/input-size
-   double m_encode_time;  ///< Time in seconds taken to encode the data
-   double m_encode_rate; ///< Rate at which the data was encoded in bytes per second
-   double m_difference_time; ///< Time in seconds taken to difference the data
-   double m_difference_rate;  ///< Rate at which the data was differenced in bytes per second
-   double m_reorder_time; ///< Time in seconds taken to reorder the data
-   double m_reorder_rate; ///< Rate at which the data was reordered in bytes per second
-   double m_compress_time; ///< Time in seconds taken to compress the data
-   double m_compress_rate; ///< Rate at which the data was compressed in bytes per second
-   
-   struct timespec m_ts_difference_start; ///< Timespec used to mark the beginning of differencing, which is also the beginning of encoding
-   struct timespec m_ts_reorder_start; ///< Timespec used to mark the beginning of reordering, which is the end of differencing
-   struct timespec m_ts_compress_start; ///< Timespec used to mark the beginning of compression, which is the end of reordering
-   struct timespec m_ts_compress_done; ///< Timespec used to mark the end of compression and encoding
-   
-   struct timespec m_ts_decompress_start; ///< Timespec used to mark the beginning of decompression, which is also the beginning of decoding
-   struct timespec m_ts_unreorder_start; ///< Timespec used to mark the beginning of unreordering, which is the end of decompression
-   struct timespec m_ts_undifference_start; ///< Timespec used to mark the beginning of undifferencing, which is the end of unreordering
-   struct timespec m_ts_undifference_done; ///< Timespec used to mark the end of undifferencing and decoding
-
-   double m_decode_time;       ///< Total seconds for the last measured decode.
-   double m_decode_rate;       ///< Decoding rate in raw bytes per second.
-   double m_decompress_time;   ///< Seconds spent decompressing during the last measured decode.
-   double m_decompress_rate;   ///< Decompression rate in raw bytes per second.
-   double m_unreorder_time;    ///< Seconds spent unreordering during the last measured decode.
-   double m_unreorder_rate;    ///< Unreordering rate in raw bytes per second.
-   double m_undifference_time; ///< Seconds spent undifferencing during the last measured decode.
-   double m_undifference_rate; ///< Undifferencing rate in raw bytes per second.
-
-   ///@}
-   
-} xrif_handle;
-
-/// The xrif handle pointer type.  This provides the main interface to the xrif library.
-/** \ingroup xrif_types
-  */
-typedef xrif_handle* xrif_t;
-
-//==========================================================
-//             Initialization and Configuring
-//==========================================================
-
-/// Allocate a handle and initialize it.
-/** The argument is a pointer to \ref xrif_t, making it the address of an `xrif_handle` pointer.
-  * 
-  * \returns \ref XRIF_ERROR_NULLPTR if a null pointer is passed
-  * \returns \ref XRIF_ERROR_MALLOC on an allocation error, with `*handle_ptr` set to NULL
-  * \returns \ref XRIF_NOERROR on success
-  * 
-  * \see xrif_reset, xrif_delete
-  * 
-  * \ingroup xrif_init
-  */
-xrif_error_t xrif_new(xrif_t * handle_ptr /**< [out] a pointer to an xrif handle. */);
+/// Create a new handle with default settings.
+/** \test Private initialization checks cover \ref tests_initialize_handle_noerror "default values"
+ * and \ref tests_initialize_handle_nullptr "missing storage".
+ *
+ * No startup call is required. Do not overwrite the only copy of a live ID.
+ * \returns XRIF_NOERROR on success, XRIF_ERROR_NULLPTR for a null output pointer,
+ * XRIF_ERROR_HANDLE_LIMIT if all slots are in use or XRIF_ERROR_MALLOC on allocation failure.
+ * \see xrif_reset, xrif_delete
+ * \ingroup xrif_init
+ */
+xrif_error_t xrif_new( xrif_t *handle_ptr /**< [out] Writable ID storage. Set to XRIF_NULL_HANDLE on failure. */ );
 
 /// Set the basic parameters of an xrif handle
 /** Validates geometry independently of codecs. Buffer allocation/attachment can still fail
@@ -684,7 +503,7 @@ xrif_error_t xrif_new(xrif_t * handle_ptr /**< [out] a pointer to an xrif handle
   * both uint64_t and size_t. Failure preserves metadata and storage; success does not resize
   * existing buffers, whose capacities are checked again before processing.
   *
-  * \returns \ref XRIF_ERROR_NULLPTR if `handle` is a NULL pointer
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_INVALID_SIZE if an axis is zero or a pixel/byte product exceeds UINT64_MAX or SIZE_MAX.
   * \returns \ref XRIF_ERROR_INVALID_TYPE if `c` specifies an invalid type code
   * \returns \ref XRIF_NOERROR on success
@@ -703,7 +522,7 @@ xrif_error_t xrif_set_size( xrif_t handle,      ///< [in/out] the xrif handle to
 /** Sets the difference_method, reorder_method, and compress_method members of handle.
   * The three setters run in order; an error does not roll back successful changes to the other methods.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if `handle` is a NULL pointer
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_BADARG if any method is invalid. Invalid difference/reorder methods fall back to
   * their defaults; an invalid compression method retains its previous configuration.
   * \returns \ref XRIF_ERROR_NOTIMPL if the compression codec is disabled in this build.
@@ -725,7 +544,7 @@ xrif_error_t xrif_configure( xrif_t handle,            ///< [in/out] the xrif ha
   * some buffers replaced, but ownership remains valid and the handle can be reset/deleted.
   * \returns \ref XRIF_ERROR_INVALID_SIZE for overflow or an unsupported method extent
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if \p handle is a null pointer
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_NOT_SETUP if the handle has not been configured
   * \returns \ref XRIF_ERROR_MALLOC on an error from `malloc`
   * \returns \ref XRIF_NOERROR on success. 
@@ -734,59 +553,30 @@ xrif_error_t xrif_configure( xrif_t handle,            ///< [in/out] the xrif ha
   */
 xrif_error_t xrif_allocate( xrif_t handle   /**< [in/out] the xrif object to be allocated */);
 
+/// Release owned storage and restore defaults while keeping the same ID.
+/** \returns XRIF_NOERROR on success, XRIF_ERROR_INVALID_HANDLE for an invalid ID,
+ * XRIF_ERROR_BUSY during another call, or a backend error during cleanup.
+ * \ingroup xrif_init
+ */
+xrif_error_t xrif_reset( xrif_t handle /**< [in/out] Live ID. */ );
 
-/// Reset a handle, restoring it to the initialized state. De-allocates owned pointers and re-initializes.
-/** Free()s the raw and reordered buffers (if owned by this handle) and 
-  * calls xrif_initialize_handle().  All defaults will be set.
-  *
-  * \returns \ref XRIF_ERROR_NULLPTR if \p handle is a null pointer
-  * \returns \ref XRIF_NOERROR on success. 
-  * 
-  * \see xrif_new, xrif_delete
-  * 
-  * \ingroup xrif_init
-  */
-xrif_error_t xrif_reset( xrif_t handle /**< [in/out] the xrif handle */);
-
-/// Deallocate a handle, including any memory that it owns.
-/**
-  * \returns \ref XRIF_ERROR_NULLPTR if a null pointer is passed
-  * \returns \ref XRIF_NOERROR on success
-  * 
-  * \see xrif_new, xrif_reset
-  * 
-  * \ingroup xrif_init
-  */ 
-xrif_error_t xrif_delete(xrif_t handle /**< [in] an xrif handle which has been initialized with xrif_new */);
-
-/// Initialize an xrif handle object.
-/** Sets all values to defaults, and ensures that 
-  * calls to allocate functions or xrif_reset_handle
-  * will safely succeed.
-  *
-  * In general this should not be called independently, rather you should use
-  * xrif_new.  If you do, this function must only be called on an xrif handle which does
-  * not already have memory allocated -- otherwise memory leaks will occur! 
-  * 
-  * \returns \ref XRIF_ERROR_NULLPTR if handle is NULL.
-  * \returns \ref XRIF_NOERROR on success
-  * 
-  * \test Verify handle initialization. \ref tests_initialize_handle_noerror "[test doc]"
-  * \test Verify xrif_initialize_handle returns error on NULL pointer. \ref tests_initialize_handle_nullptr "[test doc]"
-  * 
-  * \ingroup xrif_init_fine
-  */ 
-xrif_error_t xrif_initialize_handle( xrif_t handle /**< [out] the xrif handle to initialize */);
+/// Invalidate all copies of an ID and synchronously release owned resources.
+/** \returns XRIF_NOERROR on success, XRIF_ERROR_INVALID_HANDLE for an invalid ID or
+ * XRIF_ERROR_BUSY if another call is active. A busy handle remains live. If backend
+ * cleanup reports an error after invalidation, the ID still remains invalid.
+ * \ingroup xrif_init
+ */
+xrif_error_t xrif_delete( xrif_t handle /**< [in] Live ID. Passed by value. */ );
 
 /// Set the difference method.
 /** Sets the difference_method member of handle.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if `handle` is a NULL pointer
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_BADARG if `difference_method` is not a valid difference method. Will set method to XRIF_DIFFERENCE_DEFAULT.
   * \returns \ref XRIF_NOERROR on success.
   * 
   * \ingroup xrif_init_fine
-  */ 
+  */
 xrif_error_t xrif_set_difference_method( xrif_t handle,        ///< [in/out] the xrif handle to be configured
                                          int difference_method ///< [in] the new reorder method
                                        );
@@ -794,12 +584,12 @@ xrif_error_t xrif_set_difference_method( xrif_t handle,        ///< [in/out] the
 /// Set the reorder method.
 /** Sets the reorder_method member of handle.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if `handle` is a NULL pointer
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_BADARG if `reorder_method` is not a valid reorder method.  Will set method to XRIF_REORDER_DEFAULT.
   * \returns \ref XRIF_NOERROR on success.
   * 
   * \ingroup xrif_init_fine
-  */ 
+  */
 xrif_error_t xrif_set_reorder_method( xrif_t handle,     ///< [in/out] the xrif handle to be configured
                                       int reorder_method ///< [in] the new reorder method
                                     );
@@ -813,7 +603,7 @@ xrif_error_t xrif_set_reorder_method( xrif_t handle,     ///< [in/out] the xrif 
   * Unlike older releases, invalid arguments leave the current configuration unchanged.
   * See \ref xrif_optional_codecs for optional backend behavior.
   *
-  * \returns \ref XRIF_ERROR_NULLPTR if handle is NULL
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_BADARG if method or direction is unrecognized
   * \returns \ref XRIF_ERROR_NOTIMPL if the requested codec is disabled in this build
   * \returns a setup/cleanup error if a native context operation fails
@@ -870,7 +660,7 @@ xrif_error_t xrif_set_compress_direction( xrif_t     handle,            ///< [in
 /// Select storage for the compressed payload.
 /** Choose storage before allocation. Changing this flag leaves existing buffers, contents and ownership intact.
  *  The caller must ensure the selected buffer meets the requirements for the next operation.
- *  \returns XRIF_NOERROR on success or XRIF_ERROR_NULLPTR for a null handle.
+ *  \returns XRIF_NOERROR on success or XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
  *  \ingroup xrif_alloc
  */
 xrif_error_t
@@ -878,15 +668,15 @@ xrif_set_compress_on_raw( xrif_t        handle /**< [in/out] Initialized handle.
                           unsigned char enabled /**< [in] Nonzero for raw storage, zero for separate storage. */ );
 
 /// Get the compressed payload storage selection.
-/** \returns Nonzero for raw storage, zero for separate storage or a null handle.
+/** \returns Nonzero for raw storage, zero for separate storage or an invalid or busy ID.
  *  \ingroup xrif_alloc
  */
-unsigned char xrif_compress_on_raw( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+unsigned char xrif_compress_on_raw( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Calculate the minimum size of the raw buffer.
-/** Result is based on current connfiguration of the handle.
+/** Result is based on current configuration of the handle.
   * 
-  * If m_compress_on_raw = 1, this returns the larger of raw bytes and the valid compression bound.
+  * If xrif_compress_on_raw() returns 1, this returns the larger of raw bytes and the valid compression bound.
   * An invalid bound returns zero rather than falling back to raw bytes.
   * 
   * \returns the minimum size of the raw buffer for a valid configuration.
@@ -897,7 +687,7 @@ unsigned char xrif_compress_on_raw( xrif_t handle /**< [in] Initialized handle o
 size_t xrif_min_raw_size(xrif_t handle /**< [in] the xrif handle */ );
 
 /// Calculate the minimum size of the reordered buffer.
-/** Result is based on current connfiguration of the handle.
+/** Result is based on current configuration of the handle.
   * 
   * \returns the minimum size of the reordered buffer for a valid configuration.
   * \returns 0 for invalid metadata/configuration, overflow, or an unsupported method size.
@@ -907,7 +697,7 @@ size_t xrif_min_raw_size(xrif_t handle /**< [in] the xrif handle */ );
 size_t xrif_min_reordered_size(xrif_t handle /**< [in] the xrif handle */ );
 
 /// Calculate the minimum size of the compressed buffer.
-/** Result is based on current connfiguration of the handle.
+/** Result is based on current configuration of the handle.
   * 
   * The basic minimum size is set by xrif_min_reordered_size(xrif_t), since the reordered buffer is
   * what is compressed.
@@ -932,10 +722,10 @@ size_t xrif_min_compressed_size(xrif_t handle /**< [in] the xrif handle */ );
   * The buffer must be at least as large as the value returned by \ref xrif_min_raw_size.
   * This will return an error if \p size is too small for the currently set values.
   * 
-  * A new caller-owned pointer is not freed by xrif_reset_handle. Passing the existing
+  * A new caller-owned pointer is not freed by xrif_reset. Passing the existing
   * buffer pointer retains its current ownership; it must still describe the actual allocation.
   *
-  * \returns \ref XRIF_ERROR_NULLPTR if \p handle is a NULL pointer
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_INVALID_SIZE if bad values are passed for raw or size
   * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if the size of the buffer is too small for the configured parameters
   * \returns \ref XRIF_NOERROR on success
@@ -958,7 +748,7 @@ xrif_error_t xrif_set_raw( xrif_t handle,  ///< [in/out] the xrif handle
   * 
   * The allocated byte capacity is the checked result of \ref xrif_min_raw_size.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if \p handle is a null pointer
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_NOT_SETUP if the width, heigh, depth, frames, and data_size parameters have not been set
   * \returns \ref XRIF_ERROR_MALLOC if malloc fails; previous storage and ownership are retained.
   * \returns \ref XRIF_NOERROR on success
@@ -972,21 +762,21 @@ xrif_error_t xrif_allocate_raw( xrif_t handle /**< [in/out] the xrif object to m
 /// Get the current value of the own_raw flag
 /** This returns the current value of the own_raw flag, which indicates if the raw_buffer is owned by the handle.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, 0 is returned.  
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * If discrimination is needed you must check handle before calling this function.
   * 
   * \returns the value of the own_raw flag
   * \returns 0 if an error occurs (which could be a valid value)
   * 
   * \ingroup xrif_alloc
-  */ 
+  */
 unsigned char xrif_own_raw( xrif_t handle /**< [in] the xrif handle */);
 
 /// Get the raw_buffer pointer
 /** The pointer is borrowed until buffer replacement, reset or deletion.
   * See \ref xrif_raw_buffer_size for capacity in bytes.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, NULL is returned.  
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * If discrimination is needed you must check handle before calling this function.
   * 
   * \returns the raw_buffer pointer
@@ -999,7 +789,7 @@ char * xrif_raw_buffer( xrif_t handle /**< [in] the xrif handle */);
 /// Get the allocated size of the raw_buffer
 /** This returns the current size allocated for the raw_buffer pointer.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, 0 is returned.  
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * If discrimination is needed you must check handle before calling this function.
   * 
   * \returns the allocated size of the raw_buffer pointer
@@ -1018,13 +808,13 @@ size_t xrif_raw_buffer_size( xrif_t handle /**< [in] the xrif handle */);
   * The buffer must be at least as large as the value returned by \ref xrif_min_reordered_size.
   * This will return an error if \p size is too small for the currently set values.
   * 
-  * A new caller-owned pointer is not freed by xrif_reset_handle. Passing the existing
+  * A new caller-owned pointer is not freed by xrif_reset. Passing the existing
   * buffer pointer retains its current ownership; it must still describe the actual allocation.
   *
   * \returns 0 on success
   * \returns < 0 on error, with the appropriate XRIF_ERROR_* code.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if `handle` is a NULL pointer
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_INVALID_SIZE if bad values are passed for raw or size
   * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if the size of the buffer is too small for the configured parameters
   * \returns \ref XRIF_NOERROR on success
@@ -1043,7 +833,7 @@ xrif_error_t xrif_set_reordered( xrif_t handle,  ///< [in/out] the xrif object t
   * An owned reordered_buffer is released only after validation and successful replacement.
   * Failure preserves the existing pointer, capacity, and ownership.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if \p handle is a null pointer
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_NOT_SETUP if the width, heigh, depth, frames, and data_size parameters have not been set
   * \returns \ref XRIF_ERROR_MALLOC if malloc fails; previous storage and ownership are retained.
   * \returns \ref XRIF_NOERROR on success
@@ -1055,21 +845,21 @@ xrif_error_t xrif_allocate_reordered( xrif_t handle /**< [in/out] the xrif objec
 /// Get the current value of the own_reordered flag
 /** This returns the current value of the own_reordered flag, which indicates if the reordered_buffer is owned by the handle.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, 0 is returned.  
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * If discrimination is needed you must check handle before calling this function.
   * 
   * \returns the value of the own_reordered flag
   * \returns 0 if an error occurs (which could be a valid value)
   * 
   * \ingroup xrif_alloc
-  */ 
+  */
 unsigned char xrif_own_reordered( xrif_t handle /**< [in] the xrif handle */);
 
 /// Get the reordered_buffer pointer
 /** The pointer is borrowed until buffer replacement, reset or deletion.
   * See \ref xrif_reordered_buffer_size for capacity in bytes.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, NULL is returned.  
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * If discrimination is needed you must check handle before calling this function.
   * 
   * \returns the reordered_buffer pointer
@@ -1082,7 +872,7 @@ char * xrif_reordered_buffer( xrif_t handle /**< [in] the xrif handle */);
 /// Get the allocated size of the reordered_buffer
 /** This returns the current size allocated for the reordered_buffer pointer.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, 0 is returned.  
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * If discrimination is needed you must check handle before calling this function.
   * 
   * \returns the allocated size of the reordered_buffer pointer
@@ -1101,10 +891,10 @@ size_t xrif_reordered_buffer_size( xrif_t handle /**< [in] the xrif handle */);
   * The buffer must be at least as large as the value returned by \ref xrif_min_compressed_size.
   * This will return an error if \p size is too small for the currently set values.
   * 
-  * A new caller-owned pointer is not freed by xrif_reset_handle. Passing the existing
+  * A new caller-owned pointer is not freed by xrif_reset. Passing the existing
   * buffer pointer retains its current ownership; it must still describe the actual allocation.
   *
-  * \returns \ref XRIF_ERROR_NULLPTR if `handle` is a NULL pointer
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_INVALID_SIZE if bad values are passed for raw or size
   * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if the size of the buffer is too small for the configured parameters
   * \returns \ref XRIF_NOERROR on success
@@ -1123,7 +913,7 @@ xrif_error_t xrif_set_compressed( xrif_t handle,  ///< [in/out] the xrif object 
   * An owned compressed_buffer is released only after validation and successful replacement.
   * Failure preserves the existing pointer, capacity, and ownership.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if \p handle is a null pointer
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_NOT_SETUP if the width, heigh, depth, frames, and data_size parameters have not been set
   * \returns \ref XRIF_ERROR_MALLOC if malloc fails; previous storage and ownership are retained.
   * \returns \ref XRIF_NOERROR on success
@@ -1135,14 +925,14 @@ xrif_error_t xrif_allocate_compressed( xrif_t handle /**< [in/out] the xrif hand
 /// Get the current value of the own_compressed flag
 /** This returns the current value of the own_compressed flag, which indicates if the compressed_buffer is owned by the handle.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, 0 is returned.  
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * If discrimination is needed you must check handle before calling this function.
   * 
   * \returns the value of the own_compressed flag
   * \returns 0 if an error occurs (which could be a valid value)
   * 
   * \ingroup xrif_alloc
-  */ 
+  */
 unsigned char xrif_own_compressed( xrif_t handle /**< [in] the xrif handle */);
 
 /// Get the compressed_buffer pointer
@@ -1150,7 +940,7 @@ unsigned char xrif_own_compressed( xrif_t handle /**< [in] the xrif handle */);
   * The pointer is borrowed until buffer replacement, reset or deletion. See \ref xrif_compressed_buffer_size for
   * capacity in bytes and \ref xrif_compressed_size for payload length.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, NULL is returned.  
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * If discrimination is needed you must check handle before calling this function.
   * 
   * \returns the compressed_buffer pointer
@@ -1163,7 +953,7 @@ char * xrif_compressed_buffer( xrif_t handle /**< [in] the xrif handle */);
 /// Get the allocated size of the compressed_buffer
 /** This returns the current size allocated for the compressed_buffer pointer.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, 0 is returned.  
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * If discrimination is needed you must check handle before calling this function.
   * 
   * \returns the allocated size of the compressed_buffer pointer
@@ -1178,22 +968,20 @@ size_t xrif_compressed_buffer_size( xrif_t handle /**< [in] the xrif handle */);
 //==========================================================
 
 /// Get the current width of the configured handle.
-/** This simply returns the current value of handle->m_width.
+/** This simply returns the current value of width.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, 0 is returned.  This result could also indicate
-  * an uninitialized handle.  If further discrimination is needed you must check handle before calling this function.
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
   * \returns the width unless an error occurs, in which case 0 (which could be a valid value)
   * 
   * \ingroup access
-  */ 
+  */
 xrif_dimension_t xrif_width( xrif_t handle /**< [in] the xrif handle */);
 
 /// Get the current height of the configured handle.
-/** This simply returns the current value of handle->m_height.
+/** This simply returns the current value of height.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, 0 is returned.  This result could also indicate
-  * an uninitialized handle.  If further discrimination is needed you must check handle before calling this function.
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
   * \returns the height unless an error occurs, in which case 0 (which could be a valid value)
   * 
@@ -1202,10 +990,9 @@ xrif_dimension_t xrif_width( xrif_t handle /**< [in] the xrif handle */);
 xrif_dimension_t xrif_height( xrif_t handle /**< [in] the xrif handle*/);
 
 /// Get the current depth of the configured handle.
-/** This simply returns the current value of handle->m_depth.
+/** This simply returns the current value of depth.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, 0 is returned.  This result could also indicate
-  * an uninitialized handle.  If further discrimination is needed you must check handle before calling this function.
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
   * \returns the depth unless an error occurs, in which case 0 (which could be a valid value)
   * 
@@ -1214,10 +1001,9 @@ xrif_dimension_t xrif_height( xrif_t handle /**< [in] the xrif handle*/);
 xrif_dimension_t xrif_depth( xrif_t handle /**< [in] the xrif handle*/);
 
 /// Get the current number of frames of the configured handle.
-/** This simply returns the current value of handle->m_frames.
+/** This simply returns the current value of frames.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, 0 is returned.  This result could also indicate
-  * an uninitialized handle.  If further discrimination is needed you must check handle before calling this function.
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
   * \returns the number of frames unless an error occurs, in which case 0 (which could be a valid value)
   * 
@@ -1226,10 +1012,9 @@ xrif_dimension_t xrif_depth( xrif_t handle /**< [in] the xrif handle*/);
 xrif_dimension_t xrif_frames( xrif_t handle /**< [in] the xrif handle*/);
    
 /// Get the current type code of the configured handle.
-/** This simply returns the current value of handle->m_type_code.
+/** This simply returns the current value of type code.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, 0 is returned.  This result could also indicate
-  * an uninitialized handle.  If further discrimination is needed you must check handle before calling this function.
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
   * \returns the type code unless an error occurs, in which case 0 (which could be a valid value)
   * 
@@ -1238,10 +1023,9 @@ xrif_dimension_t xrif_frames( xrif_t handle /**< [in] the xrif handle*/);
 xrif_int_t xrif_type_code( xrif_t handle /**< [in] the xrif handle*/);
 
 /// Get the current data size of the configured handle.
-/** This simply returns the current value of handle->m_data_size.
+/** This simply returns the current value of data size.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, 0 is returned.  This result could also indicate
-  * an uninitialized handle.  If further discrimination is needed you must check handle before calling this function.
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
   * \returns the data size unless an error occurs, in which case 0 (which could be a valid value)
   * 
@@ -1250,10 +1034,9 @@ xrif_int_t xrif_type_code( xrif_t handle /**< [in] the xrif handle*/);
 size_t xrif_data_size( xrif_t handle /**< [in] the xrif handle*/);
 
 /// Get the current raw size of the configured handle.
-/** This simply returns the current value of handle->m_raw_size.
+/** This simply returns the current value of raw size.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, 0 is returned.  This result could also indicate
-  * an uninitialized handle.  If further discrimination is needed you must check handle before calling this function.
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
   * \returns the raw size unless an error occurs, in which case 0 (which could be a valid value)
   * 
@@ -1264,17 +1047,16 @@ size_t xrif_raw_size( xrif_t handle /**< [in] the xrif handle*/);
 /// Supply the compressed payload length for decoding without an XRIF header.
 /** This sets metadata only, just as reading a header does. Before decoding, the caller must have
  *  loaded the complete payload into the selected buffer. See \ref xrif_decoder_buffers for validation.
- *  \returns XRIF_NOERROR on success or XRIF_ERROR_NULLPTR for a null handle.
+ *  \returns XRIF_NOERROR on success or XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
  *  \ingroup access
  */
 xrif_error_t xrif_set_compressed_size( xrif_t handle /**< [in/out] Initialized handle. */,
                                        size_t bytes /**< [in] Payload length in bytes, or zero to clear it. */ );
 
 /// Get the current compressed size of the configured handle.
-/** This simply returns the current value of handle->m_compressed_size.
+/** This simply returns the current value of compressed size.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, 0 is returned.  This result could also indicate
-  * an uninitialized handle.  If further discrimination is needed you must check handle before calling this function.
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
   * \returns the compressed size unless an error occurs, in which case 0 (which could be a valid value)
   * 
@@ -1283,43 +1065,43 @@ xrif_error_t xrif_set_compressed_size( xrif_t handle /**< [in/out] Initialized h
 size_t xrif_compressed_size( xrif_t handle /**< [in] the xrif handle*/);
 
 /// Get the difference method of the configured handle.
-/** This simply returns the current value of handle->m_difference_method.
+/** This simply returns the current value of difference method.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, XRIF_ERROR_NULLPTR is returned. 
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
-  * \returns the difference method unless an error occurs, in which case XRIF_ERROR_NULLPTR (which could be a valid value)
+  * \returns the difference method unless an error occurs, in which case XRIF_ERROR_INVALID_HANDLE or XRIF_ERROR_BUSY
   * 
   * \ingroup access
   */
 xrif_int_t xrif_difference_method( xrif_t handle /**< [in] the xrif handle*/);
 
 /// Get the reorder method of the configured handle.
-/** This simply returns the current value of handle->m_reorder_method.
+/** This simply returns the current value of reorder method.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, XRIF_ERROR_NULLPTR is returned.
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
-  * \returns the reorder method unless an error occurs, in which case XRIF_ERROR_NULLPTR.
+  * \returns the reorder method unless an error occurs, in which case XRIF_ERROR_INVALID_HANDLE or XRIF_ERROR_BUSY.
   * 
   * \ingroup access
   */
 xrif_int_t xrif_reorder_method( xrif_t handle /**< [in] the xrif handle*/);
 
 /// Get the compress method of the configured handle.
-/** This simply returns the current value of handle->m_compress_method.
+/** This simply returns the current value of compress method.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, XRIF_ERROR_NULLPTR is returned.
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
-  * \returns the compress method unless an error occurs, in which case XRIF_ERROR_NULLPTR.
+  * \returns the compress method unless an error occurs, in which case XRIF_ERROR_INVALID_HANDLE or XRIF_ERROR_BUSY.
   * 
   * \ingroup access
   */
 xrif_int_t  xrif_compress_method( xrif_t handle /**< [in] the xrif handle*/);
 
 /// Get the configured compression direction.
-/** \returns XRIF_DIRECTION_COMPRESS or XRIF_DIRECTION_DECOMPRESS, or XRIF_ERROR_NULLPTR for a null handle.
+/** \returns XRIF_DIRECTION_COMPRESS or XRIF_DIRECTION_DECOMPRESS, or XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
  *  \ingroup access
  */
-xrif_int_t xrif_compress_direction( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+xrif_int_t xrif_compress_direction( xrif_t handle /**< [in] Handle ID. */ );
 
 //==========================================================
 //             OpenMP
@@ -1327,7 +1109,7 @@ xrif_int_t xrif_compress_direction( xrif_t handle /**< [in] Initialized handle o
 
 /// Enable or disable parallel processing where OpenMP is available.
 /** The flag is stored even in builds without OpenMP.
- *  \returns XRIF_NOERROR on success or XRIF_ERROR_NULLPTR for a null handle.
+ *  \returns XRIF_NOERROR on success or XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
  *  \ingroup access
  */
 xrif_error_t xrif_set_omp_parallel( xrif_t     handle /**< [in/out] Initialized handle. */,
@@ -1336,10 +1118,10 @@ xrif_error_t xrif_set_omp_parallel( xrif_t     handle /**< [in/out] Initialized 
 /// Get the value of the OpenMP parallel flag
 /** This returns the current OpenMP parallel flag.  OpenMP multithreading is not used if < 1, used if > 0.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, XRIF_ERROR_NULLPTR is returned.
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
   * \returns the value of the OpenMP parallel flag.
-  * \returns XRIF_ERROR_NULLPTR if handle is NULL.
+  * \returns XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
   * 
   * \ingroup access
   */
@@ -1347,7 +1129,7 @@ int xrif_omp_parallel( xrif_t handle /**< [in] the xrif handle*/);
 
 /// Store the requested OpenMP thread count on the handle.
 /** Current loops leave team size to the OpenMP runtime. This setter does not change runtime settings.
- *  \returns XRIF_NOERROR on success, XRIF_ERROR_NULLPTR for a null handle or XRIF_ERROR_BADARG
+ *  \returns XRIF_NOERROR on success, XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict or XRIF_ERROR_BADARG
  *           for a nonpositive count. Failure leaves the count unchanged.
  *  \ingroup access
  */
@@ -1357,10 +1139,10 @@ xrif_error_t xrif_set_omp_numthreads( xrif_t     handle /**< [in/out] Initialize
 /// Get the stored OpenMP thread count.
 /** The actual team size is determined by the OpenMP runtime.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, XRIF_ERROR_NULLPTR is returned.
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
   * \returns the number of OpenMP threads.
-  * \returns XRIF_ERROR_NULLPTR if handle is NULL.
+  * \returns XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
   * 
   * \ingroup access
   */
@@ -1374,6 +1156,7 @@ int xrif_omp_numthreads( xrif_t handle /**< [in] the xrif handle*/);
 /** The destination must have at least XRIF_HEADER_SIZE bytes. Older readers reject version 1.
   * Dimensions remain uint32_t. See README.md for both wire layouts and codec option fields.
   * No data is written on validation failure. Returns XRIF_NOERROR, XRIF_ERROR_NULLPTR,
+  * XRIF_ERROR_INVALID_HANDLE, XRIF_ERROR_BUSY,
   * XRIF_ERROR_NOT_SETUP, XRIF_ERROR_INVALID_SIZE, XRIF_ERROR_INVALID_TYPE, or XRIF_ERROR_INVALIDCONFIG.
   * \ingroup header
   */
@@ -1404,7 +1187,8 @@ xrif_error_t xrif_read_header( xrif_t    handle /**< [in/out] Initialized handle
   * UINT64_MAX or the host SIZE_MAX are rejected. Success reconstructs raw size and element size.
   * Failure leaves handle and header_size unchanged. No buffers are allocated, and codec contexts
   * and direction are retained; configure XRIF_DIRECTION_DECOMPRESS before decoding with zlib/zstd.
-  * Returns XRIF_NOERROR, XRIF_ERROR_NULLPTR, XRIF_ERROR_INSUFFICIENT_SIZE for truncated input,
+  * Returns XRIF_NOERROR, XRIF_ERROR_NULLPTR, XRIF_ERROR_INVALID_HANDLE, XRIF_ERROR_BUSY,
+  * XRIF_ERROR_INSUFFICIENT_SIZE for truncated input,
   * XRIF_ERROR_BADHEADER for invalid magic/declared length, XRIF_ERROR_WRONGVERSION for a newer
   * version, or XRIF_ERROR_INVALID_SIZE / XRIF_ERROR_INVALID_TYPE for invalid stream geometry.
   * Bytes beyond the version's fixed fields are skipped according to the declared header length.
@@ -1421,14 +1205,14 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
 
 /** \page xrif_transform_buffers Transform buffer requirements
  *
- * Capacities in \ref xrif_handle are byte counts. The caller must provide live, suitably
+ * Buffer capacities are byte counts. The caller must provide live, suitably
  * aligned storage covering each declared capacity; XRIF cannot determine the allocation's
  * actual size from its pointer. Successful \ref xrif_set_size changes metadata without
  * resizing existing buffers, so transforms validate the current geometry and capacities.
  *
  * Let R be width * height * depth * frames * element_size, and F be the byte size of one
  * frame (width * height * depth * element_size). Products and padding must fit both
- * uint64_t and size_t. Cached m_raw_size and m_data_size must agree with this geometry.
+ * uint64_t and size_t. Cached xrif_raw_size() and xrif_data_size() must agree with this geometry.
  *
  * | Operation | Required raw capacity | Required reordered capacity |
  * | --- | --- | --- |
@@ -1443,7 +1227,7 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
  *
  * With valid geometry and a supported type, a missing required buffer returns
  * XRIF_ERROR_NOT_SETUP; a non-null buffer with too few declared bytes returns
- * XRIF_ERROR_INSUFFICIENT_SIZE. A null handle returns XRIF_ERROR_NULLPTR. Unset geometry
+ * XRIF_ERROR_INSUFFICIENT_SIZE. See \ref xrif_access_rules for handle errors. Unset geometry
  * returns XRIF_ERROR_NOT_SETUP, inconsistent cached sizes return XRIF_ERROR_INVALID_SIZE,
  * and typed implementations reject incompatible element widths with XRIF_ERROR_INVALID_TYPE
  * before accessing storage. Geometry/type checks precede capacity checks.
@@ -1472,8 +1256,8 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
   * When \ref xrif_calc_performance is enabled, success updates the saved encode times and rates.
   * Errors and disabled updates preserve saved measurements. Stage timestamps can still change.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if the handle is NULL
-  * \returns \ref XRIF_ERROR_NOTIMPL if any of xrif_handle::difference_method, xrif_handle::reorder_method, or xrif_handle::compress_method as set in the handle are not valid
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
+  * \returns \ref XRIF_ERROR_NOTIMPL if any of difference method, reorder method, or compress method as set in the handle are not valid
   * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if a required raw, reordered, or compressed buffer has insufficient byte capacity
   * \returns \ref XRIF_NOERROR on success
   * 
@@ -1487,16 +1271,16 @@ xrif_error_t xrif_encode( xrif_t handle /**< [in/out] the xrif handle */);
 /** Calls \ref xrif_decompress, \ref xrif_unreorder, and \ref xrif_undifference.
   * See \ref xrif_decoder_buffers for payload availability, source selection, and codec setup,
   * and \ref xrif_transform_buffers for transform capacities and partial progress on errors.
-  * Raw output storage must be present and hold m_raw_size bytes in either source mode.
-  * When all three methods are NONE, decoding requires m_compressed_size == m_raw_size
+  * Raw output storage must be present and hold xrif_raw_size() bytes in either source mode.
+  * When all three methods are NONE, decoding requires xrif_compressed_size() == xrif_raw_size()
   * and copies separate compressed storage to raw storage, without using a reordered buffer.
   * If any of these returns an error, that error is returned.
   * 
   * When \ref xrif_calc_performance is enabled, success updates the saved decode times and rates.
   * Errors and disabled updates preserve saved measurements. Stage timestamps can still change.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if the handle is NULL
-  * \returns \ref XRIF_ERROR_NOTIMPL if any of xrif_handle::difference_method, xrif_handle::reorder_method, or xrif_handle::compress_method as set in the handle are not valid
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
+  * \returns \ref XRIF_ERROR_NOTIMPL if any of difference method, reorder method, or compress method as set in the handle are not valid
   * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if a required raw, reordered, or compressed buffer has insufficient byte capacity
   * \returns \ref XRIF_NOERROR on success
   *
@@ -1512,11 +1296,11 @@ xrif_error_t xrif_decode( xrif_t handle /**< [in/out] the xrif handle */);
 
 /// Difference the image(s)
 /** This function calls the method specific difference function for the method specified by
-  * handle->difference_method.
+  * difference method.
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if the handle is NULL
-  * \returns \ref XRIF_ERROR_NOTIMPL if xrif_handle::difference_method as set in the handle is not valid
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
+  * \returns \ref XRIF_ERROR_NOTIMPL if difference method as set in the handle is not valid
   * \returns other error codes from the differencing functions
   * \returns \ref XRIF_NOERROR on success
   * 
@@ -1526,11 +1310,11 @@ xrif_error_t xrif_difference( xrif_t handle /**< [in/out] the xrif handle */ );
 
 /// Undifference the image(s)
 /** This function calls the method specific undifference function for the method specified by
-  * handle->difference_method.
+  * difference method.
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if the handle is NULL
-  * \returns \ref XRIF_ERROR_NOTIMPL if xrif_handle::difference_method as set in the handle is not valid
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
+  * \returns \ref XRIF_ERROR_NOTIMPL if difference method as set in the handle is not valid
   * \returns other error codes from the differencing functions
   * \returns \ref XRIF_NOERROR on success
   * 
@@ -1540,13 +1324,13 @@ xrif_error_t xrif_undifference( xrif_t handle /**< [in/out] the xrif handle */ )
 
 /// Difference the images using the previous image as a reference, but not differencing the first image.
 /** This function calls the type specific difference function for the type specified by
-  * handle->type_code.
+  * type code.
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if the handle is NULL
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_NOT_SETUP if the handle is not configured
-  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if m_raw_buffer_size is smaller than the required raw byte count
-  * \returns \ref XRIF_ERROR_NOTIMPL if differencing is not implemented for the type specified in xrif_handle::type_code
+  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if xrif_raw_buffer_size() is smaller than the required raw byte count
+  * \returns \ref XRIF_ERROR_NOTIMPL if differencing is not implemented for the type specified in type code
   * \returns \ref XRIF_NOERROR on success
   * 
   * \test Verify previous differencing for int16_t \ref diff_previous_int16_white "[test doc]"
@@ -1562,13 +1346,13 @@ xrif_error_t xrif_difference_previous0( xrif_t handle /**< [in/out] the xrif han
 
 /// Difference the images using the previous image as a reference, but not differencing the first image.
 /** This function calls the type specific difference function for the type specified by
-  * handle->type_code.
+  * type code.
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if the handle is NULL
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_NOT_SETUP if the handle is not configured
-  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if m_raw_buffer_size is smaller than the required raw byte count
-  * \returns \ref XRIF_ERROR_NOTIMPL if differencing is not implemented for the type specified in xrif_handle::type_code
+  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if xrif_raw_buffer_size() is smaller than the required raw byte count
+  * \returns \ref XRIF_ERROR_NOTIMPL if differencing is not implemented for the type specified in type code
   * \returns \ref XRIF_NOERROR on success
   * 
   * \test Verify previous differencing for int16_t \ref diff_previous_int16_white "[test doc]"
@@ -1584,13 +1368,13 @@ xrif_error_t xrif_difference_previous( xrif_t handle /**< [in/out] the xrif hand
 
 /// Difference the images using the first image as a reference.
 /** This function calls the type specific difference function for the type specified by
-  * handle->type_code.
+  * type code.
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if the handle is NULL
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_NOT_SETUP if the handle is not configured
-  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if m_raw_buffer_size is smaller than the required raw byte count
-  * \returns \ref XRIF_ERROR_NOTIMPL if differencing is not implemented for the type specified in xrif_handle::type_code
+  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if xrif_raw_buffer_size() is smaller than the required raw byte count
+  * \returns \ref XRIF_ERROR_NOTIMPL if differencing is not implemented for the type specified in type code
   * \returns \ref XRIF_NOERROR on success
   * 
   * \test Verify first differencing for int16_t \ref diff_first_int16_white "[test doc]"
@@ -1608,15 +1392,15 @@ xrif_error_t xrif_difference_first( xrif_t handle /**< [in/out] the xrif handle 
 /**  
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
   * Each width-by-height plane has its own reference pixel and ordered scan, including across rows.
-  * OpenMP distributes independent planes across frames and depth when m_omp_parallel is enabled;
+  * OpenMP distributes independent planes across frames and depth when xrif_omp_parallel() is enabled;
   * a single plane remains serial. Serial and parallel modes use the same differenced representation.
   * This function calls the type specific difference function for the type specified by
-  * handle->m_type_code.
+  * type code.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if the handle is NULL
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_NOT_SETUP if the handle is not configured
-  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if m_raw_buffer_size is smaller than the required raw byte count
-  * \returns \ref XRIF_ERROR_NOTIMPL if differencing is not implemented for the type specified in xrif_handle::type_code
+  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if xrif_raw_buffer_size() is smaller than the required raw byte count
+  * \returns \ref XRIF_ERROR_NOTIMPL if differencing is not implemented for the type specified in type code
   * \returns \ref XRIF_NOERROR on success
   * 
   * \test Verify pixel differencing for int16_t \ref diff_pixel0_int16_white "[test doc]"
@@ -1637,12 +1421,12 @@ xrif_error_t xrif_difference_pixel0( xrif_t handle /**< [in/out] the xrif handle
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
   * 
   * This function calls the type specific difference function for the type specified by
-  * handle->type_code.
+  * type code.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if the handle is NULL
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_NOT_SETUP if the handle is not configured
-  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if m_raw_buffer_size is smaller than the required raw byte count
-  * \returns \ref XRIF_ERROR_NOTIMPL if differencing is not implemented for the type specified in xrif_handle::type_code
+  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if xrif_raw_buffer_size() is smaller than the required raw byte count
+  * \returns \ref XRIF_ERROR_NOTIMPL if differencing is not implemented for the type specified in type code
   * \returns \ref XRIF_NOERROR on success
   * 
   * \test Verify pixel differencing for int16_t \ref diff_pixel_int16_white "[test doc]"
@@ -1658,13 +1442,13 @@ xrif_error_t xrif_difference_pixelL( xrif_t handle /**< [in/out] the xrif handle
 
 /// Difference the images using the previous pixel as a reference.
 /** This function calls the type specific difference function for the type specified by
-  * handle->type_code.
+  * type code.
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if the handle is NULL
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_NOT_SETUP if the handle is not configured
-  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if m_raw_buffer_size is smaller than the required raw byte count
-  * \returns \ref XRIF_ERROR_NOTIMPL if differencing is not implemented for the type specified in xrif_handle::type_code
+  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if xrif_raw_buffer_size() is smaller than the required raw byte count
+  * \returns \ref XRIF_ERROR_NOTIMPL if differencing is not implemented for the type specified in type code
   * \returns \ref XRIF_NOERROR on success
   * 
   * \ingroup xrif_diff_bayer
@@ -1673,13 +1457,13 @@ xrif_error_t xrif_difference_bayer( xrif_t handle /**< [in/out] the xrif handle 
 
 /// Undifference the images using the previous image as a reference, when the first image is not differenced.[deprecated]
 /** This function calls the type specific undifference function for the type specified by
-  * handle->type_code.
+  * type code.
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if the handle is NULL
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_NOT_SETUP if the handle is not configured
-  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if m_raw_buffer_size is smaller than the required raw byte count
-  * \returns \ref XRIF_ERROR_NOTIMPL if undifferencing is not implemented for the type specified in xrif_handle::type_code
+  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if xrif_raw_buffer_size() is smaller than the required raw byte count
+  * \returns \ref XRIF_ERROR_NOTIMPL if undifferencing is not implemented for the type specified in type code
   * \returns \ref XRIF_NOERROR on success
   * 
   * \test Verify previous differencing for int16_t \ref diff_previous_int16_white "[test doc]"
@@ -1698,12 +1482,12 @@ xrif_error_t xrif_undifference_previous0( xrif_t handle /**< [in/out] the xrif h
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
   *  
   * This function calls the type specific undifference function for the type specified by
-  * handle->type_code.
+  * type code.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if the handle is NULL
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_NOT_SETUP if the handle is not configured
-  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if m_raw_buffer_size is smaller than the required raw byte count
-  * \returns \ref XRIF_ERROR_NOTIMPL if undifferencing is not implemented for the type specified in xrif_handle::type_code
+  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if xrif_raw_buffer_size() is smaller than the required raw byte count
+  * \returns \ref XRIF_ERROR_NOTIMPL if undifferencing is not implemented for the type specified in type code
   * \returns \ref XRIF_NOERROR on success
   * 
   * \test Verify previous differencing for int16_t \ref diff_previous_int16_white "[test doc]"
@@ -1719,13 +1503,13 @@ xrif_error_t xrif_undifference_previous( xrif_t handle /**< [in/out] the xrif ha
 
 /// Undifference the images using the first image as a reference.
 /** This function calls the type specific undifference function for the type specified by
-  * handle->type_code.
+  * type code.
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if the handle is NULL
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_NOT_SETUP if the handle is not configured
-  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if m_raw_buffer_size is smaller than the required raw byte count
-  * \returns \ref XRIF_ERROR_NOTIMPL if undifferencing is not implemented for the type specified in xrif_handle::type_code
+  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if xrif_raw_buffer_size() is smaller than the required raw byte count
+  * \returns \ref XRIF_ERROR_NOTIMPL if undifferencing is not implemented for the type specified in type code
   * \returns \ref XRIF_NOERROR on success
   * 
   * \test Verify first differencing for int16_t \ref diff_first_int16_white "[test doc]"
@@ -1741,16 +1525,16 @@ xrif_error_t xrif_undifference_first( xrif_t handle /**< [in/out] the xrif handl
 
 /// Undifference the images using the previous pixel as a reference.
 /** This function calls the type specific undifference function for the type specified by
-  * handle->m_type_code.
+  * type code.
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
   * Each width-by-height plane has its own reference pixel and ordered scan, including across rows.
-  * OpenMP distributes independent planes across frames and depth when m_omp_parallel is enabled;
+  * OpenMP distributes independent planes across frames and depth when xrif_omp_parallel() is enabled;
   * a single plane remains serial. Serial and parallel modes use the same differenced representation.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if the handle is NULL
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_NOT_SETUP if the handle is not configured
-  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if m_raw_buffer_size is smaller than the required raw byte count
-  * \returns \ref XRIF_ERROR_NOTIMPL if undifferencing is not implemented for the type specified in xrif_handle::type_code
+  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if xrif_raw_buffer_size() is smaller than the required raw byte count
+  * \returns \ref XRIF_ERROR_NOTIMPL if undifferencing is not implemented for the type specified in type code
   * \returns \ref XRIF_NOERROR on success
   * 
   * \test Verify pixel differencing for int16_t \ref diff_pixel0_int16_white "[test doc]"
@@ -1768,13 +1552,13 @@ xrif_error_t xrif_undifference_pixel0( xrif_t handle /**< [in/out] the xrif hand
 
 /// Undifference the images using the previous pixel as a reference.
 /** This function calls the type specific undifference function for the type specified by
-  * handle->type_code.
+  * type code.
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if the handle is NULL
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_NOT_SETUP if the handle is not configured
-  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if m_raw_buffer_size is smaller than the required raw byte count
-  * \returns \ref XRIF_ERROR_NOTIMPL if undifferencing is not implemented for the type specified in xrif_handle::type_code
+  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if xrif_raw_buffer_size() is smaller than the required raw byte count
+  * \returns \ref XRIF_ERROR_NOTIMPL if undifferencing is not implemented for the type specified in type code
   * \returns \ref XRIF_NOERROR on success
   * 
   * \test Verify pixel differencing for int16_t \ref diff_pixel_int16_white "[test doc]"
@@ -1815,11 +1599,11 @@ xrif_error_t xrif_unreorder( xrif_t handle /**< [in/out] the xrif handle */);
 
 
 /// Perform no re-ordering, simply copy raw to reordered.
-/** Also zeroes any excess in xrif_handle::reordered_buffer.
+/** Also zeroes any excess in reordered buffer.
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
   *
   * \returns \ref XRIF_NOERROR on success
-  * \returns \ref XRIF_ERROR_NULLPTR if handle is null.
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
   * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if either required buffer has insufficient byte capacity
   * 
   * \ingroup xrif_reorder_none
@@ -1831,7 +1615,7 @@ xrif_error_t xrif_reorder_none( xrif_t handle /**< [in/out] the xrif handle */ )
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
   *
   * \returns \ref XRIF_NOERROR on success
-  * \returns \ref XRIF_ERROR_NULLPTR if handle is null.
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
   * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if either required buffer has insufficient byte capacity, including method padding
   * 
   * \ingroup xrif_reorder_bytepack
@@ -1843,7 +1627,7 @@ xrif_error_t xrif_reorder_bytepack( xrif_t handle /**< [in/out] the xrif handle 
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
   *
   * \returns \ref XRIF_NOERROR on success
-  * \returns \ref XRIF_ERROR_NULLPTR if handle is null.
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
   * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if either required buffer has insufficient byte capacity, including method padding
   * 
   * \ingroup xrif_reorder_bytepack_renibble
@@ -1858,11 +1642,11 @@ xrif_error_t xrif_reorder_bytepack_renibble( xrif_t handle /**< [in/out] the xri
 xrif_error_t xrif_reorder_bitpack( xrif_t handle /**< [in/out] the xrif handle */ );
 
 /// Perform no un-re-ordering, simply copy reordered to raw.
-/** Also zeroes any excess in xrif_handle::raw_buffer.
+/** Also zeroes any excess in raw buffer.
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
   *
   * \returns \ref XRIF_NOERROR on success
-  * \returns \ref XRIF_ERROR_NULLPTR if handle is null.
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
   * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if either required buffer has insufficient byte capacity
   * 
   * \ingroup xrif_reorder_none
@@ -1874,7 +1658,7 @@ xrif_error_t xrif_unreorder_none( xrif_t handle /**< [in/out] the xrif handle */
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
   *
   * \returns \ref XRIF_NOERROR on success
-  * \returns \ref XRIF_ERROR_NULLPTR if handle is null.
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
   * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if either required buffer has insufficient byte capacity, including method padding
   * 
   * \ingroup xrif_reorder_bytepack
@@ -1886,7 +1670,7 @@ xrif_error_t xrif_unreorder_bytepack( xrif_t handle /**< [in/out] the xrif handl
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
   *
   * \returns \ref XRIF_NOERROR on success
-  * \returns \ref XRIF_ERROR_NULLPTR if handle is null.
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
   * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if either required buffer has insufficient byte capacity, including method padding
   * 
   * \ingroup xrif_reorder_bytepack_renibble
@@ -1912,12 +1696,12 @@ xrif_error_t xrif_unreorder_bitpack( xrif_t handle /**< [in/out] the xrif handle
   * CMake's XRIF_ENABLE_ZLIB and XRIF_ENABLE_ZSTD settings accept AUTO (enable when found),
   * ON (require headers and library), or OFF. AUTO is the default.
   *
-  * Disabled backends retain their method identifiers, exported functions, and public
-  * context pointer fields; the native types are opaque and no external headers are needed.
-  * Setup, option setters, and direct encode/decode functions return XRIF_ERROR_NOTIMPL
-  * for non-null handles, and XRIF_ERROR_NULLPTR for null handles. Compression bounds
-  * return zero, native-context getters return NULL, and shutdown succeeds for non-null
-  * handles because there is no owned context. Metadata getters still report stored options.
+  * Disabled backends retain their method identifiers and exported functions.
+  * Native pointer types are opaque and no external headers are needed. For valid,
+  * available handles, setup, option setters and direct payload operations return
+  * XRIF_ERROR_NOTIMPL. Bounds return zero, context getters return NULL, and
+  * shutdown succeeds. Metadata getters still report stored options.
+  * See \ref xrif_access_rules for invalid and busy IDs.
   * Selecting an unavailable codec rejects the request without changing the configuration.
   *
   * Header serialization/parsing can still describe disabled codecs; it does not imply
@@ -1927,26 +1711,26 @@ xrif_error_t xrif_unreorder_bitpack( xrif_t handle /**< [in/out] the xrif handle
   */
 
 /// Dispatch compression based on method
-/** Calls the relevant compression function based on the value of handle->compress_method.
+/** Calls the relevant compression function based on the value of compress method.
   *
-  * \returns XRIF_ERROR_NULLPTR if handle is null
+  * \returns XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns XRIF_ERROR_NOTIMPL if an unknown compression method is configured in handle
   * \returns error codes from the specific compression methods.
   * \returns XRIF_NOERROR on success
   * 
   * \ingroup xrif_compress
-  */ 
+  */
 xrif_error_t xrif_compress( xrif_t handle /**< [in/out] the xrif handle */);
 
 /** \page xrif_decoder_buffers Decoder buffers and payload availability
   *
-  * \ref xrif_decompress and the six direct decompression functions read m_compressed_size
-  * bytes from the selected source and write the expected reordered extent to m_reordered_buffer:
+  * \ref xrif_decompress and the six direct decompression functions read xrif_compressed_size()
+  * bytes from the selected source and write the expected reordered extent to xrif_reordered_buffer():
   *
-  * | m_compress_on_raw | Source pointer | Accessible capacity in bytes |
+  * | xrif_compress_on_raw() | Source pointer | Accessible capacity in bytes |
   * | --- | --- | --- |
-  * | true | m_raw_buffer | m_raw_buffer_size |
-  * | false | m_compressed_buffer | m_compressed_buffer_size |
+  * | true | xrif_raw_buffer() | xrif_raw_buffer_size() |
+  * | false | xrif_compressed_buffer() | xrif_compressed_buffer_size() |
   *
   * Capacities must truthfully describe accessible allocations. Independently, callers must
   * verify that the complete declared payload has actually been read into that storage.
@@ -1954,10 +1738,10 @@ xrif_error_t xrif_compress( xrif_t handle /**< [in/out] the xrif handle */);
   * read. Decoders cannot discover the actual allocation size or the number of bytes received.
   *
   * The destination must hold \ref xrif_min_reordered_size bytes, including method padding,
-  * even when m_raw_size is smaller. Decoding uses the expected extent, not the entire declared
+  * even when xrif_raw_size() is smaller. Decoding uses the expected extent, not the entire declared
   * destination capacity. Source and reordered destination regions must not overlap.
   * Direct separate-buffer decompression does not use raw storage; \ref xrif_decode
-  * additionally needs m_raw_size bytes of raw output storage and validates that storage first.
+  * additionally needs xrif_raw_size() bytes of raw output storage and validates that storage first.
   * The all-NONE pipeline shortcut uses no reordered buffer and requires the exact raw length.
   *
   * With valid geometry/configuration and representable codec lengths, a missing required
@@ -1983,10 +1767,10 @@ xrif_error_t xrif_compress( xrif_t handle /**< [in/out] the xrif handle */);
   */
 
 /// Dispatch decompression based on method
-/** Calls the relevant decompression function based on the value of handle->m_compress_method.
+/** Calls the relevant decompression function based on the value of compress method.
   * See \ref xrif_decoder_buffers for source selection, required capacities, errors, and codec setup.
   *
-  * \returns XRIF_ERROR_NULLPTR if handle is null
+  * \returns XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns XRIF_ERROR_NOTIMPL if an unknown compression method is configured in handle
   * \returns error codes from the specific decompression methods.
   * \returns XRIF_NOERROR on success
@@ -2002,7 +1786,7 @@ xrif_error_t xrif_decompress(xrif_t handle /**< [in/out] the xrif handle */);
 /// Compress using the no compression method
 /** This is simply a memory copy.
   *
-  * \returns XRIF_ERROR_NULLPTR if handle is null
+  * \returns XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns XRIF_ERROR_INSUFFICIENT_SIZE if the destination buffer is not large enough
   * \returns XRIF_NOERROR on success
   * 
@@ -2014,7 +1798,7 @@ xrif_error_t xrif_compress_none( xrif_t handle /**< [in/out] the xrif handle */)
 /** Copies the selected source to the reordered destination without parsing a codec stream.
   * See \ref xrif_decoder_buffers for source selection and the required padded output extent.
   *
-  * \returns XRIF_ERROR_NULLPTR if handle is null
+  * \returns XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns XRIF_ERROR_NOT_SETUP if a required buffer is missing
   * \returns XRIF_ERROR_INSUFFICIENT_SIZE if source or reordered destination capacity is insufficient
   * \returns XRIF_ERROR_INVALID_SIZE if geometry is invalid or payload length differs from the expected extent
@@ -2033,12 +1817,12 @@ xrif_error_t xrif_decompress_none( xrif_t handle /**< [in/out] the xrif handle *
   * process, but with less size reduction.  The default and minimum value is 1 (XRIF_LZ4_ACCEL_MIN).  
   * The maximum value is 65537 (XRIF_LZ4_ACCEL_MAX).  The LZ4 docs claim a +-3% improvement in speed for each increment.
   *
-  * \returns \ref XRIF_ERROR_NULLPTR if `handle` is a NULL pointer
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_BADARG if `lz4_accel` is out of range.  Will set value to correspondling min or max limit.
   * \returns \ref XRIF_NOERROR on success.
   * 
   * \ingroup compress_lz4
-  */ 
+  */
 xrif_error_t xrif_set_lz4_acceleration( xrif_t handle,    ///< [in/out] the xrif handle to be configured
                                         int32_t lz4_accel ///< [in] LZ4 acceleration parameter
                                       );
@@ -2046,9 +1830,9 @@ xrif_error_t xrif_set_lz4_acceleration( xrif_t handle,    ///< [in/out] the xrif
 /// Get the LZ4 acceleration of the configured handle.
 /** This returns the current value of the LZ4 acceleration.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, XRIF_ERROR_NULLPTR is returned.
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
-  * \returns the LZ4 acceleration unless an error occurs, in which case XRIF_ERROR_NULLPTR.
+  * \returns the LZ4 acceleration unless an error occurs, in which case XRIF_ERROR_INVALID_HANDLE or XRIF_ERROR_BUSY.
   * 
   * \ingroup compress_lz4
   */
@@ -2067,7 +1851,7 @@ size_t xrif_min_compressed_size_lz4(xrif_t handle /**< [in] the xrif handle */);
 
 /// Compress using LZ4
 /**
-  * \returns XRIF_ERROR_NULLPTR if handle is null
+  * \returns XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns XRIF_ERROR_INSUFFICIENT_SIZE if the destination buffer is not large enough
   * \returns XRIF_ERROR_FAILURE if lz4_compress_fast returns 0
   * \returns XRIF_NOERROR on success
@@ -2083,7 +1867,7 @@ xrif_error_t xrif_compress_lz4( xrif_t handle /**< [in/out] the xrif handle */);
 /** See \ref xrif_decoder_buffers for source selection, capacities, and partial output on errors.
   * Input length and expected reordered output extent must each fit int (at most INT_MAX).
   *
-  * \returns XRIF_ERROR_NULLPTR if handle is null
+  * \returns XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns XRIF_ERROR_NOT_SETUP if a required buffer is missing
   * \returns XRIF_ERROR_INSUFFICIENT_SIZE if source or reordered destination capacity is insufficient
   * \returns XRIF_ERROR_LIBERR if LZ4_decompress_safe fails
@@ -2103,12 +1887,12 @@ xrif_error_t xrif_decompress_lz4( xrif_t handle /**< [in/out] the xrif handle */
   * better  compression, but with slower speeds.  The default value is 9 (XRIF_LZ4HC_CLEVEL_DEFAULT).  
   * The maximum value is 12 (XRIF_LZ4HC_CLEVEL_MAX ).  
   *
-  * \returns \ref XRIF_ERROR_NULLPTR if `handle` is a NULL pointer
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_BADARG if `lz4hc_clevel` is out of range.  Will set value to correspondling min or max limit.
   * \returns \ref XRIF_NOERROR on success.
   * 
   * \ingroup compress_lz4hc
-  */ 
+  */
 xrif_error_t xrif_set_lz4hc_level( xrif_t handle,       ///< [in/out] the xrif handle to be configured
                                    int32_t lz4hc_clevel ///< [in] LZ4HC compression level
                                  );
@@ -2116,9 +1900,9 @@ xrif_error_t xrif_set_lz4hc_level( xrif_t handle,       ///< [in/out] the xrif h
 /// Get the LZ4 HC compression level of the configured handle.
 /** This returns the current value of the LZ4 HC compression level.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, XRIF_ERROR_NULLPTR is returned.
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
-  * \returns the LZ4 HC compression level unless an error occurs, in which case XRIF_ERROR_NULLPTR.
+  * \returns the LZ4 HC compression level unless an error occurs, in which case XRIF_ERROR_INVALID_HANDLE or XRIF_ERROR_BUSY.
   * 
   * \ingroup compress_lz4hc
   */
@@ -2137,7 +1921,7 @@ size_t xrif_min_compressed_size_lz4hc(xrif_t handle /**< [in] the xrif handle */
 
 /// Compress using LZ4HC
 /**
-  * \returns XRIF_ERROR_NULLPTR if handle is null
+  * \returns XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns XRIF_ERROR_INSUFFICIENT_SIZE if the destination buffer is not large enough
   * \returns XRIF_ERROR_FAILURE if lz4_compress_fast returns 0
   * \returns XRIF_NOERROR on success
@@ -2150,7 +1934,7 @@ xrif_error_t xrif_compress_lz4hc( xrif_t handle /**< [in/out] the xrif handle */
 /** See \ref xrif_decoder_buffers for source selection, capacities, and partial output on errors.
   * Input length and expected reordered output extent must each fit int (at most INT_MAX).
   *
-  * \returns XRIF_ERROR_NULLPTR if handle is null
+  * \returns XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns XRIF_ERROR_NOT_SETUP if a required buffer is missing
   * \returns XRIF_ERROR_INSUFFICIENT_SIZE if source or reordered destination capacity is insufficient
   * \returns XRIF_ERROR_LIBERR if LZ4_decompress_safe fails
@@ -2169,12 +1953,12 @@ xrif_error_t xrif_decompress_lz4hc( xrif_t handle /**< [in/out] the xrif handle 
 /** The FastLZ compression level can be either 1 or 2. 1 is faster but lower compression, 2 is slower but better compression.  
   * The FastLZ docs say that 1 will be generally useful on short data.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if `handle` is a NULL pointer
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_BADARG if `fastlz_lev` is out of range.  Will set value to 1.
   * \returns \ref XRIF_NOERROR on success.
   * 
   * \ingroup compress_fastlz
-  */ 
+  */
 xrif_error_t xrif_set_fastlz_level( xrif_t handle,     ///< [in/out] the xrif handle to be configured
                                     int32_t fastlz_lev ///< [in] FastLZ level
                                   );
@@ -2182,9 +1966,9 @@ xrif_error_t xrif_set_fastlz_level( xrif_t handle,     ///< [in/out] the xrif ha
 /// Get the FastLZ compression level of the configured handle.
 /** This returns the current value of the FastLZ compression level.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, XRIF_ERROR_NULLPTR is returned.
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
-  * \returns the FastLZ compression level unless an error occurs, in which case XRIF_ERROR_NULLPTR.
+  * \returns the FastLZ compression level unless an error occurs, in which case XRIF_ERROR_INVALID_HANDLE or XRIF_ERROR_BUSY.
   * 
   * \ingroup compress_fastlz
   */
@@ -2203,7 +1987,7 @@ size_t xrif_min_compressed_size_fastlz(xrif_t handle /**< [in] the xrif handle *
 
 /// Compress using FastLZ
 /**
-  * \returns XRIF_ERROR_NULLPTR if handle is null
+  * \returns XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns XRIF_ERROR_INSUFFICIENT_SIZE if the destination buffer is not large enough
   * \returns XRIF_ERROR_FAILURE if fastlz_compress_level returns 0
   * \returns XRIF_NOERROR on 
@@ -2214,7 +1998,7 @@ xrif_error_t xrif_compress_fastlz( xrif_t handle /**< [in/out] the xrif handle *
 
 /// Decompress using FastLZ
 /**
-  * Reads m_compressed_size bytes from the raw buffer when m_compress_on_raw is true,
+  * Reads xrif_compressed_size() bytes from the raw buffer when xrif_compress_on_raw() is true,
   * or from the separate compressed buffer otherwise, into the reordered buffer.
   * Declared capacities must describe accessible storage; callers must also verify
   * that the complete payload was read before decoding. Capacity/length preflight
@@ -2223,7 +2007,7 @@ xrif_error_t xrif_compress_fastlz( xrif_t handle /**< [in/out] the xrif handle *
   * See \ref xrif_decoder_buffers for padding and shared decoder requirements.
   * Input length and expected reordered output extent must each be at most INT_MAX.
   *
-  * \returns XRIF_ERROR_NULLPTR if handle is null
+  * \returns XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns XRIF_ERROR_NOT_SETUP if a required buffer is missing
   * \returns XRIF_ERROR_INSUFFICIENT_SIZE if the source or reordered destination is too small
   * \returns XRIF_ERROR_INVALID_SIZE for zero/nonrepresentable lengths, invalid geometry,
@@ -2243,7 +2027,7 @@ xrif_error_t xrif_decompress_fastlz( xrif_t handle /**< [in/out] the xrif handle
 /** The `zstd` context structure for the configured direction is allocated and configured.
   * If direction is compression, the compression level is set in the context structure.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if \p handle is a NULL pointer.
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
   * \returns \ref XRIF_ERROR_INVALIDCONFIG if an invalid direction is specified in handle.
   * \returns \ref XRIF_ERROR_LIBERR + code on an error from `zstd`, where code is the `zstd` error code.
   * \returns \ref XRIF_ERROR_MALLOC if an allocation error occurs.  Check errno in this case.
@@ -2258,7 +2042,7 @@ xrif_error_t xrif_setup_zstd(xrif_t handle );
 /// De-allocate the `zstd` context
 /** The `zstd` context structures owned by handle are free()-ed using the `zstd` library calls.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if \p handle is a NULL pointer.
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
   * \returns \ref XRIF_ERROR_INVALIDCONFIG if an invalid direction is specified in handle.
   * \returns \ref XRIF_ERROR_LIBERR + code on an error from `zstd`, where code is the `zstd` error code.
   * \returns \ref XRIF_NOERROR on success.
@@ -2274,12 +2058,12 @@ xrif_error_t xrif_shutdown_zstd(xrif_t handle );
   * The lower the number the faster but with lower compression.  Setting 0 is equivalent to ZSTD_CLEVEL_DEFAULT (currently 3).
   * Note that the xrif default, XRIF_ZSTD_LEVEL_DEFAULT, is 1. 
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if `handle` is a NULL pointer
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_BADARG if `zstd_lev` is out of range.  Will set value to 1.
   * \returns \ref XRIF_NOERROR on success.
   * 
   * \ingroup compress_zstd
-  */ 
+  */
 xrif_error_t xrif_set_zstd_level( xrif_t handle,   ///< [in/out] the xrif handle to be configured
                                   int32_t zstd_lev ///< [in] new zstd level
                                 );
@@ -2287,11 +2071,10 @@ xrif_error_t xrif_set_zstd_level( xrif_t handle,   ///< [in/out] the xrif handle
 /// Get the zstd compression context structure of the configured handle.
 /** This returns the current pointer to the zstd compression context structure.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, NULL is returned.  This result could also indicate
-  * an uninitialized handle.  If further discrimination is needed you must check handle before calling this function.
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
   * \returns the zstd context structure pointer;
-  * \returns NULL if handle is NULL or uninitialized
+  * \returns NULL if the ID is invalid, busy or has no active context
   * 
   * \ingroup compress_zstd
   */
@@ -2300,11 +2083,10 @@ ZSTD_CCtx * xrif_zstd_cctx( xrif_t handle /**< [in] the xrif handle*/);
 /// Get the zstd decompression context structure of the configured handle.
 /** This returns the current pointer to the zstd decompression context structure.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, NULL is returned.  This result could also indicate
-  * an uninitialized handle.  If further discrimination is needed you must check handle before calling this function.
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
   * \returns the zstd context structure pointer;
-  * \returns NULL if handle is NULL or uninitialized
+  * \returns NULL if the ID is invalid, busy or has no active context
   * 
   * \ingroup compress_zstd
   */
@@ -2313,10 +2095,10 @@ ZSTD_DCtx * xrif_zstd_dctx( xrif_t handle /**< [in] the xrif handle*/);
 /// Get the zstd compression level of the configured handle.
 /** This returns the current zstd compression level.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, XRIF_ERROR_NULLPTR is returned. 
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
   * \returns the zstd compression level unless an error occurs.
-  * \returns XRIF_ERROR_NULLPTR if handle is NULL. 
+  * \returns XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
   * 
   * \ingroup compress_zstd
   */
@@ -2346,7 +2128,7 @@ xrif_error_t xrif_compress_zstd( xrif_t handle /**< [in/out] the xrif handle */)
   * Requires a live decompression context set up by \ref xrif_set_compress_direction
   * with XRIF_DIRECTION_DECOMPRESS after method configuration or header loading.
   *
-  * \returns XRIF_ERROR_NULLPTR if handle is null
+  * \returns XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns XRIF_ERROR_INVALIDCONFIG if direction or codec context is not configured for decompression
   * \returns XRIF_ERROR_NOT_SETUP if a required buffer is missing
   * \returns XRIF_ERROR_INSUFFICIENT_SIZE if source or reordered destination capacity is insufficient
@@ -2366,7 +2148,7 @@ xrif_error_t xrif_decompress_zstd( xrif_t handle /**< [in/out] the xrif handle *
 /** The `zlib` stream structure is configured for either compression (deflate) or decompression (inflate)
   * according to the current compression direction.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if \p handle is a NULL pointer.
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
   * \returns \ref XRIF_ERROR_INVALIDCONFIG if an invalid direction is specified in handle.
   * \returns \ref XRIF_ERROR_LIBERR + code on an error from `zlib`, where code is the `zlib` error code.
   * \returns \ref XRIF_ERROR_MALLOC if an allocation error occurs.  Check errno in this case.
@@ -2381,7 +2163,7 @@ xrif_error_t xrif_setup_zlib(xrif_t handle );
 /// De-allocate the `zlib` stream structure
 /** The `zlib` end function is called and the `z_stream` structure owned by handle is free()-ed.
   * 
-  * \returns \ref XRIF_ERROR_NULLPTR if \p handle is a NULL pointer.
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
   * \returns \ref XRIF_ERROR_INVALIDCONFIG if an invalid direction is specified in handle.
   * \returns \ref XRIF_ERROR_LIBERR + code on an error from `zlib`, where code is the `zlib` error code.
   * \returns \ref XRIF_NOERROR on success.
@@ -2401,7 +2183,7 @@ xrif_error_t xrif_shutdown_zlib(xrif_t handle );
   * XRIF processes whole streams per call. Reconfigure between calls; external pending
   * native-stream work is not preserved by replacing a compressor.
   *
-  * \returns \ref XRIF_ERROR_NULLPTR if handle is NULL
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_NOTIMPL if zlib is disabled; no metadata is changed
   * \returns \ref XRIF_ERROR_BADARG after applying the default for an out-of-range level
   * \returns a setup/cleanup error if native context replacement fails, taking precedence over BADARG
@@ -2416,7 +2198,7 @@ xrif_error_t xrif_set_zlib_level( xrif_t     handle /**< [in/out] the xrif handl
   * and Z_FIXED (4). The default is XRIF_ZLIB_STRATEGY_DEFAULT (Z_RLE).
   * Active-context replacement and failure behavior match \ref xrif_set_zlib_level.
   *
-  * \returns \ref XRIF_ERROR_NULLPTR if handle is NULL
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_NOTIMPL if zlib is disabled; no metadata is changed
   * \returns \ref XRIF_ERROR_BADARG after applying the default for an out-of-range strategy
   * \returns a setup/cleanup error if native context replacement fails, taking precedence over BADARG
@@ -2429,11 +2211,10 @@ xrif_error_t xrif_set_zlib_strategy( xrif_t     handle /**< [in/out] the xrif ha
 /// Get the zlib stream structure of the configured handle.
 /** This returns the current pointer to the zlib stream structure.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, NULL is returned.  This result could also indicate
-  * an uninitialized handle.  If further discrimination is needed you must check handle before calling this function.
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
   * \returns the zlib stream structure pointer
-  * \returns NULL if handle is NULL or uninitialized
+  * \returns NULL if the ID is invalid, busy or has no active context
   * 
   * \ingroup compress_zlib
   */
@@ -2442,10 +2223,10 @@ z_stream * xrif_zlib_stream( xrif_t handle /**< [in] the xrif handle*/);
 /// Get the zlib compression level of the configured handle.
 /** This returns the current zlib compression level.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, XRIF_ERROR_NULLPTR is returned. 
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
   * \returns the zlib compression level unless an error occurs.
-  * \returns XRIF_ERROR_NULLPTR if handle is NULL. 
+  * \returns XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
   * 
   * \ingroup compress_zlib
   */
@@ -2454,10 +2235,10 @@ xrif_int_t xrif_zlib_level( xrif_t handle /**< [in] the xrif handle*/);
 /// Get the zlib compression strategy of the configured handle.
 /** This returns the current zlib compression strategy.
   *
-  * Error handling: the only possible error is that \p handle is NULL.  In this case, XRIF_ERROR_NULLPTR is returned.
+  * See \ref xrif_access_rules for invalid or busy IDs.
   * 
   * \returns the zlib compression level unless an error occurs.
-  * \returns XRIF_ERROR_NULLPTR if handle is NULL.
+  * \returns XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
   * 
   * \ingroup compress_zlib
   */
@@ -2465,7 +2246,8 @@ xrif_int_t xrif_zlib_strategy( xrif_t handle /**< [in] the xrif handle*/);
 
 /// Calculate the minimum size of the compressed buffer for zlib compression
 /**
-  * This uses zlib::deflateBound for the minimum reordered buffer size.
+  * Uses the cached deflateBound for the reordered byte count. Without a matching
+  * configuration, the query may allocate a temporary compressor. The handle is unchanged.
   * 
   * \returns the minimum size on success
   * \returns 0 otherwise
@@ -2484,11 +2266,11 @@ xrif_error_t xrif_compress_zlib( xrif_t handle /**< [in/out] the xrif handle */)
 /// Decompress using zlib inflate
 /** See \ref xrif_decoder_buffers for source selection, capacities, and partial output on errors.
   * Uses bounded uInt windows with size_t totals; a complete stream trailer is required.
-  * The stream must consume exactly m_compressed_size bytes; trailing input returns XRIF_ERROR_INVALID_SIZE.
+  * The stream must consume exactly xrif_compressed_size() bytes; trailing input returns XRIF_ERROR_INVALID_SIZE.
   * Requires a live decompression context set up by \ref xrif_set_compress_direction
   * with XRIF_DIRECTION_DECOMPRESS after method configuration or header loading.
   *
-  * \returns XRIF_ERROR_NULLPTR if handle is null
+  * \returns XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns XRIF_ERROR_INVALIDCONFIG if direction or codec context is not configured for decompression
   * \returns XRIF_ERROR_NOT_SETUP if a required buffer is missing
   * \returns XRIF_ERROR_INSUFFICIENT_SIZE if source or reordered destination capacity is insufficient
@@ -2509,7 +2291,7 @@ xrif_error_t xrif_decompress_zlib( xrif_t handle /**< [in/out] the xrif handle *
  *  Getters such as \ref xrif_encode_time return the last measured result. Use \ref xrif_calc_encode_time
  *  to calculate from the current timestamps. The same distinction applies to \ref xrif_decode_time
  *  and \ref xrif_calc_decode_time. Rates are zero when the measured duration is zero.
- *  \returns XRIF_NOERROR on success or XRIF_ERROR_NULLPTR for a null handle.
+ *  \returns XRIF_NOERROR on success or XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
  *  \ingroup xrif_performance
  */
 xrif_error_t
@@ -2517,296 +2299,296 @@ xrif_set_calc_performance( xrif_t        handle /**< [in/out] Initialized handle
                            unsigned char enabled /**< [in] Nonzero to enable updates, zero to disable. */ );
 
 /// Get the performance calculation flag.
-/** \returns Nonzero when enabled, zero when disabled or for a null handle.
+/** \returns Nonzero when enabled, zero when disabled or for an invalid or busy ID.
  *  \ingroup xrif_performance
  */
-unsigned char xrif_calc_performance( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+unsigned char xrif_calc_performance( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached compression ratio (compressed bytes divided by raw bytes).
-/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for a null handle.
+/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for an invalid or busy ID.
  *  \see xrif_calc_compression_ratio
  *  \ingroup xrif_performance
  */
-double xrif_compression_ratio( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_compression_ratio( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached encode time in seconds.
-/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for a null handle.
+/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for an invalid or busy ID.
  *  \see xrif_calc_encode_time
  *  \ingroup xrif_performance
  */
-double xrif_encode_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_encode_time( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached encode rate in bytes per second.
-/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for a null handle.
+/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for an invalid or busy ID.
  *  \see xrif_calc_encode_rate
  *  \ingroup xrif_performance
  */
-double xrif_encode_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_encode_rate( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached difference time in seconds.
-/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for a null handle.
+/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for an invalid or busy ID.
  *  \see xrif_calc_difference_time
  *  \ingroup xrif_performance
  */
-double xrif_difference_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_difference_time( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached difference rate in bytes per second.
-/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for a null handle.
+/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for an invalid or busy ID.
  *  \see xrif_calc_difference_rate
  *  \ingroup xrif_performance
  */
-double xrif_difference_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_difference_rate( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached reorder time in seconds.
-/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for a null handle.
+/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for an invalid or busy ID.
  *  \see xrif_calc_reorder_time
  *  \ingroup xrif_performance
  */
-double xrif_reorder_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_reorder_time( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached reorder rate in bytes per second.
-/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for a null handle.
+/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for an invalid or busy ID.
  *  \see xrif_calc_reorder_rate
  *  \ingroup xrif_performance
  */
-double xrif_reorder_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_reorder_rate( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached compress time in seconds.
-/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for a null handle.
+/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for an invalid or busy ID.
  *  \see xrif_calc_compress_time
  *  \ingroup xrif_performance
  */
-double xrif_compress_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_compress_time( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached compress rate in bytes per second.
-/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for a null handle.
+/** \returns The last value saved by \ref xrif_encode, or zero before measurement or for an invalid or busy ID.
  *  \see xrif_calc_compress_rate
  *  \ingroup xrif_performance
  */
-double xrif_compress_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_compress_rate( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached decoding time in seconds.
-/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for a null handle.
+/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for an invalid or busy ID.
  *  \see xrif_calc_decode_time
  *  \ingroup xrif_performance
  */
-double xrif_decode_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_decode_time( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached decoding rate in bytes per second.
-/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for a null handle.
+/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for an invalid or busy ID.
  *  \see xrif_calc_decode_rate
  *  \ingroup xrif_performance
  */
-double xrif_decode_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_decode_rate( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached decompression time in seconds.
-/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for a null handle.
+/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for an invalid or busy ID.
  *  \see xrif_calc_decompress_time
  *  \ingroup xrif_performance
  */
-double xrif_decompress_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_decompress_time( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached decompression rate in bytes per second.
-/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for a null handle.
+/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for an invalid or busy ID.
  *  \see xrif_calc_decompress_rate
  *  \ingroup xrif_performance
  */
-double xrif_decompress_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_decompress_rate( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached unreordering time in seconds.
-/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for a null handle.
+/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for an invalid or busy ID.
  *  \see xrif_calc_unreorder_time
  *  \ingroup xrif_performance
  */
-double xrif_unreorder_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_unreorder_time( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached unreordering rate in bytes per second.
-/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for a null handle.
+/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for an invalid or busy ID.
  *  \see xrif_calc_unreorder_rate
  *  \ingroup xrif_performance
  */
-double xrif_unreorder_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_unreorder_rate( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached undifferencing time in seconds.
-/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for a null handle.
+/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for an invalid or busy ID.
  *  \see xrif_calc_undifference_time
  *  \ingroup xrif_performance
  */
-double xrif_undifference_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_undifference_time( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached undifferencing rate in bytes per second.
-/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for a null handle.
+/** \returns The last value saved by \ref xrif_decode, or zero before measurement or for an invalid or busy ID.
  *  \see xrif_calc_undifference_rate
  *  \ingroup xrif_performance
  */
-double xrif_undifference_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_undifference_rate( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the recorded start of differencing.
-/** \returns A copy of the timestamp, or a zero timespec before recording or for a null handle.
+/** \returns A copy of the timestamp, or a zero timespec before recording or for an invalid or busy ID.
  *  \ingroup xrif_performance
  */
-struct timespec xrif_ts_difference_start( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+struct timespec xrif_ts_difference_start( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the recorded start of reordering.
-/** \returns A copy of the timestamp, or a zero timespec before recording or for a null handle.
+/** \returns A copy of the timestamp, or a zero timespec before recording or for an invalid or busy ID.
  *  \ingroup xrif_performance
  */
-struct timespec xrif_ts_reorder_start( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+struct timespec xrif_ts_reorder_start( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the recorded start of compression.
-/** \returns A copy of the timestamp, or a zero timespec before recording or for a null handle.
+/** \returns A copy of the timestamp, or a zero timespec before recording or for an invalid or busy ID.
  *  \ingroup xrif_performance
  */
-struct timespec xrif_ts_compress_start( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+struct timespec xrif_ts_compress_start( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the recorded end of compression.
-/** \returns A copy of the timestamp, or a zero timespec before recording or for a null handle.
+/** \returns A copy of the timestamp, or a zero timespec before recording or for an invalid or busy ID.
  *  \ingroup xrif_performance
  */
-struct timespec xrif_ts_compress_done( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+struct timespec xrif_ts_compress_done( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the recorded start of decompression.
-/** \returns A copy of the timestamp, or a zero timespec before recording or for a null handle.
+/** \returns A copy of the timestamp, or a zero timespec before recording or for an invalid or busy ID.
  *  \ingroup xrif_performance
  */
-struct timespec xrif_ts_decompress_start( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+struct timespec xrif_ts_decompress_start( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the recorded start of unreordering.
-/** \returns A copy of the timestamp, or a zero timespec before recording or for a null handle.
+/** \returns A copy of the timestamp, or a zero timespec before recording or for an invalid or busy ID.
  *  \ingroup xrif_performance
  */
-struct timespec xrif_ts_unreorder_start( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+struct timespec xrif_ts_unreorder_start( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the recorded start of undifferencing.
-/** \returns A copy of the timestamp, or a zero timespec before recording or for a null handle.
+/** \returns A copy of the timestamp, or a zero timespec before recording or for an invalid or busy ID.
  *  \ingroup xrif_performance
  */
-struct timespec xrif_ts_undifference_start( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+struct timespec xrif_ts_undifference_start( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the recorded end of undifferencing.
-/** \returns A copy of the timestamp, or a zero timespec before recording or for a null handle.
+/** \returns A copy of the timestamp, or a zero timespec before recording or for an invalid or busy ID.
  *  \ingroup xrif_performance
  */
-struct timespec xrif_ts_undifference_done( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+struct timespec xrif_ts_undifference_done( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Calculate the compression ratio from the current sizes.
 /** Leaves the saved \ref xrif_compression_ratio unchanged.
- *  \returns Compressed bytes divided by raw bytes, or zero for a null handle or zero raw size.
+ *  \returns Compressed bytes divided by raw bytes, or zero for an invalid or busy ID or zero raw size.
  *  \ingroup xrif_performance
  */
-double xrif_calc_compression_ratio( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_calc_compression_ratio( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Calculate the encoding time from the current timestamps.
 /** \returns Elapsed seconds from \ref xrif_ts_difference_start to \ref xrif_ts_compress_done.
- *  \returns Zero for a null handle, invalid nanoseconds or a nonpositive interval.
+ *  \returns Zero for an invalid or busy ID, invalid nanoseconds or a nonpositive interval.
  *  \ingroup xrif_performance
  */
-double xrif_calc_encode_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_calc_encode_time( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Calculate the encoding rate from the current raw size and timestamps.
 /** \returns Raw bytes per second using \ref xrif_calc_encode_time.
- *  \returns Zero for a null handle, zero raw size or zero elapsed time.
+ *  \returns Zero for an invalid or busy ID, zero raw size or zero elapsed time.
  *  \ingroup xrif_performance
  */
-double xrif_calc_encode_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_calc_encode_rate( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Calculate the differencing time from the current timestamps.
 /** \returns Elapsed seconds from \ref xrif_ts_difference_start to \ref xrif_ts_reorder_start.
- *  \returns Zero for a null handle, invalid nanoseconds or a nonpositive interval.
+ *  \returns Zero for an invalid or busy ID, invalid nanoseconds or a nonpositive interval.
  *  \ingroup xrif_performance
  */
-double xrif_calc_difference_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_calc_difference_time( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Calculate the differencing rate from the current raw size and timestamps.
 /** \returns Raw bytes per second using \ref xrif_calc_difference_time.
- *  \returns Zero for a null handle, zero raw size or zero elapsed time.
+ *  \returns Zero for an invalid or busy ID, zero raw size or zero elapsed time.
  *  \ingroup xrif_performance
  */
-double xrif_calc_difference_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_calc_difference_rate( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Calculate the reordering time from the current timestamps.
 /** \returns Elapsed seconds from \ref xrif_ts_reorder_start to \ref xrif_ts_compress_start.
- *  \returns Zero for a null handle, invalid nanoseconds or a nonpositive interval.
+ *  \returns Zero for an invalid or busy ID, invalid nanoseconds or a nonpositive interval.
  *  \ingroup xrif_performance
  */
-double xrif_calc_reorder_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_calc_reorder_time( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Calculate the reordering rate from the current raw size and timestamps.
 /** \returns Raw bytes per second using \ref xrif_calc_reorder_time.
- *  \returns Zero for a null handle, zero raw size or zero elapsed time.
+ *  \returns Zero for an invalid or busy ID, zero raw size or zero elapsed time.
  *  \ingroup xrif_performance
  */
-double xrif_calc_reorder_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_calc_reorder_rate( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Calculate the compression time from the current timestamps.
 /** \returns Elapsed seconds from \ref xrif_ts_compress_start to \ref xrif_ts_compress_done.
- *  \returns Zero for a null handle, invalid nanoseconds or a nonpositive interval.
+ *  \returns Zero for an invalid or busy ID, invalid nanoseconds or a nonpositive interval.
  *  \ingroup xrif_performance
  */
-double xrif_calc_compress_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_calc_compress_time( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Calculate the compression rate from the current raw size and timestamps.
 /** \returns Raw bytes per second using \ref xrif_calc_compress_time.
- *  \returns Zero for a null handle, zero raw size or zero elapsed time.
+ *  \returns Zero for an invalid or busy ID, zero raw size or zero elapsed time.
  *  \ingroup xrif_performance
  */
-double xrif_calc_compress_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_calc_compress_rate( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Calculate the decoding time from the current timestamps.
 /** \returns Elapsed seconds from \ref xrif_ts_decompress_start to \ref xrif_ts_undifference_done.
- *  \returns Zero for a null handle, invalid nanoseconds or a nonpositive interval.
+ *  \returns Zero for an invalid or busy ID, invalid nanoseconds or a nonpositive interval.
  *  \ingroup xrif_performance
  */
-double xrif_calc_decode_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_calc_decode_time( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Calculate the decoding rate from the current raw size and timestamps.
 /** \returns Raw bytes per second using \ref xrif_calc_decode_time.
- *  \returns Zero for a null handle, zero raw size or zero elapsed time.
+ *  \returns Zero for an invalid or busy ID, zero raw size or zero elapsed time.
  *  \ingroup xrif_performance
  */
-double xrif_calc_decode_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_calc_decode_rate( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Calculate the undifferencing time from the current timestamps.
 /** \returns Elapsed seconds from \ref xrif_ts_undifference_start to \ref xrif_ts_undifference_done.
- *  \returns Zero for a null handle, invalid nanoseconds or a nonpositive interval.
+ *  \returns Zero for an invalid or busy ID, invalid nanoseconds or a nonpositive interval.
  *  \ingroup xrif_performance
  */
-double xrif_calc_undifference_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_calc_undifference_time( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Calculate the undifferencing rate from the current raw size and timestamps.
 /** \returns Raw bytes per second using \ref xrif_calc_undifference_time.
- *  \returns Zero for a null handle, zero raw size or zero elapsed time.
+ *  \returns Zero for an invalid or busy ID, zero raw size or zero elapsed time.
  *  \ingroup xrif_performance
  */
-double xrif_calc_undifference_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_calc_undifference_rate( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Calculate the unreordering time from the current timestamps.
 /** \returns Elapsed seconds from \ref xrif_ts_unreorder_start to \ref xrif_ts_undifference_start.
- *  \returns Zero for a null handle, invalid nanoseconds or a nonpositive interval.
+ *  \returns Zero for an invalid or busy ID, invalid nanoseconds or a nonpositive interval.
  *  \ingroup xrif_performance
  */
-double xrif_calc_unreorder_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_calc_unreorder_time( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Calculate the unreordering rate from the current raw size and timestamps.
 /** \returns Raw bytes per second using \ref xrif_calc_unreorder_time.
- *  \returns Zero for a null handle, zero raw size or zero elapsed time.
+ *  \returns Zero for an invalid or busy ID, zero raw size or zero elapsed time.
  *  \ingroup xrif_performance
  */
-double xrif_calc_unreorder_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_calc_unreorder_rate( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Calculate the decompression time from the current timestamps.
 /** \returns Elapsed seconds from \ref xrif_ts_decompress_start to \ref xrif_ts_unreorder_start.
- *  \returns Zero for a null handle, invalid nanoseconds or a nonpositive interval.
+ *  \returns Zero for an invalid or busy ID, invalid nanoseconds or a nonpositive interval.
  *  \ingroup xrif_performance
  */
-double xrif_calc_decompress_time( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_calc_decompress_time( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Calculate the decompression rate from the current raw size and timestamps.
 /** \returns Raw bytes per second using \ref xrif_calc_decompress_time.
- *  \returns Zero for a null handle, zero raw size or zero elapsed time.
+ *  \returns Zero for an invalid or busy ID, zero raw size or zero elapsed time.
  *  \ingroup xrif_performance
  */
-double xrif_calc_decompress_rate( xrif_t handle /**< [in] Initialized handle or NULL. */ );
+double xrif_calc_decompress_rate( xrif_t handle /**< [in] Handle ID. */ );
 
 //==========================================================
 //             Utilities

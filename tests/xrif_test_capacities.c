@@ -2,7 +2,8 @@
  * \brief Independent byte-capacity boundaries for direct transforms and encode/decode.
  */
 
-#include "../src/xrif.h"
+/* Private fixtures exercise deliberately invalid state and allocation boundaries. */
+#include "../src/xrif_internal.h"
 #include <check.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -13,92 +14,92 @@
 
 /* Compiled typed entry points are tested without changing the installed API. */
 /// Capacity coverage for \ref xrif_difference_bayer_sint16.
-xrif_error_t xrif_difference_bayer_sint16( xrif_t handle );
+xrif_error_t xrif_difference_bayer_sint16( xrif_context handle );
 /// Capacity coverage for \ref xrif_difference_first_sint16.
-xrif_error_t xrif_difference_first_sint16( xrif_t handle );
+xrif_error_t xrif_difference_first_sint16( xrif_context handle );
 /// Capacity coverage for \ref xrif_difference_first_sint32.
-xrif_error_t xrif_difference_first_sint32( xrif_t handle );
+xrif_error_t xrif_difference_first_sint32( xrif_context handle );
 /// Capacity coverage for \ref xrif_difference_first_sint64.
-xrif_error_t xrif_difference_first_sint64( xrif_t handle );
+xrif_error_t xrif_difference_first_sint64( xrif_context handle );
 /// Capacity coverage for \ref xrif_difference_pixel0_sint16.
-xrif_error_t xrif_difference_pixel0_sint16( xrif_t handle );
+xrif_error_t xrif_difference_pixel0_sint16( xrif_context handle );
 /// Capacity coverage for \ref xrif_difference_pixel0_sint32.
-xrif_error_t xrif_difference_pixel0_sint32( xrif_t handle );
+xrif_error_t xrif_difference_pixel0_sint32( xrif_context handle );
 /// Capacity coverage for \ref xrif_difference_pixel0_sint64.
-xrif_error_t xrif_difference_pixel0_sint64( xrif_t handle );
+xrif_error_t xrif_difference_pixel0_sint64( xrif_context handle );
 /// Capacity coverage for \ref xrif_difference_pixel0_sint8.
-xrif_error_t xrif_difference_pixel0_sint8( xrif_t handle );
+xrif_error_t xrif_difference_pixel0_sint8( xrif_context handle );
 /// Capacity coverage for \ref xrif_difference_pixelL_sint16.
-xrif_error_t xrif_difference_pixelL_sint16( xrif_t handle );
+xrif_error_t xrif_difference_pixelL_sint16( xrif_context handle );
 /// Capacity coverage for \ref xrif_difference_pixelL_sint32.
-xrif_error_t xrif_difference_pixelL_sint32( xrif_t handle );
+xrif_error_t xrif_difference_pixelL_sint32( xrif_context handle );
 /// Capacity coverage for \ref xrif_difference_pixelL_sint64.
-xrif_error_t xrif_difference_pixelL_sint64( xrif_t handle );
+xrif_error_t xrif_difference_pixelL_sint64( xrif_context handle );
 /// Capacity coverage for \ref xrif_difference_pixelL_sint8.
-xrif_error_t xrif_difference_pixelL_sint8( xrif_t handle );
+xrif_error_t xrif_difference_pixelL_sint8( xrif_context handle );
 /// Capacity coverage for \ref xrif_difference_previous0_sint16.
-xrif_error_t xrif_difference_previous0_sint16( xrif_t handle );
+xrif_error_t xrif_difference_previous0_sint16( xrif_context handle );
 /// Capacity coverage for \ref xrif_difference_previous0_sint32.
-xrif_error_t xrif_difference_previous0_sint32( xrif_t handle );
+xrif_error_t xrif_difference_previous0_sint32( xrif_context handle );
 /// Capacity coverage for \ref xrif_difference_previous0_sint64.
-xrif_error_t xrif_difference_previous0_sint64( xrif_t handle );
+xrif_error_t xrif_difference_previous0_sint64( xrif_context handle );
 /// Capacity coverage for \ref xrif_difference_previous_sint16.
-xrif_error_t xrif_difference_previous_sint16( xrif_t handle );
+xrif_error_t xrif_difference_previous_sint16( xrif_context handle );
 /// Capacity coverage for \ref xrif_difference_previous_sint32.
-xrif_error_t xrif_difference_previous_sint32( xrif_t handle );
+xrif_error_t xrif_difference_previous_sint32( xrif_context handle );
 /// Capacity coverage for \ref xrif_difference_previous_sint64.
-xrif_error_t xrif_difference_previous_sint64( xrif_t handle );
+xrif_error_t xrif_difference_previous_sint64( xrif_context handle );
 /// Capacity coverage for \ref xrif_reorder_bitpack_sint16.
-xrif_error_t xrif_reorder_bitpack_sint16( xrif_t handle );
+xrif_error_t xrif_reorder_bitpack_sint16( xrif_context handle );
 /// Capacity coverage for \ref xrif_reorder_bytepack_renibble_sint16.
-xrif_error_t xrif_reorder_bytepack_renibble_sint16( xrif_t handle );
+xrif_error_t xrif_reorder_bytepack_renibble_sint16( xrif_context handle );
 /// Capacity coverage for \ref xrif_reorder_bytepack_sint16.
-xrif_error_t xrif_reorder_bytepack_sint16( xrif_t handle );
+xrif_error_t xrif_reorder_bytepack_sint16( xrif_context handle );
 /// Capacity coverage for \ref xrif_reorder_bytepack_sint32.
-xrif_error_t xrif_reorder_bytepack_sint32( xrif_t handle );
+xrif_error_t xrif_reorder_bytepack_sint32( xrif_context handle );
 /// Capacity coverage for \ref xrif_undifference_first_sint16.
-xrif_error_t xrif_undifference_first_sint16( xrif_t handle );
+xrif_error_t xrif_undifference_first_sint16( xrif_context handle );
 /// Capacity coverage for \ref xrif_undifference_first_sint32.
-xrif_error_t xrif_undifference_first_sint32( xrif_t handle );
+xrif_error_t xrif_undifference_first_sint32( xrif_context handle );
 /// Capacity coverage for \ref xrif_undifference_first_sint64.
-xrif_error_t xrif_undifference_first_sint64( xrif_t handle );
+xrif_error_t xrif_undifference_first_sint64( xrif_context handle );
 /// Capacity coverage for \ref xrif_undifference_pixel0_sint16.
-xrif_error_t xrif_undifference_pixel0_sint16( xrif_t handle );
+xrif_error_t xrif_undifference_pixel0_sint16( xrif_context handle );
 /// Capacity coverage for \ref xrif_undifference_pixel0_sint32.
-xrif_error_t xrif_undifference_pixel0_sint32( xrif_t handle );
+xrif_error_t xrif_undifference_pixel0_sint32( xrif_context handle );
 /// Capacity coverage for \ref xrif_undifference_pixel0_sint64.
-xrif_error_t xrif_undifference_pixel0_sint64( xrif_t handle );
+xrif_error_t xrif_undifference_pixel0_sint64( xrif_context handle );
 /// Capacity coverage for \ref xrif_undifference_pixel0_sint8.
-xrif_error_t xrif_undifference_pixel0_sint8( xrif_t handle );
+xrif_error_t xrif_undifference_pixel0_sint8( xrif_context handle );
 /// Capacity coverage for \ref xrif_undifference_pixelL_sint16.
-xrif_error_t xrif_undifference_pixelL_sint16( xrif_t handle );
+xrif_error_t xrif_undifference_pixelL_sint16( xrif_context handle );
 /// Capacity coverage for \ref xrif_undifference_pixelL_sint32.
-xrif_error_t xrif_undifference_pixelL_sint32( xrif_t handle );
+xrif_error_t xrif_undifference_pixelL_sint32( xrif_context handle );
 /// Capacity coverage for \ref xrif_undifference_pixelL_sint64.
-xrif_error_t xrif_undifference_pixelL_sint64( xrif_t handle );
+xrif_error_t xrif_undifference_pixelL_sint64( xrif_context handle );
 /// Capacity coverage for \ref xrif_undifference_pixelL_sint8.
-xrif_error_t xrif_undifference_pixelL_sint8( xrif_t handle );
+xrif_error_t xrif_undifference_pixelL_sint8( xrif_context handle );
 /// Capacity coverage for \ref xrif_undifference_previous0_sint16.
-xrif_error_t xrif_undifference_previous0_sint16( xrif_t handle );
+xrif_error_t xrif_undifference_previous0_sint16( xrif_context handle );
 /// Capacity coverage for \ref xrif_undifference_previous0_sint32.
-xrif_error_t xrif_undifference_previous0_sint32( xrif_t handle );
+xrif_error_t xrif_undifference_previous0_sint32( xrif_context handle );
 /// Capacity coverage for \ref xrif_undifference_previous0_sint64.
-xrif_error_t xrif_undifference_previous0_sint64( xrif_t handle );
+xrif_error_t xrif_undifference_previous0_sint64( xrif_context handle );
 /// Capacity coverage for \ref xrif_undifference_previous_sint16.
-xrif_error_t xrif_undifference_previous_sint16( xrif_t handle );
+xrif_error_t xrif_undifference_previous_sint16( xrif_context handle );
 /// Capacity coverage for \ref xrif_undifference_previous_sint32.
-xrif_error_t xrif_undifference_previous_sint32( xrif_t handle );
+xrif_error_t xrif_undifference_previous_sint32( xrif_context handle );
 /// Capacity coverage for \ref xrif_undifference_previous_sint64.
-xrif_error_t xrif_undifference_previous_sint64( xrif_t handle );
+xrif_error_t xrif_undifference_previous_sint64( xrif_context handle );
 /// Capacity coverage for \ref xrif_unreorder_bitpack_sint16.
-xrif_error_t xrif_unreorder_bitpack_sint16( xrif_t handle );
+xrif_error_t xrif_unreorder_bitpack_sint16( xrif_context handle );
 /// Capacity coverage for \ref xrif_unreorder_bytepack_renibble_sint16.
-xrif_error_t xrif_unreorder_bytepack_renibble_sint16( xrif_t handle );
+xrif_error_t xrif_unreorder_bytepack_renibble_sint16( xrif_context handle );
 /// Capacity coverage for \ref xrif_unreorder_bytepack_sint16.
-xrif_error_t xrif_unreorder_bytepack_sint16( xrif_t handle );
+xrif_error_t xrif_unreorder_bytepack_sint16( xrif_context handle );
 
 /// \cond
-typedef xrif_error_t ( *transform_fn )( xrif_t );
+typedef xrif_error_t ( *transform_fn )( xrif_context );
 
 /// A forward/inverse pair and its valid test configuration; zero reorder means raw-only.
 typedef struct
@@ -115,14 +116,14 @@ typedef struct
 } transform_pair;
 
 static const transform_pair pairs[] = {
-    { "dispatch NONE 8", xrif_difference, xrif_undifference, XRIF_DIFFERENCE_NONE, 0, 1, 0, 1, 0 },
-    { "dispatch NONE 16", xrif_difference, xrif_undifference, XRIF_DIFFERENCE_NONE, 0, 2, 0, 1, 0 },
-    { "dispatch NONE 32", xrif_difference, xrif_undifference, XRIF_DIFFERENCE_NONE, 0, 4, 0, 1, 0 },
-    { "dispatch NONE 64", xrif_difference, xrif_undifference, XRIF_DIFFERENCE_NONE, 0, 8, 0, 1, 0 },
-    { "dispatch previous0 16", xrif_difference, xrif_undifference, XRIF_DIFFERENCE_PREVIOUS0, 0, 2, 0, 1, 0 },
+    { "dispatch NONE 8", xrif_impl_difference, xrif_impl_undifference, XRIF_DIFFERENCE_NONE, 0, 1, 0, 1, 0 },
+    { "dispatch NONE 16", xrif_impl_difference, xrif_impl_undifference, XRIF_DIFFERENCE_NONE, 0, 2, 0, 1, 0 },
+    { "dispatch NONE 32", xrif_impl_difference, xrif_impl_undifference, XRIF_DIFFERENCE_NONE, 0, 4, 0, 1, 0 },
+    { "dispatch NONE 64", xrif_impl_difference, xrif_impl_undifference, XRIF_DIFFERENCE_NONE, 0, 8, 0, 1, 0 },
+    { "dispatch previous0 16", xrif_impl_difference, xrif_impl_undifference, XRIF_DIFFERENCE_PREVIOUS0, 0, 2, 0, 1, 0 },
     { "previous0 16",
-      xrif_difference_previous0,
-      xrif_undifference_previous0,
+      xrif_impl_difference_previous0,
+      xrif_impl_undifference_previous0,
       XRIF_DIFFERENCE_PREVIOUS0,
       0,
       2,
@@ -138,10 +139,10 @@ static const transform_pair pairs[] = {
       1,
       1,
       0 },
-    { "dispatch previous0 32", xrif_difference, xrif_undifference, XRIF_DIFFERENCE_PREVIOUS0, 0, 4, 0, 1, 0 },
+    { "dispatch previous0 32", xrif_impl_difference, xrif_impl_undifference, XRIF_DIFFERENCE_PREVIOUS0, 0, 4, 0, 1, 0 },
     { "previous0 32",
-      xrif_difference_previous0,
-      xrif_undifference_previous0,
+      xrif_impl_difference_previous0,
+      xrif_impl_undifference_previous0,
       XRIF_DIFFERENCE_PREVIOUS0,
       0,
       4,
@@ -157,10 +158,10 @@ static const transform_pair pairs[] = {
       1,
       1,
       0 },
-    { "dispatch previous0 64", xrif_difference, xrif_undifference, XRIF_DIFFERENCE_PREVIOUS0, 0, 8, 0, 1, 0 },
+    { "dispatch previous0 64", xrif_impl_difference, xrif_impl_undifference, XRIF_DIFFERENCE_PREVIOUS0, 0, 8, 0, 1, 0 },
     { "previous0 64",
-      xrif_difference_previous0,
-      xrif_undifference_previous0,
+      xrif_impl_difference_previous0,
+      xrif_impl_undifference_previous0,
       XRIF_DIFFERENCE_PREVIOUS0,
       0,
       8,
@@ -176,8 +177,16 @@ static const transform_pair pairs[] = {
       1,
       1,
       0 },
-    { "dispatch previous 16", xrif_difference, xrif_undifference, XRIF_DIFFERENCE_PREVIOUS, 0, 2, 0, 1, 0 },
-    { "previous 16", xrif_difference_previous, xrif_undifference_previous, XRIF_DIFFERENCE_PREVIOUS, 0, 2, 0, 1, 0 },
+    { "dispatch previous 16", xrif_impl_difference, xrif_impl_undifference, XRIF_DIFFERENCE_PREVIOUS, 0, 2, 0, 1, 0 },
+    { "previous 16",
+      xrif_impl_difference_previous,
+      xrif_impl_undifference_previous,
+      XRIF_DIFFERENCE_PREVIOUS,
+      0,
+      2,
+      0,
+      1,
+      0 },
     { "previous typed 16",
       xrif_difference_previous_sint16,
       xrif_undifference_previous_sint16,
@@ -187,8 +196,16 @@ static const transform_pair pairs[] = {
       1,
       1,
       0 },
-    { "dispatch previous 32", xrif_difference, xrif_undifference, XRIF_DIFFERENCE_PREVIOUS, 0, 4, 0, 1, 0 },
-    { "previous 32", xrif_difference_previous, xrif_undifference_previous, XRIF_DIFFERENCE_PREVIOUS, 0, 4, 0, 1, 0 },
+    { "dispatch previous 32", xrif_impl_difference, xrif_impl_undifference, XRIF_DIFFERENCE_PREVIOUS, 0, 4, 0, 1, 0 },
+    { "previous 32",
+      xrif_impl_difference_previous,
+      xrif_impl_undifference_previous,
+      XRIF_DIFFERENCE_PREVIOUS,
+      0,
+      4,
+      0,
+      1,
+      0 },
     { "previous typed 32",
       xrif_difference_previous_sint32,
       xrif_undifference_previous_sint32,
@@ -198,8 +215,16 @@ static const transform_pair pairs[] = {
       1,
       1,
       0 },
-    { "dispatch previous 64", xrif_difference, xrif_undifference, XRIF_DIFFERENCE_PREVIOUS, 0, 8, 0, 1, 0 },
-    { "previous 64", xrif_difference_previous, xrif_undifference_previous, XRIF_DIFFERENCE_PREVIOUS, 0, 8, 0, 1, 0 },
+    { "dispatch previous 64", xrif_impl_difference, xrif_impl_undifference, XRIF_DIFFERENCE_PREVIOUS, 0, 8, 0, 1, 0 },
+    { "previous 64",
+      xrif_impl_difference_previous,
+      xrif_impl_undifference_previous,
+      XRIF_DIFFERENCE_PREVIOUS,
+      0,
+      8,
+      0,
+      1,
+      0 },
     { "previous typed 64",
       xrif_difference_previous_sint64,
       xrif_undifference_previous_sint64,
@@ -209,8 +234,8 @@ static const transform_pair pairs[] = {
       1,
       1,
       0 },
-    { "dispatch first 16", xrif_difference, xrif_undifference, XRIF_DIFFERENCE_FIRST, 0, 2, 0, 1, 0 },
-    { "first 16", xrif_difference_first, xrif_undifference_first, XRIF_DIFFERENCE_FIRST, 0, 2, 0, 1, 0 },
+    { "dispatch first 16", xrif_impl_difference, xrif_impl_undifference, XRIF_DIFFERENCE_FIRST, 0, 2, 0, 1, 0 },
+    { "first 16", xrif_impl_difference_first, xrif_impl_undifference_first, XRIF_DIFFERENCE_FIRST, 0, 2, 0, 1, 0 },
     { "first typed 16",
       xrif_difference_first_sint16,
       xrif_undifference_first_sint16,
@@ -220,8 +245,8 @@ static const transform_pair pairs[] = {
       1,
       1,
       0 },
-    { "dispatch first 32", xrif_difference, xrif_undifference, XRIF_DIFFERENCE_FIRST, 0, 4, 0, 1, 0 },
-    { "first 32", xrif_difference_first, xrif_undifference_first, XRIF_DIFFERENCE_FIRST, 0, 4, 0, 1, 0 },
+    { "dispatch first 32", xrif_impl_difference, xrif_impl_undifference, XRIF_DIFFERENCE_FIRST, 0, 4, 0, 1, 0 },
+    { "first 32", xrif_impl_difference_first, xrif_impl_undifference_first, XRIF_DIFFERENCE_FIRST, 0, 4, 0, 1, 0 },
     { "first typed 32",
       xrif_difference_first_sint32,
       xrif_undifference_first_sint32,
@@ -231,8 +256,8 @@ static const transform_pair pairs[] = {
       1,
       1,
       0 },
-    { "dispatch first 64", xrif_difference, xrif_undifference, XRIF_DIFFERENCE_FIRST, 0, 8, 0, 1, 0 },
-    { "first 64", xrif_difference_first, xrif_undifference_first, XRIF_DIFFERENCE_FIRST, 0, 8, 0, 1, 0 },
+    { "dispatch first 64", xrif_impl_difference, xrif_impl_undifference, XRIF_DIFFERENCE_FIRST, 0, 8, 0, 1, 0 },
+    { "first 64", xrif_impl_difference_first, xrif_impl_undifference_first, XRIF_DIFFERENCE_FIRST, 0, 8, 0, 1, 0 },
     { "first typed 64",
       xrif_difference_first_sint64,
       xrif_undifference_first_sint64,
@@ -242,8 +267,8 @@ static const transform_pair pairs[] = {
       1,
       1,
       0 },
-    { "dispatch pixel0 8", xrif_difference, xrif_undifference, XRIF_DIFFERENCE_PIXEL0, 0, 1, 0, 1, 0 },
-    { "pixel0 8", xrif_difference_pixel0, xrif_undifference_pixel0, XRIF_DIFFERENCE_PIXEL0, 0, 1, 0, 1, 0 },
+    { "dispatch pixel0 8", xrif_impl_difference, xrif_impl_undifference, XRIF_DIFFERENCE_PIXEL0, 0, 1, 0, 1, 0 },
+    { "pixel0 8", xrif_impl_difference_pixel0, xrif_impl_undifference_pixel0, XRIF_DIFFERENCE_PIXEL0, 0, 1, 0, 1, 0 },
     { "pixel0 typed 8",
       xrif_difference_pixel0_sint8,
       xrif_undifference_pixel0_sint8,
@@ -253,8 +278,8 @@ static const transform_pair pairs[] = {
       1,
       1,
       0 },
-    { "dispatch pixel0 16", xrif_difference, xrif_undifference, XRIF_DIFFERENCE_PIXEL0, 0, 2, 0, 1, 0 },
-    { "pixel0 16", xrif_difference_pixel0, xrif_undifference_pixel0, XRIF_DIFFERENCE_PIXEL0, 0, 2, 0, 1, 0 },
+    { "dispatch pixel0 16", xrif_impl_difference, xrif_impl_undifference, XRIF_DIFFERENCE_PIXEL0, 0, 2, 0, 1, 0 },
+    { "pixel0 16", xrif_impl_difference_pixel0, xrif_impl_undifference_pixel0, XRIF_DIFFERENCE_PIXEL0, 0, 2, 0, 1, 0 },
     { "pixel0 typed 16",
       xrif_difference_pixel0_sint16,
       xrif_undifference_pixel0_sint16,
@@ -264,8 +289,8 @@ static const transform_pair pairs[] = {
       1,
       1,
       0 },
-    { "dispatch pixel0 32", xrif_difference, xrif_undifference, XRIF_DIFFERENCE_PIXEL0, 0, 4, 0, 1, 0 },
-    { "pixel0 32", xrif_difference_pixel0, xrif_undifference_pixel0, XRIF_DIFFERENCE_PIXEL0, 0, 4, 0, 1, 0 },
+    { "dispatch pixel0 32", xrif_impl_difference, xrif_impl_undifference, XRIF_DIFFERENCE_PIXEL0, 0, 4, 0, 1, 0 },
+    { "pixel0 32", xrif_impl_difference_pixel0, xrif_impl_undifference_pixel0, XRIF_DIFFERENCE_PIXEL0, 0, 4, 0, 1, 0 },
     { "pixel0 typed 32",
       xrif_difference_pixel0_sint32,
       xrif_undifference_pixel0_sint32,
@@ -275,8 +300,8 @@ static const transform_pair pairs[] = {
       1,
       1,
       0 },
-    { "dispatch pixel0 64", xrif_difference, xrif_undifference, XRIF_DIFFERENCE_PIXEL0, 0, 8, 0, 1, 0 },
-    { "pixel0 64", xrif_difference_pixel0, xrif_undifference_pixel0, XRIF_DIFFERENCE_PIXEL0, 0, 8, 0, 1, 0 },
+    { "dispatch pixel0 64", xrif_impl_difference, xrif_impl_undifference, XRIF_DIFFERENCE_PIXEL0, 0, 8, 0, 1, 0 },
+    { "pixel0 64", xrif_impl_difference_pixel0, xrif_impl_undifference_pixel0, XRIF_DIFFERENCE_PIXEL0, 0, 8, 0, 1, 0 },
     { "pixel0 typed 64",
       xrif_difference_pixel0_sint64,
       xrif_undifference_pixel0_sint64,
@@ -286,8 +311,8 @@ static const transform_pair pairs[] = {
       1,
       1,
       0 },
-    { "dispatch pixelL 8", xrif_difference, xrif_undifference, XRIF_DIFFERENCE_PIXELL, 0, 1, 0, 1, 0 },
-    { "pixelL 8", xrif_difference_pixelL, xrif_undifference_pixelL, XRIF_DIFFERENCE_PIXELL, 0, 1, 0, 1, 0 },
+    { "dispatch pixelL 8", xrif_impl_difference, xrif_impl_undifference, XRIF_DIFFERENCE_PIXELL, 0, 1, 0, 1, 0 },
+    { "pixelL 8", xrif_impl_difference_pixelL, xrif_impl_undifference_pixelL, XRIF_DIFFERENCE_PIXELL, 0, 1, 0, 1, 0 },
     { "pixelL typed 8",
       xrif_difference_pixelL_sint8,
       xrif_undifference_pixelL_sint8,
@@ -297,8 +322,8 @@ static const transform_pair pairs[] = {
       1,
       1,
       0 },
-    { "dispatch pixelL 16", xrif_difference, xrif_undifference, XRIF_DIFFERENCE_PIXELL, 0, 2, 0, 1, 0 },
-    { "pixelL 16", xrif_difference_pixelL, xrif_undifference_pixelL, XRIF_DIFFERENCE_PIXELL, 0, 2, 0, 1, 0 },
+    { "dispatch pixelL 16", xrif_impl_difference, xrif_impl_undifference, XRIF_DIFFERENCE_PIXELL, 0, 2, 0, 1, 0 },
+    { "pixelL 16", xrif_impl_difference_pixelL, xrif_impl_undifference_pixelL, XRIF_DIFFERENCE_PIXELL, 0, 2, 0, 1, 0 },
     { "pixelL typed 16",
       xrif_difference_pixelL_sint16,
       xrif_undifference_pixelL_sint16,
@@ -308,8 +333,8 @@ static const transform_pair pairs[] = {
       1,
       1,
       0 },
-    { "dispatch pixelL 32", xrif_difference, xrif_undifference, XRIF_DIFFERENCE_PIXELL, 0, 4, 0, 1, 0 },
-    { "pixelL 32", xrif_difference_pixelL, xrif_undifference_pixelL, XRIF_DIFFERENCE_PIXELL, 0, 4, 0, 1, 0 },
+    { "dispatch pixelL 32", xrif_impl_difference, xrif_impl_undifference, XRIF_DIFFERENCE_PIXELL, 0, 4, 0, 1, 0 },
+    { "pixelL 32", xrif_impl_difference_pixelL, xrif_impl_undifference_pixelL, XRIF_DIFFERENCE_PIXELL, 0, 4, 0, 1, 0 },
     { "pixelL typed 32",
       xrif_difference_pixelL_sint32,
       xrif_undifference_pixelL_sint32,
@@ -319,8 +344,8 @@ static const transform_pair pairs[] = {
       1,
       1,
       0 },
-    { "dispatch pixelL 64", xrif_difference, xrif_undifference, XRIF_DIFFERENCE_PIXELL, 0, 8, 0, 1, 0 },
-    { "pixelL 64", xrif_difference_pixelL, xrif_undifference_pixelL, XRIF_DIFFERENCE_PIXELL, 0, 8, 0, 1, 0 },
+    { "dispatch pixelL 64", xrif_impl_difference, xrif_impl_undifference, XRIF_DIFFERENCE_PIXELL, 0, 8, 0, 1, 0 },
+    { "pixelL 64", xrif_impl_difference_pixelL, xrif_impl_undifference_pixelL, XRIF_DIFFERENCE_PIXELL, 0, 8, 0, 1, 0 },
     { "pixelL typed 64",
       xrif_difference_pixelL_sint64,
       xrif_undifference_pixelL_sint64,
@@ -330,20 +355,60 @@ static const transform_pair pairs[] = {
       1,
       1,
       0 },
-    { "bayer 16", xrif_difference_bayer, NULL, XRIF_DIFFERENCE_NONE, 0, 2, 0, 0, 1 },
+    { "bayer 16", xrif_impl_difference_bayer, NULL, XRIF_DIFFERENCE_NONE, 0, 2, 0, 0, 1 },
     { "bayer 16", xrif_difference_bayer_sint16, NULL, XRIF_DIFFERENCE_NONE, 0, 2, 1, 0, 1 },
-    { "dispatch none 8", xrif_reorder, xrif_unreorder, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, 1, 0, 1, 0 },
-    { "direct none 8", xrif_reorder_none, xrif_unreorder_none, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, 1, 0, 1, 0 },
-    { "dispatch none 16", xrif_reorder, xrif_unreorder, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, 2, 0, 1, 0 },
-    { "direct none 16", xrif_reorder_none, xrif_unreorder_none, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, 2, 0, 1, 0 },
-    { "dispatch none 32", xrif_reorder, xrif_unreorder, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, 4, 0, 1, 0 },
-    { "direct none 32", xrif_reorder_none, xrif_unreorder_none, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, 4, 0, 1, 0 },
-    { "dispatch none 64", xrif_reorder, xrif_unreorder, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, 8, 0, 1, 0 },
-    { "direct none 64", xrif_reorder_none, xrif_unreorder_none, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, 8, 0, 1, 0 },
-    { "dispatch bytepack 16", xrif_reorder, xrif_unreorder, XRIF_DIFFERENCE_NONE, XRIF_REORDER_BYTEPACK, 2, 0, 1, 0 },
+    { "dispatch none 8", xrif_impl_reorder, xrif_impl_unreorder, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, 1, 0, 1, 0 },
+    { "direct none 8",
+      xrif_impl_reorder_none,
+      xrif_impl_unreorder_none,
+      XRIF_DIFFERENCE_NONE,
+      XRIF_REORDER_NONE,
+      1,
+      0,
+      1,
+      0 },
+    { "dispatch none 16", xrif_impl_reorder, xrif_impl_unreorder, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, 2, 0, 1, 0 },
+    { "direct none 16",
+      xrif_impl_reorder_none,
+      xrif_impl_unreorder_none,
+      XRIF_DIFFERENCE_NONE,
+      XRIF_REORDER_NONE,
+      2,
+      0,
+      1,
+      0 },
+    { "dispatch none 32", xrif_impl_reorder, xrif_impl_unreorder, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, 4, 0, 1, 0 },
+    { "direct none 32",
+      xrif_impl_reorder_none,
+      xrif_impl_unreorder_none,
+      XRIF_DIFFERENCE_NONE,
+      XRIF_REORDER_NONE,
+      4,
+      0,
+      1,
+      0 },
+    { "dispatch none 64", xrif_impl_reorder, xrif_impl_unreorder, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, 8, 0, 1, 0 },
+    { "direct none 64",
+      xrif_impl_reorder_none,
+      xrif_impl_unreorder_none,
+      XRIF_DIFFERENCE_NONE,
+      XRIF_REORDER_NONE,
+      8,
+      0,
+      1,
+      0 },
+    { "dispatch bytepack 16",
+      xrif_impl_reorder,
+      xrif_impl_unreorder,
+      XRIF_DIFFERENCE_NONE,
+      XRIF_REORDER_BYTEPACK,
+      2,
+      0,
+      1,
+      0 },
     { "direct bytepack 16",
-      xrif_reorder_bytepack,
-      xrif_unreorder_bytepack,
+      xrif_impl_reorder_bytepack,
+      xrif_impl_unreorder_bytepack,
       XRIF_DIFFERENCE_NONE,
       XRIF_REORDER_BYTEPACK,
       2,
@@ -359,10 +424,18 @@ static const transform_pair pairs[] = {
       1,
       1,
       0 },
-    { "dispatch bytepack 32", xrif_reorder, xrif_unreorder, XRIF_DIFFERENCE_NONE, XRIF_REORDER_BYTEPACK, 4, 0, 0, 0 },
+    { "dispatch bytepack 32",
+      xrif_impl_reorder,
+      xrif_impl_unreorder,
+      XRIF_DIFFERENCE_NONE,
+      XRIF_REORDER_BYTEPACK,
+      4,
+      0,
+      0,
+      0 },
     { "direct bytepack 32",
-      xrif_reorder_bytepack,
-      xrif_unreorder_bytepack,
+      xrif_impl_reorder_bytepack,
+      xrif_impl_unreorder_bytepack,
       XRIF_DIFFERENCE_NONE,
       XRIF_REORDER_BYTEPACK,
       4,
@@ -379,8 +452,8 @@ static const transform_pair pairs[] = {
       0,
       0 },
     { "dispatch bytepack_renibble 16",
-      xrif_reorder,
-      xrif_unreorder,
+      xrif_impl_reorder,
+      xrif_impl_unreorder,
       XRIF_DIFFERENCE_NONE,
       XRIF_REORDER_BYTEPACK_RENIBBLE,
       2,
@@ -388,8 +461,8 @@ static const transform_pair pairs[] = {
       1,
       0 },
     { "direct bytepack_renibble 16",
-      xrif_reorder_bytepack_renibble,
-      xrif_unreorder_bytepack_renibble,
+      xrif_impl_reorder_bytepack_renibble,
+      xrif_impl_unreorder_bytepack_renibble,
       XRIF_DIFFERENCE_NONE,
       XRIF_REORDER_BYTEPACK_RENIBBLE,
       2,
@@ -405,10 +478,18 @@ static const transform_pair pairs[] = {
       1,
       1,
       0 },
-    { "dispatch bitpack 16", xrif_reorder, xrif_unreorder, XRIF_DIFFERENCE_NONE, XRIF_REORDER_BITPACK, 2, 0, 0, 0 },
+    { "dispatch bitpack 16",
+      xrif_impl_reorder,
+      xrif_impl_unreorder,
+      XRIF_DIFFERENCE_NONE,
+      XRIF_REORDER_BITPACK,
+      2,
+      0,
+      0,
+      0 },
     { "direct bitpack 16",
-      xrif_reorder_bitpack,
-      xrif_unreorder_bitpack,
+      xrif_impl_reorder_bitpack,
+      xrif_impl_unreorder_bitpack,
       XRIF_DIFFERENCE_NONE,
       XRIF_REORDER_BITPACK,
       2,
@@ -448,7 +529,7 @@ typedef struct
 /// A handle borrows test storage so malformed capacity cases need no lying setter call.
 typedef struct
 {
-    xrif_t      m_handle;
+    xrif_context m_handle;
     test_buffer m_raw;
     test_buffer m_reordered;
 } fixture;
@@ -462,7 +543,7 @@ typedef struct
 } storage_state;
 
 /// Read the pointer/capacity/ownership contract for every buffer.
-static storage_state storage_snapshot( xrif_t h )
+static storage_state storage_snapshot( xrif_context h )
 {
     return (storage_state){ h->m_raw_buffer,
                             h->m_reordered_buffer,
@@ -476,7 +557,7 @@ static storage_state storage_snapshot( xrif_t h )
 }
 
 /// Check operations never replace or reclassify buffers.
-static void assert_storage( xrif_t h, storage_state before )
+static void assert_storage( xrif_context h, storage_state before )
 {
     ck_assert_ptr_eq( h->m_raw_buffer, before.m_raw );
     ck_assert_ptr_eq( h->m_reordered_buffer, before.m_reordered );
@@ -552,11 +633,11 @@ static fixture
 make_fixture( const transform_pair *pair, shape s, size_t raw, size_t reordered, int guarded, int difference )
 {
     fixture f;
-    ck_assert_int_eq( xrif_new( &f.m_handle ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_set_size( f.m_handle, s.m_w, s.m_h, s.m_d, s.m_f, type_for_width( pair->m_width ) ),
+    ck_assert_int_eq( xrif_impl_new( &f.m_handle ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_set_size( f.m_handle, s.m_w, s.m_h, s.m_d, s.m_f, type_for_width( pair->m_width ) ),
                       XRIF_NOERROR );
     ck_assert_int_eq(
-        xrif_configure(
+        xrif_impl_configure(
             f.m_handle, difference, pair->m_reorder ? pair->m_reorder : XRIF_REORDER_NONE, XRIF_COMPRESS_NONE ),
         XRIF_NOERROR );
     f.m_handle->m_compress_on_raw       = 0;
@@ -610,7 +691,7 @@ static void fill_samples( test_buffer *b, size_t width, size_t bytes )
 /// Safely delete a borrowed-storage fixture even when a pointer was set to NULL for a test.
 static void destroy_fixture( fixture *f )
 {
-    ck_assert_int_eq( xrif_delete( f->m_handle ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_delete( f->m_handle ), XRIF_NOERROR );
     free_buffer( &f->m_raw );
     free_buffer( &f->m_reordered );
 }
@@ -637,24 +718,24 @@ static void rejected( fixture *f, transform_fn fn, xrif_error_t expected, const 
 /// \ref xrif_unreorder_bytepack, and \ref xrif_unreorder, including the independently short source.
 START_TEST( original_reproductions )
 {
-    transform_fn operations[] = { xrif_difference_previous,
-                                  xrif_difference,
-                                  xrif_unreorder_bytepack,
-                                  xrif_unreorder,
-                                  xrif_unreorder_bytepack,
-                                  xrif_unreorder };
-    xrif_t       h;
-    ck_assert_int_eq( xrif_new( &h ), XRIF_NOERROR );
+    transform_fn operations[] = { xrif_impl_difference_previous,
+                                  xrif_impl_difference,
+                                  xrif_impl_unreorder_bytepack,
+                                  xrif_impl_unreorder,
+                                  xrif_impl_unreorder_bytepack,
+                                  xrif_impl_unreorder };
+    xrif_context h;
+    ck_assert_int_eq( xrif_impl_new( &h ), XRIF_NOERROR );
     h->m_compress_on_raw = 0;
-    ck_assert_int_eq( xrif_set_size( h, 2, 1, 1, 1, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_configure( h, XRIF_DIFFERENCE_PREVIOUS, XRIF_REORDER_BYTEPACK, XRIF_COMPRESS_NONE ),
+    ck_assert_int_eq( xrif_impl_set_size( h, 2, 1, 1, 1, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_configure( h, XRIF_DIFFERENCE_PREVIOUS, XRIF_REORDER_BYTEPACK, XRIF_COMPRESS_NONE ),
                       XRIF_NOERROR );
-    ck_assert_int_eq( xrif_allocate( h ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_set_size( h, 4, 1, 1, 1, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_allocate( h ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_set_size( h, 4, 1, 1, 1, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
     if( _i < 4 )
-        ck_assert_int_eq( xrif_allocate_reordered( h ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_impl_allocate_reordered( h ), XRIF_NOERROR );
     else
-        ck_assert_int_eq( xrif_allocate_raw( h ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_impl_allocate_raw( h ), XRIF_NOERROR );
     storage_state before = storage_snapshot( h );
     ck_assert( before.m_raw_capacity == ( _i < 4 ? 4 : 8 ) );
     ck_assert( before.m_reordered_capacity == ( _i < 4 ? 8 : 4 ) );
@@ -666,7 +747,7 @@ START_TEST( original_reproductions )
         ck_assert_int_eq( (unsigned char)h->m_raw_buffer[i], 0x5a );
     for( size_t i = 0; i < before.m_reordered_capacity; ++i )
         ck_assert_int_eq( (unsigned char)h->m_reordered_buffer[i], 0x5a );
-    ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_delete( h ), XRIF_NOERROR );
 }
 END_TEST
 
@@ -710,7 +791,7 @@ START_TEST( rejection_matrix )
                                                       guarded,
                                                       prefixes[prefix] );
                             /* A direct method validates its own extent even if another is configured. */
-                            if( slot && reordered > raw && fn != xrif_reorder && fn != xrif_unreorder )
+                            if( slot && reordered > raw && fn != xrif_impl_reorder && fn != xrif_impl_unreorder )
                                 f.m_handle->m_reorder_method = XRIF_REORDER_NONE;
                             /* Representative rejection must precede any parallel region. */
                             f.m_handle->m_omp_parallel = guarded;
@@ -760,7 +841,7 @@ START_TEST( invalid_prerequisites )
             {
                 size_t wrong_width = pair->m_width == 1 ? 2 : 1;
                 ck_assert_int_eq(
-                    xrif_set_size( f.m_handle, s.m_w, s.m_h, s.m_d, s.m_f, type_for_width( wrong_width ) ),
+                    xrif_impl_set_size( f.m_handle, s.m_w, s.m_h, s.m_d, s.m_f, type_for_width( wrong_width ) ),
                     XRIF_NOERROR );
                 expected = XRIF_ERROR_INVALID_TYPE;
             }
@@ -824,13 +905,13 @@ START_TEST( pipeline_capacities )
     int decoding = ( _i / 2 ) % 2;
     int slot     = _i % 2;
     /* Reference encoder provides a real payload and a successful pipeline control. */
-    xrif_t reference;
-    ck_assert_int_eq( xrif_new( &reference ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_set_size( reference, 16, 4, 2, 3, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_configure( reference, XRIF_DIFFERENCE_PREVIOUS, XRIF_REORDER_BYTEPACK, codec ),
+    xrif_context reference;
+    ck_assert_int_eq( xrif_impl_new( &reference ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_set_size( reference, 16, 4, 2, 3, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_configure( reference, XRIF_DIFFERENCE_PREVIOUS, XRIF_REORDER_BYTEPACK, codec ),
                       XRIF_NOERROR );
     reference->m_compress_on_raw = on_raw;
-    ck_assert_int_eq( xrif_allocate( reference ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_allocate( reference ), XRIF_NOERROR );
     unsigned char original[768];
     for( size_t i = 0; i < sizeof( original ) / 2; ++i )
     {
@@ -838,17 +919,17 @@ START_TEST( pipeline_capacities )
         memcpy( original + i * 2, &sample, 2 );
     }
     memcpy( reference->m_raw_buffer, original, sizeof( original ) );
-    ck_assert_int_eq( xrif_encode( reference ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_encode( reference ), XRIF_NOERROR );
     size_t payload_size = reference->m_compressed_size;
     char  *payload      = malloc( payload_size );
     ck_assert_ptr_nonnull( payload );
     memcpy( payload, on_raw ? reference->m_raw_buffer : reference->m_compressed_buffer, payload_size );
     size_t raw_capacity        = reference->m_raw_buffer_size;
-    size_t compressed_capacity = xrif_min_compressed_size( reference );
-    ck_assert_int_eq( xrif_set_compress_direction( reference, XRIF_DIRECTION_DECOMPRESS ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_decode( reference ), XRIF_NOERROR );
+    size_t compressed_capacity = xrif_impl_min_compressed_size( reference );
+    ck_assert_int_eq( xrif_impl_set_compress_direction( reference, XRIF_DIRECTION_DECOMPRESS ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_decode( reference ), XRIF_NOERROR );
     ck_assert_int_eq( memcmp( reference->m_raw_buffer, original, sizeof( original ) ), 0 );
-    ck_assert_int_eq( xrif_delete( reference ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_delete( reference ), XRIF_NOERROR );
 
     transform_pair pair = { "pipeline", NULL, NULL, XRIF_DIFFERENCE_PREVIOUS, XRIF_REORDER_BYTEPACK, 2, 0, 1, 0 };
     fixture f = make_fixture( &pair, (shape){ 16, 4, 2, 3 }, raw_capacity, sizeof( original ), 1, pair.m_difference );
@@ -856,12 +937,12 @@ START_TEST( pipeline_capacities )
     f.m_handle->m_compressed_buffer      = (char *)compressed.m_data;
     f.m_handle->m_compressed_buffer_size = compressed_capacity;
     f.m_handle->m_compress_on_raw        = on_raw;
-    ck_assert_int_eq( xrif_set_compress_method( f.m_handle, codec ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_set_compress_method( f.m_handle, codec ), XRIF_NOERROR );
     if( decoding )
     {
         memcpy( on_raw ? f.m_raw.m_data : compressed.m_data, payload, payload_size );
         f.m_handle->m_compressed_size = payload_size;
-        ck_assert_int_eq( xrif_set_compress_direction( f.m_handle, XRIF_DIRECTION_DECOMPRESS ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_impl_set_compress_direction( f.m_handle, XRIF_DIRECTION_DECOMPRESS ), XRIF_NOERROR );
         /* NONE on raw necessarily shares the short source/destination; LZ4 isolates the destination. */
         if( on_raw && codec == XRIF_COMPRESS_LZ4 )
             ck_assert( payload_size <= sizeof( original ) - 1 );
@@ -882,7 +963,7 @@ START_TEST( pipeline_capacities )
         f.m_raw.m_capacity            = sizeof( original ) - 1;
     }
     storage_state before = storage_snapshot( f.m_handle );
-    ck_assert_int_eq( ( decoding ? xrif_decode : xrif_encode )( f.m_handle ), XRIF_ERROR_INSUFFICIENT_SIZE );
+    ck_assert_int_eq( ( decoding ? xrif_impl_decode : xrif_impl_encode )( f.m_handle ), XRIF_ERROR_INSUFFICIENT_SIZE );
     assert_storage( f.m_handle, before );
     assert_guards( &f.m_raw );
     assert_guards( &f.m_reordered );
@@ -897,20 +978,21 @@ START_TEST( none_shortcut )
 {
     int    on_raw = _i % 2;
     int    fault  = _i / 2;
-    xrif_t h;
-    ck_assert_int_eq( xrif_new( &h ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_set_size( h, 4, 1, 1, 1, XRIF_TYPECODE_UINT8 ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_configure( h, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, XRIF_COMPRESS_NONE ), XRIF_NOERROR );
+    xrif_context h;
+    ck_assert_int_eq( xrif_impl_new( &h ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_set_size( h, 4, 1, 1, 1, XRIF_TYPECODE_UINT8 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_configure( h, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, XRIF_COMPRESS_NONE ),
+                      XRIF_NOERROR );
     h->m_compress_on_raw = on_raw;
-    ck_assert_int_eq( xrif_allocate_raw( h ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_allocate_raw( h ), XRIF_NOERROR );
     if( !on_raw )
-        ck_assert_int_eq( xrif_allocate_compressed( h ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_impl_allocate_compressed( h ), XRIF_NOERROR );
     ck_assert_ptr_null( h->m_reordered_buffer );
     memcpy( h->m_raw_buffer, "data", 4 );
-    ck_assert_int_eq( xrif_encode( h ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_encode( h ), XRIF_NOERROR );
     if( !on_raw )
         memset( h->m_raw_buffer, 0, 4 );
-    ck_assert_int_eq( xrif_decode( h ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_decode( h ), XRIF_NOERROR );
     ck_assert_int_eq( memcmp( h->m_raw_buffer, "data", 4 ), 0 );
     if( fault )
     {
@@ -919,12 +1001,12 @@ START_TEST( none_shortcut )
         else
             h->m_compressed_buffer_size = 3;
         storage_state before = storage_snapshot( h );
-        ck_assert_int_eq( xrif_encode( h ), XRIF_ERROR_INSUFFICIENT_SIZE );
-        ck_assert_int_eq( xrif_decode( h ), XRIF_ERROR_INSUFFICIENT_SIZE );
+        ck_assert_int_eq( xrif_impl_encode( h ), XRIF_ERROR_INSUFFICIENT_SIZE );
+        ck_assert_int_eq( xrif_impl_decode( h ), XRIF_ERROR_INSUFFICIENT_SIZE );
         assert_storage( h, before );
         ck_assert_int_eq( memcmp( h->m_raw_buffer, "data", 4 ), 0 );
     }
-    ck_assert_int_eq( xrif_delete( h ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_impl_delete( h ), XRIF_NOERROR );
 }
 END_TEST
 

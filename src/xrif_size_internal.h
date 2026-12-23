@@ -5,7 +5,7 @@
 #ifndef xrif_xrif_size_internal_h
 #define xrif_xrif_size_internal_h
 
-#include "xrif.h"
+#include "xrif_internal.h"
 #include <limits.h>
 #include <stdint.h>
 
@@ -77,7 +77,7 @@ static inline xrif_error_t xrif_geometry_make( xrif_geometry   *geometry,
 }
 
 /// Validate current public metadata, including cached sizes used by transforms.
-static inline xrif_error_t xrif_geometry_get( xrif_t handle, xrif_geometry *geometry )
+static inline xrif_error_t xrif_geometry_get( xrif_context handle, xrif_geometry *geometry )
 {
     if( handle == NULL || geometry == NULL )
     {
@@ -129,7 +129,7 @@ static inline size_t xrif_reordered_bytes( const xrif_geometry *geometry, size_t
 }
 
 /// Validate the byte extent before a raw-data transform; zero expected width accepts any type.
-static inline xrif_error_t xrif_validate_raw( xrif_t handle, xrif_geometry *geometry, size_t element_bytes )
+static inline xrif_error_t xrif_validate_raw( xrif_context handle, xrif_geometry *geometry, size_t element_bytes )
 {
     xrif_error_t rv = xrif_geometry_get( handle, geometry );
     if( rv != XRIF_NOERROR )
@@ -149,7 +149,7 @@ static inline xrif_error_t xrif_validate_raw( xrif_t handle, xrif_geometry *geom
 
 /// Validate both transform buffers, including method padding, before forming pointers.
 static inline xrif_error_t
-xrif_validate_reorder( xrif_t handle, xrif_geometry *geometry, size_t element_bytes, int method )
+xrif_validate_reorder( xrif_context handle, xrif_geometry *geometry, size_t element_bytes, int method )
 {
     xrif_error_t rv = xrif_validate_raw( handle, geometry, element_bytes );
     if( rv != XRIF_NOERROR )
@@ -169,7 +169,8 @@ xrif_validate_reorder( xrif_t handle, xrif_geometry *geometry, size_t element_by
 }
 
 /// Validate source/destination storage for a codec using an already checked method bound.
-static inline xrif_error_t xrif_validate_codec( xrif_t handle, size_t reordered_bytes, size_t bound, int decoding )
+static inline xrif_error_t
+xrif_validate_codec( xrif_context handle, size_t reordered_bytes, size_t bound, int decoding )
 {
     if( handle == NULL )
     {

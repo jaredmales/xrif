@@ -1,7 +1,8 @@
 
 
 # list of source files
-set(libsrc xrif.c 
+set(libsrc xrif.c
+           xrif_registry.c
            xrif_difference_previous0.c
            xrif_difference_previous.c 
            xrif_difference_first.c 
@@ -29,7 +30,7 @@ if(XRIF_HAVE_ZSTD)
 endif()
 
 add_library(objlib OBJECT ${libsrc})
-set_property(TARGET objlib PROPERTY POSITION_INDEPENDENT_CODE ON)
+set_target_properties(objlib PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
 # The C implementation needs C11; C++-only consumers do not inherit a C feature check.
 target_compile_features(objlib PRIVATE c_std_11)
 # Retain the existing optimized build policy, scoped to the C implementation.
@@ -40,7 +41,9 @@ elseif(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 add_library(xrif-shared SHARED $<TARGET_OBJECTS:objlib>)
 add_library(xrif-static STATIC $<TARGET_OBJECTS:objlib>)
-set_target_properties(xrif-shared xrif-static PROPERTIES OUTPUT_NAME xrif)
+# Keep old pointer-based binaries from loading the incompatible ID-based ABI.
+set_target_properties(xrif-shared PROPERTIES OUTPUT_NAME xrif-2)
+set_target_properties(xrif-static PROPERTIES OUTPUT_NAME xrif)
 add_library(xrif::xrif-shared ALIAS xrif-shared)
 add_library(xrif::xrif-static ALIAS xrif-static)
 
@@ -64,6 +67,7 @@ if(XRIF_BUILD_COVERAGE)
 endif()
 
 foreach(library objlib xrif-shared xrif-static)
+    target_link_libraries(${library} PUBLIC Threads::Threads)
     target_include_directories(${library} PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
         $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/include/xrif>

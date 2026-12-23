@@ -1,0 +1,246 @@
+/** \file xrif_internal.h
+ * \brief Private handle and implementations called with registry access already held.
+ */
+#ifndef xrif_xrif_internal_h
+#define xrif_xrif_internal_h
+
+#include "xrif.h"
+
+#if defined( _WIN32 )
+    #define XRIF_EXPORT __declspec( dllexport )
+#elif defined( __GNUC__ )
+    #define XRIF_EXPORT __attribute__( ( visibility( "default" ) ) )
+#else
+    #define XRIF_EXPORT
+#endif
+
+#if XRIF_HAVE_ZLIB
+/// Cached output capacity and the configuration that produced it.
+typedef struct
+{
+    size_t m_bytes; ///< Zero means no cached bound.
+    size_t m_input;
+    int    m_level;
+    int    m_strategy;
+} xrif_zlib_bound;
+#endif
+
+/// Per-handle configuration and owned resources. Synchronization belongs to the registry.
+typedef struct
+{
+    /** \name Data Dimensions
+     * @{
+     */
+
+    xrif_dimension_t m_width;  ///< The width of a single image, in pixels
+    xrif_dimension_t m_height; ///< The height of a single image, in pixels
+    xrif_dimension_t m_depth;  ///< The depth of a single image, in pixels
+    xrif_dimension_t m_frames; ///< The number of frames in the stream
+
+    xrif_int_t m_type_code; ///< The code specifying the data type of the pixels
+
+    size_t m_data_size; ///< The size of the pixels, bytes.  This corresponds to `sizeof(type)`.
+
+    size_t m_raw_size; ///< Size of the stream before compression.  Set dynamically by xrif_set_size or from header.
+
+    /// Payload length in bytes, set by compression, header parsing or \ref xrif_set_compressed_size.
+    /** Before decoding, the caller must have read this many bytes into the selected source.
+     * This is not allocation capacity; see \ref xrif_decoder_buffers.
+     */
+    size_t m_compressed_size;
+
+    ///@}
+
+    /** \name xrif sequence configuration Data
+     * @{
+     */
+
+    xrif_int_t m_difference_method; ///< The difference method to use.
+
+    xrif_int_t m_reorder_method; ///< The method to use for bit reordering.
+
+    xrif_int_t m_compress_method; ///< The compression method used.
+
+    xrif_int_t m_compress_direction; ///< The compression direction.
+
+    ///@}
+
+    /** \name LZ4 configuration Data
+     * @{
+     */
+
+    xrif_int_t
+        m_lz4_acceleration; ///< LZ4 acceleration parameter, >=1, higher is faster with less comporession.  Default is 1.
+
+    ///@}
+
+    /** \name LZ4 HC configuration Data
+     * @{
+     */
+
+    xrif_int_t m_lz4hc_level; ///< LZ4 HC compression level.  1 <= clevel <= 12.  Default is 9.
+
+    ///@}
+
+    /** \name FastLZ configuration Data
+     * @{
+     */
+
+    xrif_int_t m_fastlz_level; ///< FastLZ compression level.
+    /**< According to the docs, 1 = faster, lower compression,  2 = slower, better compression.
+                         *  No other valid values.  xrif default is 2, which seems to be faster for large image cubes.
+                         */
+
+    ///@}
+
+    /** \name zlib configuration Data
+     * @{
+     */
+
+    z_stream *m_zlib_stream; ///< zlib stream structure, holds the compression/decompression configuration
+                             /**< Is allocated and configured when the compression method is set to zlib.
+                         */
+
+    xrif_int_t m_zlib_level; ///< zlib compression level
+                             /**< Valid values 0 to 9.  0 is no compression.  1 is fastest, 9 highest compression.
+                              * The default level is XRIF_ZLIB_LEVEL_DEFAULT; Z_RLE is the default strategy.
+                              */
+
+    xrif_int_t m_zlib_strategy; ///< zlib compression strategy.
+                                /**< Possible values
+                                 * - Z_DEFAULT_STRATEGY = 0
+                                 * - Z_FILTERED  = 1
+                                 * - Z_HUFFMAN_ONLY = 2
+                                 * - Z_RLE = 3
+                                 * - Z_FIXED = 4
+                                 *
+                                 * Z_RLE is the default, set by XRIF_ZLIB_STRATEGY_DEFAULT.
+                                 */
+    ///@}
+
+    /** \name zstd configuration Data
+     * @{
+     */
+
+    ZSTD_CCtx *m_zstd_cctx; ///< zstd compression context.
+
+    ZSTD_DCtx *m_zstd_dctx; ///< zstd decompression context.
+
+    xrif_int_t
+        m_zstd_level; ///< zstd compression level.  Positive values can only go to +22. This can be negative down to -131072.
+
+    ///@}
+
+    /** \name OpenMP Configuration Data
+     * @{
+     */
+
+    xrif_int_t m_omp_parallel; ///< Flag controlling whether OMP parallelization is used to speed up xrif processing.
+                               /**< This has no effect if XRIF_NO_OMP is defined at compile time,
+                                  *   which completely removes OMP code. Default is 0.
+                                  */
+
+    xrif_int_t m_omp_numthreads; ///< Stored thread count, default 1. Current loops use the OpenMP runtime's team size.
+
+    ///@}
+
+    /** \name Working Memory Data
+     * @{
+     */
+
+    unsigned char m_compress_on_raw; ///< Select raw storage for compressed bytes when true; default true.
+
+    unsigned char m_own_raw; ///< True when the handle owns and releases the raw buffer.
+    char *m_raw_buffer;      ///< Image storage; also the compressed source/destination when m_compress_on_raw is true.
+    /// Accessible raw allocation capacity in bytes, not payload length.
+    /** Full encode/decode requires at least m_raw_size bytes. Compression on raw also requires the
+     * configured codec's bound when encoding, or m_compressed_size bytes when decoding. Allocation
+     * uses \ref xrif_min_raw_size; see \ref xrif_decoder_buffers.
+     */
+    size_t m_raw_buffer_size;
+
+    unsigned char m_own_reordered; ///< True when the handle owns and releases the reordered buffer.
+    char *m_reordered_buffer;      ///< Reordered representation, including method padding; decompression destination.
+    /// Accessible allocation capacity in bytes; at least \ref xrif_min_reordered_size, including padding.
+    size_t m_reordered_buffer_size;
+
+    unsigned char m_own_compressed;    ///< True when the handle owns and releases the separate compressed buffer.
+    char         *m_compressed_buffer; ///< Compressed storage used when m_compress_on_raw is false.
+    /// Accessible compressed allocation capacity in bytes, not payload length.
+    /** Encoding requires the configured codec's \ref xrif_min_compressed_size bound; decoding requires
+     * m_compressed_size readable payload bytes. This buffer is unused when m_compress_on_raw is true;
+     * see \ref xrif_decoder_buffers.
+     */
+    size_t m_compressed_buffer_size;
+    ///@}
+
+    /** \name Performance Measurements Data
+     * @{
+     */
+    unsigned char m_calc_performance; ///< Cache successful encode and decode measurements. Default is true.
+
+    double m_compression_ratio; ///< The compression ratio, calculated as output-size/input-size
+    double m_encode_time;       ///< Time in seconds taken to encode the data
+    double m_encode_rate;       ///< Rate at which the data was encoded in bytes per second
+    double m_difference_time;   ///< Time in seconds taken to difference the data
+    double m_difference_rate;   ///< Rate at which the data was differenced in bytes per second
+    double m_reorder_time;      ///< Time in seconds taken to reorder the data
+    double m_reorder_rate;      ///< Rate at which the data was reordered in bytes per second
+    double m_compress_time;     ///< Time in seconds taken to compress the data
+    double m_compress_rate;     ///< Rate at which the data was compressed in bytes per second
+
+    struct timespec
+        m_ts_difference_start; ///< Timespec used to mark the beginning of differencing, which is also the beginning of encoding
+    struct timespec
+        m_ts_reorder_start; ///< Timespec used to mark the beginning of reordering, which is the end of differencing
+    struct timespec
+        m_ts_compress_start; ///< Timespec used to mark the beginning of compression, which is the end of reordering
+    struct timespec m_ts_compress_done; ///< Timespec used to mark the end of compression and encoding
+
+    struct timespec
+        m_ts_decompress_start; ///< Timespec used to mark the beginning of decompression, which is also the beginning of decoding
+    struct timespec
+        m_ts_unreorder_start; ///< Timespec used to mark the beginning of unreordering, which is the end of decompression
+    struct timespec
+        m_ts_undifference_start; ///< Timespec used to mark the beginning of undifferencing, which is the end of unreordering
+    struct timespec m_ts_undifference_done; ///< Timespec used to mark the end of undifferencing and decoding
+
+    double m_decode_time;       ///< Total seconds for the last measured decode.
+    double m_decode_rate;       ///< Decoding rate in raw bytes per second.
+    double m_decompress_time;   ///< Seconds spent decompressing during the last measured decode.
+    double m_decompress_rate;   ///< Decompression rate in raw bytes per second.
+    double m_unreorder_time;    ///< Seconds spent unreordering during the last measured decode.
+    double m_unreorder_rate;    ///< Unreordering rate in raw bytes per second.
+    double m_undifference_time; ///< Seconds spent undifferencing during the last measured decode.
+    double m_undifference_rate; ///< Undifferencing rate in raw bytes per second.
+
+    ///@}
+
+#if XRIF_HAVE_ZLIB
+    xrif_zlib_bound m_zlib_bound; ///< Updated only during exclusive configuration.
+#endif
+} xrif_handle;
+
+/// An internal pointer usable only while the corresponding public call holds access.
+typedef xrif_handle *xrif_context;
+
+/// Allocate and initialize a private context before publishing its slot.
+xrif_error_t xrif_impl_new( xrif_context *handle_ptr );
+/// Destroy an unpublished context, including any owned buffers.
+xrif_error_t xrif_impl_delete( xrif_context handle );
+/// Set initial values on fresh storage or after releasing all resources.
+xrif_error_t xrif_impl_initialize_handle( xrif_context handle );
+
+#if XRIF_HAVE_ZLIB
+/// Update the bound during exclusive configuration. A missing geometry invalidates it.
+void xrif_refresh_zlib_bound( xrif_context handle, z_stream *fresh_deflater );
+#endif
+
+/// Private counterparts of the public operations use pointers and never reacquire the registry.
+#define XRIF_ID xrif_context
+#define XRIF_OPERATION( type, name, access, failure, params, args ) type xrif_impl_##name params;
+#include "xrif_operations.h"
+#undef XRIF_OPERATION
+#undef XRIF_ID
+
+#endif

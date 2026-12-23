@@ -1,0 +1,55 @@
+--- a/lib/compress/zstd_compress.c
++++ b/lib/compress/zstd_compress.c
+@@ -2779,2 +2779,3 @@
+     ZSTD_symbolEncodingTypeStats_t stats;
++    extern int xrif_prefer_fse;
+
+@@ -2786,2 +2787,7 @@
+     /* build CTable for Literal Lengths */
++    if (xrif_prefer_fse == 2 && prevEntropy->litlength_repeatMode == FSE_repeat_valid) {
++        stats.LLtype = set_repeat;
++        nextEntropy->litlength_repeatMode = FSE_repeat_valid;
++        ZSTD_memcpy(CTable_LitLength, prevEntropy->litlengthCTable, sizeof(prevEntropy->litlengthCTable));
++    } else
+     {   unsigned max = MaxLL;
+@@ -2848,2 +2854,7 @@
+     /* build CTable for MatchLengths */
++    if (xrif_prefer_fse == 2 && prevEntropy->matchlength_repeatMode == FSE_repeat_valid) {
++        stats.MLtype = set_repeat;
++        nextEntropy->matchlength_repeatMode = FSE_repeat_valid;
++        ZSTD_memcpy(CTable_MatchLength, prevEntropy->matchlengthCTable, sizeof(prevEntropy->matchlengthCTable));
++    } else
+     {   unsigned max = MaxML;
+@@ -5278,3 +5289,11 @@
+         assert(dictID <= UINT_MAX);
+-        cctx->dictID = (U32)dictID;
++        /* Single-threaded experiment. Leave match state, dictionary length and repeat offsets alone. */
++        {   extern const ZSTD_CDict* xrif_seed;
++            if (xrif_seed != NULL && cdict == NULL && dict == NULL && dictContentSize == 0) {
++                cctx->blockState.prevCBlock->entropy = xrif_seed->cBlockState.entropy;
++                cctx->dictID = xrif_seed->dictID;
++            } else {
++                cctx->dictID = (U32)dictID;
++            }
++        }
+         cctx->dictContentSize = dictContentSize;
+--- a/lib/compress/zstd_compress_literals.c
++++ b/lib/compress/zstd_compress_literals.c
+@@ -161,6 +161,7 @@
+     RETURN_ERROR_IF(dstCapacity < lhSize+1, dstSize_tooSmall, "not enough space for compression");
+-    {   HUF_repeat repeat = prevHuf->repeatMode;
++    {   extern int xrif_prefer_huffman;
++        HUF_repeat repeat = prevHuf->repeatMode;
+         int const flags = 0
+             | (bmi2 ? HUF_flags_bmi2 : 0)
+-            | (strategy < ZSTD_lazy && srcSize <= 1024 ? HUF_flags_preferRepeat : 0)
++            | (strategy < ZSTD_lazy && (srcSize <= 1024 || xrif_prefer_huffman) ? HUF_flags_preferRepeat : 0)
+             | (strategy >= HUF_OPTIMAL_DEPTH_THRESHOLD ? HUF_flags_optimalDepth : 0)
+--- a/lib/compress/zstd_compress_sequences.c
++++ b/lib/compress/zstd_compress_sequences.c
+@@ -180,3 +180,4 @@
+         if (isDefaultAllowed) {
+-            size_t const staticFse_nbSeq_max = 1000;
++            extern int xrif_prefer_fse;
++            size_t const staticFse_nbSeq_max = xrif_prefer_fse ? (size_t)-1 : 1000;
+             size_t const mult = 10 - strategy;

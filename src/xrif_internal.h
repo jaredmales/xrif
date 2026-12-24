@@ -236,6 +236,38 @@ xrif_error_t xrif_impl_initialize_handle( xrif_context handle );
 void xrif_refresh_zlib_bound( xrif_context handle, z_stream *fresh_deflater );
 #endif
 
+/// Perform previous-frame differencing and bytepack reordering for signed and unsigned 16-bit integers.
+/** The caller must hold exclusive handle access and supply at least two frames.
+ * Write the differences directly into byte planes, leaving the raw input unchanged.
+ * See \ref xrif_transform_buffers for byte capacities.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_NULLPTR if the context is null.
+ * \returns \ref XRIF_ERROR_NOT_SETUP if geometry is incomplete or either buffer is missing.
+ * \returns \ref XRIF_ERROR_INVALID_TYPE if the sample type is unknown or its width is not two bytes.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE if the geometry overflows or disagrees with cached sizes.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if the raw or reordered buffer is too small.
+ *
+ * \ingroup xrif_reorder_bytepack
+ */
+xrif_error_t xrif_pack_previous_bytepack( xrif_context handle );
+
+/// Perform previous-frame differencing and bytepack-renibble reordering for signed and unsigned 16-bit integers.
+/** The caller must hold exclusive handle access and supply at least two frames.
+ * Pack the differences directly into byte and nibble planes, leaving the raw input unchanged.
+ * See \ref xrif_transform_buffers for byte capacities.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_NULLPTR if the context is null.
+ * \returns \ref XRIF_ERROR_NOT_SETUP if geometry is incomplete or either buffer is missing.
+ * \returns \ref XRIF_ERROR_INVALID_TYPE if the sample type is unknown or its width is not two bytes.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE if the geometry or padded extent overflows, or cached sizes disagree.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if the raw or padded reordered buffer is too small.
+ *
+ * \ingroup xrif_reorder_bytepack_renibble
+ */
+xrif_error_t xrif_pack_previous_renibble( xrif_context handle );
+
 /// Private counterparts of the public operations use pointers and never reacquire the registry.
 #define XRIF_ID xrif_context
 #define XRIF_OPERATION( type, name, access, failure, params, args ) type xrif_impl_##name params;

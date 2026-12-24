@@ -91,88 +91,109 @@ matter of this Agreement.
 //  bytepack reordering
 //--------------------------------------------------------------------
 
-/// Perform bytepack reodering for signed 16 bit ints
-/** 
-  * \returns \ref XRIF_NOERROR on success
-  * \returns \ref XRIF_ERROR_NULLPTR if handle is null.
-  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if either raw_buffer or reorderd_buffer aren't big enough
-  * 
-  * 
-  * \ingroup xrif_reorder_bytepack
-  */
+/// Perform bytepack reordering for one 16-bit sample.
+/** The two bytes are supplied in native order and use the standalone transform's signed-byte correction. */
+static inline void pack_bytes( char *low, char *high, size_t i, char first, char second )
+{
+    int_fast8_t lo = first;
+    int_fast8_t hi = second;
+    if( lo < 0 )
+    {
+        if( hi == -1 )
+            hi = 0;
+        else if( hi == 0 )
+            hi = -1;
+    }
+    low[i]  = lo;
+    high[i] = hi;
+}
+
+/// Perform bytepack reordering for one 16-bit difference.
+/** Split the modulo-65536 difference in the same byte order as the raw buffer. */
+static inline void pack_delta( char *low, char *high, size_t i, uint16_t delta )
+{
+    const uint16_t one = 1;
+    if( *(const unsigned char *)&one )
+        pack_bytes( low, high, i, (char)delta, (char)( delta >> 8 ) );
+    else
+        pack_bytes( low, high, i, (char)( delta >> 8 ), (char)delta );
+}
+
+xrif_error_t xrif_pack_previous_bytepack( xrif_context handle )
+{
+    xrif_geometry geometry;
+    xrif_error_t  rv = xrif_validate_reorder( handle, &geometry, 2, XRIF_REORDER_BYTEPACK );
+    if( rv != XRIF_NOERROR )
+        return rv;
+
+    const uint16_t *raw   = (const uint16_t *)handle->m_raw_buffer;
+    char           *low   = handle->m_reordered_buffer;
+    char           *high  = low + geometry.m_total_pixels;
+    const size_t    width = handle->m_width;
+    const size_t    frame = geometry.m_frame_pixels;
+
+#ifndef XRIF_NO_OMP
+    #pragma omp parallel if( handle->m_omp_parallel > 0 )
+#endif
+    {
+#ifndef XRIF_NO_OMP
+    #pragma omp for schedule( static ) nowait
+#endif
+        // The first pixel of each plane is literal. Row starts use the pixel above.
+        for( size_t row = 0; row < frame; row += width )
+        {
+            uint16_t above = row % geometry.m_plane_pixels ? raw[row - width] : 0;
+            pack_delta( low, high, row, raw[row] - above );
+            for( size_t i = row + 1; i < row + width; ++i )
+                pack_delta( low, high, i, raw[i] - raw[i - 1] );
+        }
+
+#ifndef XRIF_NO_OMP
+    #pragma omp for schedule( static )
+#endif
+        for( size_t i = frame; i < geometry.m_total_pixels; ++i )
+            pack_delta( low, high, i, raw[i] - raw[i - frame] );
+    }
+
+    return XRIF_NOERROR;
+}
+
+/// Perform bytepack reordering for signed and unsigned 16-bit integers.
+/** Split each sample into two byte planes. FIRST and PREVIOUS0 copy the first frame unchanged.
+ * See \ref xrif_transform_buffers for byte capacities.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_NULLPTR if the context is null.
+ * \returns \ref XRIF_ERROR_NOT_SETUP if geometry is incomplete or either buffer is missing.
+ * \returns \ref XRIF_ERROR_INVALID_TYPE if the sample type is unknown or its width is not two bytes.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE if the geometry overflows or disagrees with cached sizes.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if the raw or reordered buffer is too small.
+ *
+ * \ingroup xrif_reorder_bytepack
+ */
 xrif_error_t xrif_reorder_bytepack_sint16( xrif_context handle )
 {
     xrif_geometry geometry;
-    xrif_error_t  size_rv = xrif_validate_reorder( handle, &geometry, 2, XRIF_REORDER_BYTEPACK );
-    if( size_rv != XRIF_NOERROR )
-        return size_rv;
+    xrif_error_t  rv = xrif_validate_reorder( handle, &geometry, 2, XRIF_REORDER_BYTEPACK );
+    if( rv != XRIF_NOERROR )
+        return rv;
 
-    size_t one_frame, npix;
+    const int prefix = handle->m_difference_method == XRIF_DIFFERENCE_FIRST ||
+                       handle->m_difference_method == XRIF_DIFFERENCE_PREVIOUS0;
+    const size_t offset = prefix ? geometry.m_frame_bytes : 0;
+    const size_t pixels = geometry.m_total_pixels - ( prefix ? geometry.m_frame_pixels : 0 );
+    const char  *raw    = handle->m_raw_buffer + offset;
+    char        *low    = handle->m_reordered_buffer + offset;
+    char        *high   = low + pixels;
+    memcpy( handle->m_reordered_buffer, handle->m_raw_buffer, offset );
 
-    if( handle == NULL )
-    {
-        XRIF_ERROR_PRINT( "xrif_reorder_bytepack_sint16", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
-    }
-   
-   if(handle->m_difference_method != XRIF_DIFFERENCE_FIRST && handle->m_difference_method != XRIF_DIFFERENCE_PREVIOUS0)
-   {
-      one_frame = 0;
-      npix      = geometry.m_total_pixels;
-   }
-   else //For the deprecated frame-to-frame methods we don't do the first frame.
-   {
-       one_frame = geometry.m_frame_bytes;                                //bytes
-       npix      = ( geometry.m_total_pixels - geometry.m_frame_pixels ); //pixels not bytes
-   }
+#ifndef XRIF_NO_OMP
+    #pragma omp parallel for if( handle->m_omp_parallel > 0 ) schedule( static )
+#endif
+    for( size_t i = 0; i < pixels; ++i )
+        pack_bytes( low, high, i, raw[2 * i], raw[2 * i + 1] );
 
-   if( handle->m_raw_buffer_size < one_frame + npix*handle->m_data_size )
-   {
-      return XRIF_ERROR_INSUFFICIENT_SIZE;
-   }
-   
-   if( handle->m_reordered_buffer_size < one_frame + npix*handle->m_data_size )
-   {
-      return XRIF_ERROR_INSUFFICIENT_SIZE;
-   }
-
-   char * m_raw_buffer = handle->m_raw_buffer + one_frame ;
-   char * m_reordered_buffer = handle->m_reordered_buffer + one_frame;
-   char * m_reordered_buffer2 = m_reordered_buffer + npix;
-
-   ///\todo is this actually necessary, and can this can be just the extra pixels?
-   //Zero the reordered buffer.
-   //memset(handle->m_reordered_buffer, 0, handle->m_reordered_buffer_size); 
-   
-   //Set the first part of the reordered buffer to the first frame (always the reference frame)
-   memcpy(handle->m_reordered_buffer,handle->m_raw_buffer, one_frame);
-   
-   #ifndef XRIF_NO_OMP
-   #pragma omp parallel if (handle->m_omp_parallel > 0) 
-   {
-   #pragma omp for
-   #endif
-   for(size_t pix = 0; pix < npix; ++pix)
-   {
-      //Note: a lookup table for this was found to be 2x slower than the following algorithm.
-      int_fast8_t x2 = m_raw_buffer[2*pix];
-      int_fast8_t x1 = m_raw_buffer[2*pix+1];
-
-      if(x2 < 0)
-      {
-         if(x1 == -1)  x1 = 0;
-         else if(x1 == 0) x1 = -1;
-      }
-         
-      m_reordered_buffer[pix] = x2; 
-      m_reordered_buffer2[pix] = x1;
-   }
-   
-   #ifndef XRIF_NO_OMP
-   }
-   #endif
-
-   return XRIF_NOERROR;
+    return XRIF_NOERROR;
 }
 
 /// Perform bytepack reodering for signed 32 bit ints

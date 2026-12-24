@@ -115,7 +115,109 @@ static void check_layout( int method, int difference, int type, size_t width, si
     free( input );
     ck_assert_int_eq( xrif_delete( id ), XRIF_NOERROR );
 }
+/// Use the individual operations with separate output as the serial reference for every intermediate buffer.
+static void check_previous( int method, int type, int width, int height, int depth, int frames )
+{
+    xrif_t staged, encoded;
+    ck_assert_int_eq( xrif_new( &staged ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_set_size( staged, width, height, depth, frames, type ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_configure( staged, XRIF_DIFFERENCE_PREVIOUS, method, XRIF_COMPRESS_LZ4 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_set_compress_on_raw( staged, 0 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_set_omp_parallel( staged, 0 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_allocate( staged ), XRIF_NOERROR );
+
+    size_t    bytes  = xrif_raw_size( staged );
+    size_t    packed = xrif_min_reordered_size( staged );
+    uint16_t *input  = malloc( bytes );
+    ck_assert_ptr_nonnull( input );
+    const uint16_t edges[] = { 0x8000, 0xffff, 0, 0x7fff, 0xff80, 0x0080 };
+    for( size_t i = 0; i < bytes / sizeof( *input ); ++i )
+        input[i] = i < sizeof( edges ) / sizeof( edges[0] ) ? edges[i] : (uint16_t)( i * i * 7919u + i * 173u );
+    memcpy( xrif_raw_buffer( staged ), input, bytes );
+    ck_assert_int_eq( xrif_difference( staged ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_reorder( staged ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_compress( staged ), XRIF_NOERROR );
+    size_t size = xrif_compressed_size( staged );
+    ck_assert( size > 0 && size <= xrif_compressed_buffer_size( staged ) );
+
+    for( int on_raw = 0; on_raw <= 1; ++on_raw )
+    {
+        ck_assert_int_eq( xrif_new( &encoded ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_set_size( encoded, width, height, depth, frames, type ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_configure( encoded, XRIF_DIFFERENCE_PREVIOUS, method, XRIF_COMPRESS_LZ4 ),
+                          XRIF_NOERROR );
+        ck_assert_int_eq( xrif_set_compress_on_raw( encoded, on_raw ), XRIF_NOERROR );
+        ck_assert_int_eq( xrif_allocate( encoded ), XRIF_NOERROR );
+        char *raw     = xrif_raw_buffer( encoded );
+        char *payload = on_raw ? raw : xrif_compressed_buffer( encoded );
+        for( int threads = 1; threads <= 4; threads *= 2 )
+        {
+            workers( threads );
+            ck_assert_int_eq( xrif_set_omp_parallel( encoded, threads > 1 ), XRIF_NOERROR );
+            memcpy( raw, input, bytes );
+            memset( xrif_reordered_buffer( encoded ), 0xa5, packed );
+            ck_assert_int_eq( xrif_set_compress_direction( encoded, XRIF_DIRECTION_COMPRESS ), XRIF_NOERROR );
+            ck_assert_int_eq( xrif_encode( encoded ), XRIF_NOERROR );
+            ck_assert_int_eq( memcmp( xrif_reordered_buffer( encoded ), xrif_reordered_buffer( staged ), packed ), 0 );
+            ck_assert( xrif_compressed_size( encoded ) == size );
+            ck_assert_int_eq( memcmp( payload, xrif_compressed_buffer( staged ), size ), 0 );
+            if( !on_raw )
+                ck_assert_int_eq( memcmp( raw, xrif_raw_buffer( staged ), bytes ), 0 );
+            else if( frames > 1 )
+            {
+                struct timespec a = xrif_ts_difference_start( encoded );
+                struct timespec b = xrif_ts_reorder_start( encoded );
+                ck_assert( a.tv_sec == b.tv_sec && a.tv_nsec == b.tv_nsec );
+                ck_assert( xrif_difference_time( encoded ) == 0 && xrif_difference_rate( encoded ) == 0 );
+                ck_assert( xrif_reorder_time( encoded ) == xrif_calc_reorder_time( encoded ) );
+            }
+            ck_assert_int_eq( xrif_set_compress_direction( encoded, XRIF_DIRECTION_DECOMPRESS ), XRIF_NOERROR );
+            ck_assert_int_eq( xrif_decode( encoded ), XRIF_NOERROR );
+            ck_assert_int_eq( memcmp( raw, input, bytes ), 0 );
+        }
+        ck_assert_int_eq( xrif_delete( encoded ), XRIF_NOERROR );
+    }
+    free( input );
+    ck_assert_int_eq( xrif_delete( staged ), XRIF_NOERROR );
+}
 /// \endcond
+
+/// \anchor combined_previous_packing
+/// \test Compare \ref xrif_encode with \ref xrif_difference, \ref xrif_reorder and \ref xrif_compress.
+/// Exercise pairs spanning row, plane and frame boundaries, then verify \ref xrif_decode.
+START_TEST( previous_packing )
+{
+    int method = _i % 2 ? XRIF_REORDER_BYTEPACK_RENIBBLE : XRIF_REORDER_BYTEPACK;
+    int type   = _i / 2 ? XRIF_TYPECODE_INT16 : XRIF_TYPECODE_UINT16;
+    check_previous( method, type, 3, 5, 1, 1 );
+    check_previous( method, type, 1, 1, 1, 2 );
+    check_previous( method, type, 1, 5, 3, 3 );
+    check_previous( method, type, 2, 1, 1, 2 );
+    check_previous( method, type, 3, 5, 3, 2 );
+    check_previous( method, type, 17, 13, 3, 3 );
+    check_previous( method, type, 120, 120, 2, 4 );
+}
+END_TEST
+
+/// \test Combined \ref xrif_encode must check reordered storage before accessing either buffer.
+START_TEST( previous_capacity )
+{
+    int    method = _i ? XRIF_REORDER_BYTEPACK_RENIBBLE : XRIF_REORDER_BYTEPACK;
+    xrif_t id;
+    ck_assert_int_eq( xrif_new( &id ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_set_size( id, 1, 1, 1, 2, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_configure( id, XRIF_DIFFERENCE_PREVIOUS, method, XRIF_COMPRESS_LZ4 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_allocate( id ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_set_size( id, 17, 1, 1, 2, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_allocate_raw( id ), XRIF_NOERROR );
+    uint16_t input[34];
+    memset( input, 0xa5, sizeof( input ) );
+    memcpy( xrif_raw_buffer( id ), input, sizeof( input ) );
+    ck_assert_int_eq( xrif_encode( id ), XRIF_ERROR_INSUFFICIENT_SIZE );
+    ck_assert_int_eq( memcmp( xrif_raw_buffer( id ), input, sizeof( input ) ), 0 );
+    ck_assert_int_eq( xrif_delete( id ), XRIF_NOERROR );
+}
+END_TEST
 
 /// \anchor packed_parallel_references
 /// \test Compare \ref xrif_reorder_bytepack_renibble and \ref xrif_reorder_bitpack through \ref xrif_reorder
@@ -222,6 +324,8 @@ int main( void )
     tcase_set_timeout( tests, 60 );
     tcase_add_loop_test( tests, packed_layout, 0, 2 );
     tcase_add_loop_test( tests, packed_pipeline, 0, 4 );
+    tcase_add_loop_test( tests, previous_packing, 0, 4 );
+    tcase_add_loop_test( tests, previous_capacity, 0, 2 );
     tcase_add_test( tests, overlapping_planes );
     suite_add_tcase( suite, tests );
     SRunner *runner = srunner_create( suite );

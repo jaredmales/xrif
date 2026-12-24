@@ -129,6 +129,77 @@ static void clear_padding( unsigned char *low, size_t pixels, size_t frame_bytes
     memset( low + 2 * pixels + tail, 0, frame_bytes - tail );
 }
 
+/// Compute the spatial difference for a first-frame sample.
+/** Predict the first sample in each plane from zero, subsequent row starts from above and other samples from the left. */
+static inline uint16_t spatial_delta( const uint16_t *raw, size_t i, size_t width, size_t plane )
+{
+    if( i % plane == 0 )
+        return raw[i];
+    return raw[i] - raw[i - ( i % width ? 1 : width )];
+}
+
+xrif_error_t xrif_pack_previous_renibble( xrif_context handle )
+{
+    xrif_geometry geometry;
+    xrif_error_t  rv = xrif_validate_reorder( handle, &geometry, 2, XRIF_REORDER_BYTEPACK_RENIBBLE );
+    if( rv != XRIF_NOERROR )
+        return rv;
+
+    const uint16_t *raw    = (const uint16_t *)handle->m_raw_buffer;
+    unsigned char  *low    = (unsigned char *)handle->m_reordered_buffer;
+    const size_t    pixels = geometry.m_total_pixels;
+    const size_t    frame  = geometry.m_frame_pixels;
+    const size_t    width  = handle->m_width;
+    clear_padding( low, pixels, geometry.m_frame_bytes );
+
+    // One pair can straddle the spatial and temporal predictors.
+    if( frame % 2 )
+    {
+        uint16_t last = spatial_delta( raw, frame - 1, width, geometry.m_plane_pixels );
+        pack_pair( low, pixels, frame / 2, last, raw[frame] - raw[0] );
+    }
+
+#ifndef XRIF_NO_OMP
+    #pragma omp parallel if( handle->m_omp_parallel > 0 )
+#endif
+    {
+#ifndef XRIF_NO_OMP
+    #pragma omp for schedule( static ) nowait
+#endif
+        for( size_t row = 0; row < frame; row += width )
+        {
+            // Each row owns the pairs ending in it. The first can start in the preceding row.
+            size_t pair = row / 2;
+            size_t end  = ( row + width ) / 2;
+            if( pair < end )
+            {
+                uint16_t a = spatial_delta( raw, 2 * pair, width, geometry.m_plane_pixels );
+                uint16_t b = spatial_delta( raw, 2 * pair + 1, width, geometry.m_plane_pixels );
+                pack_pair( low, pixels, pair, a, b );
+            }
+            for( size_t p = pair + 1; p < end; ++p )
+            {
+                size_t i = 2 * p;
+                pack_pair( low, pixels, p, raw[i] - raw[i - 1], raw[i + 1] - raw[i] );
+            }
+        }
+
+#ifndef XRIF_NO_OMP
+    #pragma omp for schedule( static )
+#endif
+        for( size_t pair = frame / 2 + frame % 2; pair < pixels / 2; ++pair )
+        {
+            size_t   i = 2 * pair;
+            uint16_t a = raw[i] - raw[i - frame];
+            uint16_t b = raw[i + 1] - raw[i + 1 - frame];
+            pack_pair( low, pixels, pair, a, b );
+        }
+    }
+    if( pixels % 2 )
+        pack_tail( low, pixels, raw[pixels - 1] - raw[pixels - 1 - frame] );
+    return XRIF_NOERROR;
+}
+
 /// Perform bytepack-renibble reordering for signed and unsigned 16-bit integers.
 /** Store the low bytes followed by two planes of paired nibbles.
  * An unpaired sample uses the high nibble of each final packed byte. The unused low nibbles

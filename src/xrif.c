@@ -1173,17 +1173,29 @@ xrif_error_t xrif_impl_encode( xrif_context handle )
    }
    else
    {
-       rv = xrif_impl_difference( handle );
-
-       if( rv != XRIF_NOERROR )
+       // Separate output must retain the differenced pixels in the raw buffer.
+       if( handle->m_compress_on_raw && handle->m_frames > 1 &&
+           handle->m_difference_method == XRIF_DIFFERENCE_PREVIOUS &&
+           ( handle->m_type_code == XRIF_TYPECODE_INT16 || handle->m_type_code == XRIF_TYPECODE_UINT16 ) &&
+           ( handle->m_reorder_method == XRIF_REORDER_BYTEPACK ||
+             handle->m_reorder_method == XRIF_REORDER_BYTEPACK_RENIBBLE ) )
        {
-           XRIF_ERROR_PRINT( "xrif_encode", "error in xrif_difference" );
-           return rv;
+           // Charge the combined operation to reorder, with no separate difference interval.
+           handle->m_ts_reorder_start = handle->m_ts_difference_start;
+           rv = handle->m_reorder_method == XRIF_REORDER_BYTEPACK ? xrif_pack_previous_bytepack( handle )
+                                                                  : xrif_pack_previous_renibble( handle );
        }
-
-       record_time( &handle->m_ts_reorder_start );
-
-       rv = xrif_impl_reorder( handle );
+       else
+       {
+           rv = xrif_impl_difference( handle );
+           if( rv != XRIF_NOERROR )
+           {
+               XRIF_ERROR_PRINT( "xrif_encode", "error in xrif_difference" );
+               return rv;
+           }
+           record_time( &handle->m_ts_reorder_start );
+           rv = xrif_impl_reorder( handle );
+       }
 
        if( rv != XRIF_NOERROR )
        {

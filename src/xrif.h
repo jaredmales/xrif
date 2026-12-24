@@ -1252,13 +1252,23 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
  */
 
 /// Encode data using the xrif format
-/** Calls \ref xrif_difference(), \ref xrif_reorder(), and \ref xrif_compress().
+/** Applies the configured difference, reorder and compression methods.
   * See \ref xrif_transform_buffers for byte capacities and partial progress on errors.
   * If any of these returns an error, that error is returned.
+  *
+  * For multi-frame INT16 and UINT16 data with PREVIOUS differencing, BYTEPACK or
+  * BYTEPACK_RENIBBLE and compression on raw, encoding packs differences directly
+  * into the reordered buffer. The raw input remains unchanged until compression.
+  * Separate compressed storage retains the staged path and its differenced raw pixels.
+  * Standalone \ref xrif_difference and \ref xrif_reorder still perform separate operations.
+  * \test Compare the combined and staged paths in \ref combined_previous_packing.
+  *
   * If all methods are NONE, compression-on-raw uses the raw buffer directly; separate-buffer
   * mode copies raw bytes to the compressed buffer. Neither shortcut requires reordered storage.
   * 
   * When \ref xrif_calc_performance is enabled, success updates the saved encode times and rates.
+  * Combined packing records the same start timestamp for difference and reorder.
+  * Difference time and rate are zero. Reorder time and rate cover both transforms.
   * Errors and disabled updates preserve saved measurements. Stage timestamps can still change.
   * 
   * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
@@ -2336,6 +2346,7 @@ double xrif_encode_rate( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached difference time in seconds.
 /** \returns The last value saved by \ref xrif_encode, or zero before measurement or for an invalid or busy ID.
+ *  Combined packing records zero and includes differencing in \ref xrif_reorder_time.
  *  \see xrif_calc_difference_time
  *  \ingroup xrif_performance
  */
@@ -2343,6 +2354,7 @@ double xrif_difference_time( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached difference rate in bytes per second.
 /** \returns The last value saved by \ref xrif_encode, or zero before measurement or for an invalid or busy ID.
+ *  Combined packing records zero and reports the combined rate in \ref xrif_reorder_rate.
  *  \see xrif_calc_difference_rate
  *  \ingroup xrif_performance
  */
@@ -2350,6 +2362,7 @@ double xrif_difference_rate( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached reorder time in seconds.
 /** \returns The last value saved by \ref xrif_encode, or zero before measurement or for an invalid or busy ID.
+ *  Includes differencing when \ref xrif_encode combines the two transforms.
  *  \see xrif_calc_reorder_time
  *  \ingroup xrif_performance
  */
@@ -2357,6 +2370,7 @@ double xrif_reorder_time( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached reorder rate in bytes per second.
 /** \returns The last value saved by \ref xrif_encode, or zero before measurement or for an invalid or busy ID.
+ *  Includes differencing when \ref xrif_encode combines the two transforms.
  *  \see xrif_calc_reorder_rate
  *  \ingroup xrif_performance
  */
@@ -2440,6 +2454,7 @@ struct timespec xrif_ts_difference_start( xrif_t handle /**< [in] Handle ID. */ 
 
 /// Get the recorded start of reordering.
 /** \returns A copy of the timestamp, or a zero timespec before recording or for an invalid or busy ID.
+ *  Equal to \ref xrif_ts_difference_start when \ref xrif_encode combines the two transforms.
  *  \ingroup xrif_performance
  */
 struct timespec xrif_ts_reorder_start( xrif_t handle /**< [in] Handle ID. */ );

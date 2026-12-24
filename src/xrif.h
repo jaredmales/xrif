@@ -1225,6 +1225,11 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
  * selects another reorder method. These requirements include the existing padding; they
  * do not imply that every method/type combination is implemented or lossless.
  *
+ * BITPACK forward reordering also requires one complete 16-bit word per group of up to
+ * 16 pixels in each of 16 bit planes. Exclude the verbatim first frame for FIRST and
+ * PREVIOUS0. For some small frames the padded extent above cannot separate the planes.
+ * In that case reordering returns XRIF_ERROR_INVALID_SIZE before writing output.
+ *
  * With valid geometry and a supported type, a missing required buffer returns
  * XRIF_ERROR_NOT_SETUP; a non-null buffer with too few declared bytes returns
  * XRIF_ERROR_INSUFFICIENT_SIZE. See \ref xrif_access_rules for handle errors. Unset geometry
@@ -1623,8 +1628,9 @@ xrif_error_t xrif_reorder_none( xrif_t handle /**< [in/out] the xrif handle */ )
 xrif_error_t xrif_reorder_bytepack( xrif_t handle /**< [in/out] the xrif handle */ );
 
 /// Perform bytepack_renibble reordering
-/** Calls the type appropriate xrif_reorder_bytepack_renibble_X function.
+/** Each pair of 16-bit pixels shares two packed bytes. OpenMP workers process whole pairs.
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
+  * \test Verify packed bytes and inversion with \ref packed_parallel_references "serial and parallel layouts".
   *
   * \returns \ref XRIF_NOERROR on success
   * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
@@ -1636,8 +1642,11 @@ xrif_error_t xrif_reorder_bytepack_renibble( xrif_t handle /**< [in/out] the xri
 
 /// Perform bitpack reordering
 /** \ingroup xrif_reorder_bitpack
+  * OpenMP workers process whole groups of up to 16 pixels across all bit planes.
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
-  * \todo document
+  * \returns \ref XRIF_NOERROR on success or a handle, type or buffer error on failure.
+  * \returns \ref XRIF_ERROR_INVALID_SIZE if the bit planes would overlap.
+  * \test Verify packed bytes and inversion with \ref packed_parallel_references "serial and parallel layouts".
   */
 xrif_error_t xrif_reorder_bitpack( xrif_t handle /**< [in/out] the xrif handle */ );
 

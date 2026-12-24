@@ -91,15 +91,58 @@ matter of this Agreement.
 //  bytepack_renibble reordering
 //--------------------------------------------------------------------
 
-/// Perform bytepack_renibble reordering for signed 16 bit ints
-/** 
-  * \returns \ref XRIF_NOERROR on success
-  * \returns \ref XRIF_ERROR_NULLPTR if handle is null.
-  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if either raw_buffer or reorderd_buffer aren't big enough
-  * 
-  * 
-  * \ingroup xrif_reorder_bytepack
-  */
+/// Encode a signed 16-bit sample for renibble packing.
+/** Bit zero holds the sign. The value −32768 maps to code 1. */
+static inline uint16_t sign_magnitude( uint16_t value )
+{
+    return value & 0x8000 ? 1u - 2u * value : 2u * value;
+}
+
+/// Perform renibble packing for a pair of 16-bit samples.
+/** Store the low bytes separately and interleave the high nibbles. */
+static inline void pack_pair( unsigned char *low, size_t pixels, size_t pair, uint16_t a, uint16_t b )
+{
+    uint16_t even              = sign_magnitude( a );
+    uint16_t odd               = sign_magnitude( b );
+    size_t   pairs             = pixels / 2 + pixels % 2;
+    low[2 * pair]              = (unsigned char)even;
+    low[2 * pair + 1]          = (unsigned char)odd;
+    low[pixels + pair]         = ( ( even >> 4 ) & 0xf0 ) | ( ( odd >> 8 ) & 0x0f );
+    low[pixels + pairs + pair] = ( ( even >> 8 ) & 0xf0 ) | ( odd >> 12 );
+}
+
+/// Perform renibble packing for an unpaired final sample.
+/** The sample occupies the high nibble of the last byte in each nibble plane. */
+static inline void pack_tail( unsigned char *low, size_t pixels, uint16_t value )
+{
+    uint16_t code            = sign_magnitude( value );
+    low[pixels - 1]          = (unsigned char)code;
+    low[pixels + pixels / 2] = ( code >> 4 ) & 0xf0;
+    low[2 * pixels]          = ( code >> 8 ) & 0xf0;
+}
+
+/// Clear the trailing padding in the renibble buffer.
+/** An odd pixel count requires one extra byte for the two partial nibble planes. */
+static void clear_padding( unsigned char *low, size_t pixels, size_t frame_bytes )
+{
+    size_t tail = pixels % 2;
+    memset( low + 2 * pixels + tail, 0, frame_bytes - tail );
+}
+
+/// Perform bytepack-renibble reordering for signed and unsigned 16-bit integers.
+/** Store the low bytes followed by two planes of paired nibbles.
+ * An unpaired sample uses the high nibble of each final packed byte. The unused low nibbles
+ * and trailing padding are zero. See \ref xrif_transform_buffers for byte capacities.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_NULLPTR if the context is null.
+ * \returns \ref XRIF_ERROR_NOT_SETUP if geometry is incomplete or either buffer is missing.
+ * \returns \ref XRIF_ERROR_INVALID_TYPE if the sample type is unknown or its width is not two bytes.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE if the geometry or padded extent overflows, or cached sizes disagree.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if the raw or padded reordered buffer is too small.
+ *
+ * \ingroup xrif_reorder_bytepack_renibble
+ */
 xrif_error_t xrif_reorder_bytepack_renibble_sint16( xrif_context handle )
 {
     xrif_geometry geometry;
@@ -107,120 +150,30 @@ xrif_error_t xrif_reorder_bytepack_renibble_sint16( xrif_context handle )
     if( size_rv != XRIF_NOERROR )
         return size_rv;
 
-    size_t one_frame, npix;
+    // FIRST and PREVIOUS0 store the first frame verbatim.
+    const int prefix = handle->m_difference_method == XRIF_DIFFERENCE_FIRST ||
+                       handle->m_difference_method == XRIF_DIFFERENCE_PREVIOUS0;
+    const size_t    one_frame = prefix ? geometry.m_frame_bytes : 0;
+    const size_t    npix      = geometry.m_total_pixels - ( prefix ? geometry.m_frame_pixels : 0 );
+    const uint16_t *raw       = (const uint16_t *)( handle->m_raw_buffer + one_frame );
+    unsigned char  *low       = (unsigned char *)handle->m_reordered_buffer + one_frame;
+    const size_t    pairs     = npix / 2;
 
-    if( handle == NULL )
+    memcpy( handle->m_reordered_buffer, handle->m_raw_buffer, one_frame );
+    clear_padding( low, npix, geometry.m_frame_bytes );
+
+#ifndef XRIF_NO_OMP
+    #pragma omp parallel for if( handle->m_omp_parallel > 0 ) schedule( static )
+#endif
+    for( size_t pair = 0; pair < pairs; ++pair )
     {
-        XRIF_ERROR_PRINT( "xrif_reorder_bytepack_sint16", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
+        size_t i = 2 * pair;
+        pack_pair( low, npix, pair, raw[i], raw[i + 1] );
     }
-   
-      //The lookup table, a static array
-   #include "bitshift_and_nibbles.inc"
-      
-   if(handle->m_difference_method != XRIF_DIFFERENCE_FIRST && handle->m_difference_method != XRIF_DIFFERENCE_PREVIOUS0)
-   {
-      one_frame = 0;
-      npix      = geometry.m_total_pixels;
-   }
-   else //For the deprecated frame-to-frame methods we don't do the first frame.
-   {
-       one_frame = geometry.m_frame_bytes;                                //bytes
-       npix      = ( geometry.m_total_pixels - geometry.m_frame_pixels ); //pixels not bytes
-   }
-   
-   
-   if( handle->m_raw_buffer_size < one_frame + npix*handle->m_data_size )
-   {
-      return XRIF_ERROR_INSUFFICIENT_SIZE;
-   }
-   
-   //The reordered buffer must be frames+1 big to be sure it can handle odd sizes.
-   if( handle->m_reordered_buffer_size <
-       xrif_reordered_bytes( &geometry, handle->m_frames, XRIF_REORDER_BYTEPACK_RENIBBLE ) )
-   {
-      return XRIF_ERROR_INSUFFICIENT_SIZE;
-   }
-   //Zero the reordered buffer.
-   memset( handle->m_reordered_buffer,
-           0,
-           xrif_reordered_bytes( &geometry, handle->m_frames, XRIF_REORDER_BYTEPACK_RENIBBLE ) );
-
-   int16_t * m_raw_buffer = (int16_t*)(handle->m_raw_buffer + one_frame);
-   
-   //Get pointer that starts one image into the handle->m_reordered_buffer.  This area is 2*npix bytes long
-   unsigned char * m_reordered_buffer = (unsigned char *) handle->m_reordered_buffer + one_frame;
-   
-   //Get point that starts halfway through, splitting at npix bytes
-   unsigned char * m_reordered_buffer2 = (unsigned char*) m_reordered_buffer + npix; 
-   
-   //Set the first part of the reordered buffer to the first frame (always the reference frame)
-   /*for(size_t pix=0; pix< one_frame; ++pix)
-   {
-      handle->m_reordered_buffer[pix] = handle->m_raw_buffer[pix];
-   }*/
-   memcpy(handle->m_reordered_buffer, handle->m_raw_buffer, one_frame);
-   
-   //Corrections necessary to handle odd numbers
-   size_t halfoff = npix / 2 + npix % 2;
-   size_t oneoff = 0;
-   if(halfoff > npix/2) oneoff = 0;
-   
-   #ifndef XRIF_NO_OMP
-   #pragma omp parallel if (handle->m_omp_parallel > 0) 
-   {
-   #pragma omp for
-   #endif
-   for(size_t pix = 0; pix < npix; ++pix)
-   {
-      /* This block of commented code is left in to document the algorithm implemented in the lookup table.
-       * And maybe we'll implement some defines to avoid lookup tables . . .
-       */
-      
-      /*
-      int_fast16_t s = m_raw_buffer[pix]; //Get the first 2 bytes
-      int_fast16_t sbit = (s < 0); //and the signbit
-
-      s *= (1-2*sbit); //make it positive
-      
-      uint16_t us = ( (s) << 1) | sbit; //This moves the sign bit
-       
-      m_reordered_buffer[pix] = ((char *)(&us))[0]; //store first byte, which includes the sign bit?
-
-      // Note: A pre-calculated table look-up for just nibble values produced slightly slower code.
-      uint16_t nib1, nib2;
-      
-      if(pix % 2 == 0)
-      {
-         nib1 = ((unsigned char *)(&us))[1] << 4; //Move low 4 to high 4
-         nib2 = ((unsigned char *)(&us))[1] & 240; //Select the high 4
-      }
-      else
-      {
-         nib1 = (((unsigned char *)(&us))[1] & 15); //Select the low 4
-         nib2 = ((unsigned char *)(&us))[1] >> 4; //Move the high 4 to the low 4
-      }
-      
-      m_reordered_buffer2[pix/2] |= nib1;
-      m_reordered_buffer2[pix/2 + oneoff + halfoff] |= nib2;
-      */
-      /*
-      Here we use a lookup table calculated according to the above algorithm:
-      */
-
-      const unsigned char * bsn = &bitshift_and_nibbles[ ((uint16_t) m_raw_buffer[pix]) * 6 + (pix&1)*3];
-      m_reordered_buffer[pix] = (char) bsn[0];
-      m_reordered_buffer2[pix/2] += bsn[1];
-      m_reordered_buffer2[pix/2 + oneoff + halfoff] += bsn[2];
-
-   }
-   #ifndef XRIF_NO_OMP
-   }
-   #endif
-
-   return XRIF_NOERROR;
+    if( npix % 2 )
+        pack_tail( low, npix, raw[npix - 1] );
+    return XRIF_NOERROR;
 }
-
 
 //Dispatch bytepack_renibble reordering according to type
 xrif_error_t xrif_impl_reorder_bytepack_renibble( xrif_context handle )

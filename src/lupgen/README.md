@@ -1,10 +1,10 @@
 # Lookup table generators
 
-These standalone programs generate the lookup tables used in xrif.c by include.  They are provided here for completeness and documentation, but do not normally need to be run as part of building xrif.
+These standalone programs generate lookup tables for XRIF's packing methods. Building XRIF does not require running the generators.
 
 ## bitshift_and_nibbles_lupgen.c
 
-This program creates the lookup table `bitshift_and_nibbles`, used in the `bytepack renibble` reordering method.  To create the lookup table do
+The current bytepack renibble encoder computes the sign and nibbles directly. To reproduce the original `bitshift_and_nibbles` table for comparison, run
 ```
 $ gcc -o bitshift_and_nibbles_lupgen bitshift_and_nibbles_lupgen.c
 $ ./bitshift_and_nibbles_lupgen > bitshift_and_nibbles.inc

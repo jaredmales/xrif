@@ -91,15 +91,21 @@ matter of this Agreement.
 //  bitpack reordering
 //--------------------------------------------------------------------
 
-/// Perform bitpack reordering for signed 16 bit ints
-/** 
-  * \returns \ref XRIF_NOERROR on success
-  * \returns \ref XRIF_ERROR_NULLPTR if handle is null.
-  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if either raw_buffer or reorderd_buffer aren't big enough
-  * 
-  * 
-  * \ingroup xrif_reorder_bytepack
-  */
+/// Perform bitpack reordering for signed and unsigned 16-bit integers.
+/** Each plane needs one word per group of up to 16 pixels after any verbatim first frame.
+ * Reject overlapping bit planes before writing any output.
+ * See \ref xrif_transform_buffers for the required capacities.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_NULLPTR if the context is null.
+ * \returns \ref XRIF_ERROR_NOT_SETUP if geometry is incomplete or either buffer is missing.
+ * \returns \ref XRIF_ERROR_INVALID_TYPE if the sample type is unknown or its width is not two bytes.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE if the geometry or padded extent overflows, cached sizes disagree,
+ *          or the bit-plane stride is too small to keep the planes disjoint.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if the raw or padded reordered buffer is too small.
+ *
+ * \ingroup xrif_reorder_bitpack
+ */
 xrif_error_t xrif_reorder_bitpack_sint16( xrif_context handle )
 {
     xrif_geometry geometry;
@@ -107,104 +113,59 @@ xrif_error_t xrif_reorder_bitpack_sint16( xrif_context handle )
     if( size_rv != XRIF_NOERROR )
         return size_rv;
 
-    if( handle == NULL )
+#include "bit_to_position.inc"
+#include "set_bits.inc"
+
+    // FIRST and PREVIOUS0 store the first frame verbatim.
+    const int prefix = handle->m_difference_method == XRIF_DIFFERENCE_FIRST ||
+                       handle->m_difference_method == XRIF_DIFFERENCE_PREVIOUS0;
+    const size_t one_frame = prefix ? geometry.m_frame_bytes : 0;
+    const size_t npix      = geometry.m_total_pixels - ( prefix ? geometry.m_frame_pixels : 0 );
+    const size_t words     = npix / 16 + ( npix % 16 != 0 );
+    const size_t bytes     = handle->m_reordered_buffer_size - one_frame;
+    const size_t stride    = bytes / 16 / sizeof( uint16_t );
+    // A partial last word must not overlap the next plane's first word.
+    if( stride < words )
+        return XRIF_ERROR_INVALID_SIZE;
+
+    const int16_t *raw    = (const int16_t *)( handle->m_raw_buffer + one_frame );
+    uint16_t      *packed = (uint16_t *)( handle->m_reordered_buffer + one_frame );
+    memcpy( handle->m_reordered_buffer, handle->m_raw_buffer, one_frame );
+    memset( packed, 0, bytes );
+
+    // Give each worker complete words across all 16 planes, including the partial final group.
+#ifndef XRIF_NO_OMP
+    #pragma omp parallel for if( handle->m_omp_parallel > 0 ) schedule( static )
+#endif
+    for( size_t word = 0; word < words; ++word )
     {
-        XRIF_ERROR_PRINT( "xrif_reorder_bytepack_sint16", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
+        size_t first = 16 * word;
+        size_t count = npix - first < 16 ? npix - first : 16;
+        for( size_t bit = 0; bit < count; ++bit )
+        {
+            int                  value   = raw[first + bit];
+            int                  sign    = value < 0;
+            uint16_t             encoded = 2 * value * ( 1 - 2 * sign ) + sign;
+            const unsigned char *octets  = (const unsigned char *)&encoded;
+            size_t               low     = octets[0] * 16 * 8 + bit * 8;
+            for( size_t b = 0; b < 8; ++b )
+                packed[word + b * stride] |= bit_to_position[low + b];
+
+            // The high byte is often zero. Visit only its set bits.
+            if( octets[1] == 0 )
+                continue;
+            size_t               high = octets[1] * 16 * 8 + bit * 8;
+            const unsigned char *bits = &set_bits[octets[1] * 9];
+            for( size_t i = 1; i <= bits[0]; ++i )
+            {
+                size_t b = bits[i];
+                packed[word + ( 8 + b ) * stride] |= bit_to_position[high + b];
+            }
+        }
     }
-   
-   //The lookup tables (static arrays)
-   #include "bit_to_position.inc"
-   #include "set_bits.inc"
-   
-   size_t one_frame, npix;
-   
-   
-   if(handle->m_difference_method != XRIF_DIFFERENCE_FIRST && handle->m_difference_method != XRIF_DIFFERENCE_PREVIOUS0)
-   {
-      one_frame = 0;
-      npix      = geometry.m_total_pixels;
-   }
-   else //For the deprecated frame-to-frame methods we don't do the first frame.
-   {
-       one_frame = geometry.m_frame_bytes;                                //bytes
-       npix      = ( geometry.m_total_pixels - geometry.m_frame_pixels ); //pixels not bytes
-   }
-   
-   for(size_t pix=0; pix < one_frame; ++pix)
-   {
-      handle->m_reordered_buffer[pix] = handle->m_raw_buffer[pix];
-   }
-   
-   int16_t * m_raw_buffer = (int16_t *) (handle->m_raw_buffer + one_frame);
-   uint16_t * m_reordered_buffer = (uint16_t *) (handle->m_reordered_buffer + one_frame);
-   
-   memset( (char *) m_reordered_buffer, 0, handle->m_reordered_buffer_size - one_frame);
 
-   size_t stride = (handle->m_reordered_buffer_size - one_frame)/16/2; //stride in 16-bit pixels, not bytes
-   
-   #ifndef XRIF_NO_OMP
-   #pragma omp parallel if (handle->m_omp_parallel > 0) 
-   {
-   #pragma omp for
-   #endif
-      
-  
-   for(size_t pix = 0; pix<npix; ++pix)
-   {
-      size_t sbyte = pix/16; //This is the starting byte for this pixel
-      int_fast8_t bit = pix % 16; //This is the bit position for this pixel
-     
-      
-      //--- Reordering sign bit [left in to document]
-      //int16_t s = m_raw_buffer[pix];
-      //int8_t sbit = (s < 0);
-      //s *= (1-2*sbit); //make positive
-      //uint16_t us = ( (s) << 1) | sbit; //shift by 1, putting sign bit in highest entropy spot
-      
-      //--- Simpler way to reorder, this is equivalent to above
-      int8_t sbit = (m_raw_buffer[pix] < 0);
-      uint16_t us = 2*m_raw_buffer[pix]*(1-2*sbit)+sbit;
-     
-
-      //---- This is the basic algorithm, without lookup tables:
-      /*
-      for(int b=0; b < 16; ++b)
-      {
-         m_reordered_buffer[sbyte + b*stride] += (((us >> b) & 1) << bit);
-      }
-      */
-      
-      //---- A full lookup table version
-      //Attempt with lookup table is slower, leaving this in to document this, possibly for future defines:
-      //uint16_t us = left_shift_one[*((uint16_t *) &m_raw_buffer[pix])];
-
-      //---- A faster lookup table version:
-      size_t sbyte8 = sbyte + 8*stride;
-      size_t st0 = ((unsigned char *) &us)[0]*16*8 + bit*8;
-      size_t st1 = ((unsigned char *) &us)[1]*16*8 + bit*8;
-      
-      for(int_fast8_t b = 0; b < 8; ++b)
-      {  
-         m_reordered_buffer[sbyte +  b*stride] += bit_to_position[st0 + b] ;
-      }
-      if(((unsigned char *) &us)[1] == 0) continue;
-      
-      //Get the number of set bits, and for this second byte we only process those bits.
-      unsigned char nbits2 = set_bits[((unsigned char *) &us)[1]*9];
-      const unsigned char* bits2 = &set_bits[((unsigned char *) &us)[1]*9 + 1];
-      for(int_fast8_t b = 0; b < nbits2; ++b)
-      {      
-         m_reordered_buffer[sbyte8 +  bits2[b]*stride] +=  bit_to_position[st1 + bits2[b]];
-      }
-   }
-   #ifndef XRIF_NO_OMP
-   }
-   #endif
-   
-   return XRIF_NOERROR;
+    return XRIF_NOERROR;
 }
-
 
 //Dispatch bitpack reordering according to type
 xrif_error_t xrif_impl_reorder_bitpack( xrif_context handle )

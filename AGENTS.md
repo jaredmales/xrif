@@ -39,10 +39,39 @@ Follow these rules for project-owned files. The core library is C; C++ rules app
 ## 6. Function documentation
 
 - Give every public function declaration a brief `///` summary. Add a short `/** ... */` details block when needed.
+- In C and C++, use the brief to name the operation and, for typed functions, the data type. Write it so readers can identify the function in a Doxygen list. Preserve an accurate brief when changing the implementation. Put algorithm details, buffer layout, special cases, and validation rules in the details block.
 - Document each public parameter inline at its declaration, preferably `type name /**< [in] description */`, using `[out]` or `[in/out]` as appropriate. Existing `///<` parameter comments are acceptable; use separate `\param` entries only when inline documentation is impractical.
 - Document return values and errors for public APIs. For C interfaces, specify ownership, buffer lengths and units, nullability, allocation/release responsibilities, and the state left after failure where relevant.
-- Document a private helper at its declaration, or at its definition if it has no separate declaration. A brief summary is sufficient for an obvious helper; explain non-obvious contracts without duplicating documentation at both sites.
+- Document a private helper at its declaration, or at its definition if it has no separate declaration. A brief summary is sufficient for an obvious helper with no additional contract. Document non-obvious contracts once.
 - `///`, `///<`, and inline Doxygen block comments are valid in this C11 project and may also be used in C++.
+- In both C and C++, preserve existing Doxygen contracts when moving, rewriting, or optimizing a function, including private implementations. Keep the details, return conditions, group membership, and cross-references. Update inaccurate or obsolete entries in place. Do not replace a detailed block with a one-line summary.
+
+### C core functions returning `xrif_error_t`
+
+- For public operations and their private implementations, including typed transforms and combined operations, follow the `///` summary with a `/** ... */` block. Explain relevant preconditions, buffer requirements, and failure guarantees. Link to shared contracts with `\ref` where applicable.
+- Use one `\returns \ref` entry for success and one for each reachable error, with the condition that causes it. Include errors propagated by validators and callees. Distinguish public handle errors from private context-pointer errors.
+- Put `\ingroup` in its own paragraph at the end of the block. Use the applicable group from `doc/groups.h`. Check the method when adapting a related function's documentation.
+
+The private bitpack implementation in `src/xrif_reorder_bitpack.c` illustrates this style.
+
+```c
+/// Perform bitpack reordering for signed and unsigned 16-bit integers.
+/** Each plane needs one word per group of up to 16 pixels after any verbatim first frame.
+ * Reject overlapping bit planes before writing any output.
+ * See \ref xrif_transform_buffers for the required capacities.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_NULLPTR if the context is null.
+ * \returns \ref XRIF_ERROR_NOT_SETUP if geometry is incomplete or either buffer is missing.
+ * \returns \ref XRIF_ERROR_INVALID_TYPE if the sample type is unknown or its width is not two bytes.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE if the geometry or padded extent overflows, cached sizes disagree,
+ *          or the bit-plane stride is too small to keep the planes disjoint.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if the raw or padded reordered buffer is too small.
+ *
+ * \ingroup xrif_reorder_bitpack
+ */
+xrif_error_t xrif_reorder_bitpack_sint16( xrif_context handle )
+```
 
 ## 7. Members and Doxygen sections
 
@@ -86,6 +115,7 @@ Follow these rules for project-owned files. The core library is C; C++ rules app
 ## 12. Documentation and editing discipline
 
 - Review documentation across a changed file for inaccuracies. Update contracts directly affected by the functional change in the same patch.
+- Review the diff for lost Doxygen entries. When changing return documentation, groups, or cross-references, regenerate Doxygen and verify that each affected function appears in the intended group with its return conditions and working links.
 - Keep unrelated documentation cleanup, author-tag removal, and broad formatting out of the functional patch; perform them as separate passes/commits when in scope, or record follow-up work.
 - Add new standing style/documentation instructions to this file as they are introduced, keeping C-only, C++-only, and shared rules clearly distinguished.
 

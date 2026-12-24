@@ -16,6 +16,7 @@ set(xrif_tests
     xrif_test_fastlz_bounds
     xrif_test_decoder_bounds
     xrif_test_pixel_parallel
+    xrif_test_packed_parallel
     xrif_test_configuration)
 foreach(test IN LISTS xrif_tests)
     add_executable(${test} ${test}.c)

@@ -57,6 +57,11 @@ endif()
 configure_file(src/xrif_config.h.in include/xrif/xrif_config.h @ONLY)
 add_subdirectory(src)
 
+option(XRIF_BUILD_BENCHMARKS "Build the XRIF benchmark runner" OFF)
+if(XRIF_BUILD_BENCHMARKS)
+    add_subdirectory(benchmarks)
+endif()
+
 if(BUILD_TESTING)
     find_package(PkgConfig QUIET)
     if(PKG_CONFIG_FOUND)

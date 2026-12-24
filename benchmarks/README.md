@@ -1,0 +1,126 @@
+# XRIF benchmarks
+
+`xrif_benchmark` runs one case, verifies every round trip and writes one CSV row per measured iteration. It uses the public XRIF shared library. Bundled LZ4 is sufficient. The target is disabled by default and excluded from installation.
+
+## Build and run
+
+From the repository root with a single-configuration generator, run
+
+```sh
+cmake -S . -B build-bench -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DXRIF_BUILD_BENCHMARKS=ON
+cmake --build build-bench --target xrif_benchmark
+build-bench/benchmarks/xrif_benchmark --list
+build-bench/benchmarks/xrif_benchmark
+```
+
+With CMake 3.12, create and enter `build-bench` first and configure with `cmake ..` and the same `-D` flags. With a multi-configuration generator, pass `--config Release` to the build and use the executable in the corresponding configuration directory.
+
+| CMake option | Default | Purpose |
+|---|---|---|
+| `XRIF_BUILD_BENCHMARKS` | `OFF` | Set to `ON` to build the runner. |
+| `XRIF_BENCHMARK_CFITSIO` | `AUTO` | Enable FITS input when CFITSIO is found. Use `ON` to require it or `OFF` to skip discovery. Applies only to benchmarks. |
+| `XRIF_BENCHMARK_RICE` | `ON` | Build the [vendored Rice codec](cfitsio/README.md). Set to `OFF` to omit it. |
+| `XRIF_BENCHMARK_BLOSC2` | `AUTO` | Enable Blosc2 when its C context API is found. Use `ON` to require it or `OFF` to skip discovery. The comparison requires Zstd support in Blosc2. |
+
+The default case uses the small, uneven cube from the [parallel packing regression](../agents/plans/2026-12/2026-12-23-parallel-packing.md). It checks the pipeline quickly. Use larger inputs to compare throughput. To compare a single worker with four OpenMP workers, keep every other option fixed.
+
+```sh
+build-bench/benchmarks/xrif_benchmark --width 120 --height 120 --frames 512 \
+    --codec lz4 --difference previous --reorder renibble --workers 1 > serial.csv
+build-bench/benchmarks/xrif_benchmark --width 120 --height 120 --frames 512 \
+    --codec lz4 --difference previous --reorder renibble --workers 4 > parallel.csv
+```
+
+For a serial control with transforms disabled, run
+
+```sh
+build-bench/benchmarks/xrif_benchmark --pattern noise-v1 --difference none --reorder none
+```
+
+This control still includes XRIF's public API and buffer copies.
+
+## Camera inputs
+
+Check that `--list` shows `inputs=synthetic,fits`. Supply a local FITS path explicitly. For example, to run the full pwfs1 cube and then just frames 32 through 95, use
+
+```sh
+cube=benchmarks/data/camwfs_20210924221723911938000.fits
+build-bench/benchmarks/xrif_benchmark --input fits --file "$cube" --codec lz4 --reorder bytepack
+build-bench/benchmarks/xrif_benchmark --input fits --file "$cube" --first-frame 32 --frames 64
+```
+
+The primary image must have three axes (width, height, frames), `BITPIX=16`, `BSCALE=1` and `BZERO=0` or `32768`. Missing scaling keywords use the FITS defaults of 1 and 0 respectively. XRIF depth is one. The runner reads physical values in file order and rejects undefined pixels or values outside −32768 through 32767 in the selection. Omit `--frames` to read from the first selected frame to the end. A range extending past the last frame fails. Generator options apply only to synthetic inputs.
+
+The [original camera cases](../agents/plans/2026-12/2026-12-23-benchmark-framework.md) use the full local cubes. The files are not distributed with XRIF. Run one combination per invocation. For each codec on pwfs1 and pwfs2, the control uses `--difference none --reorder none --workers 1`. Packed cases use `--difference previous`.
+
+| Cube | XRIF codecs | Packed cases | Total including controls |
+|---|---|---|---|
+| pwfs1, 120 × 120 × 512 | LZ4, Zstd, zlib | Bytepack, renibble and bitpack with one and four workers | 21 |
+| pwfs2, 120 × 120 × 30,000 | LZ4, Zstd, zlib | Bytepack, renibble and bitpack with one worker | 12 |
+| Science, 1024 × 1024 × 512 | LZ4, zlib | LZ4 renibble with four workers and zlib bitpack with one worker, no controls | 2 |
+
+## Rice and Blosc2 comparisons
+
+Run the two historical pwfs1 comparisons with the same cube and frame range as XRIF. Check `backends` in `--list` for availability. Both comparisons also accept synthetic inputs without CFITSIO. Blosc2 uses its own Zstd support independently of XRIF's codec selection.
+
+```sh
+cube=benchmarks/data/camwfs_20210924221723911938000.fits
+build-bench/benchmarks/xrif_benchmark --backend rice --input fits --file "$cube"
+build-bench/benchmarks/xrif_benchmark --backend blosc2 --input fits --file "$cube"
+```
+
+Both comparisons use one worker and fixed settings. Omit `--codec`, `--difference` and `--reorder`. A disabled backend or an incompatible option fails the case.
+
+| Backend | Timing mode | Settings and payload accounting |
+|---|---|---|
+| `xrif` | `single_handle_switch` | One handle switches direction between public calls. The payload excludes the XRIF header and uses the raw buffer for compressed output. |
+| `rice` | `rice_stream` | Vendored CFITSIO 4.8.0 Rice coding with adjacent-pixel differencing and blocks of 32 samples. One stream spans the selection, including its initial pixel, block selectors and final padding bits. |
+| `blosc2` | `blosc2_context` | One reusable encoder and decoder pair. Zstd level 9, byte shuffle, two-byte elements and automatic block size. The payload includes the complete Blosc2 chunk and its header. The CSV reports the Blosc2 version. |
+
+## Case options
+
+Use `--help` or `--list` on its own. For a benchmark run, supply each option at most once, with its value as a separate argument. Dimensions must fit the host, memory and codec limits.
+
+| Option | Default | Description and accepted values |
+|---|---|---|
+| `--help` | — | Show command syntax and defaults, then exit. |
+| `--list` | — | Show inputs, backends, XRIF codecs and transforms, OpenMP availability and comparison settings, then exit. |
+| `--backend` | `xrif` | Choose `xrif`, `rice` or `blosc2` when available. |
+| `--input` | `synthetic` | Choose `synthetic` or `fits` when available. |
+| `--file` | — | Local path, required for `fits` only. |
+| `--first-frame` | `0` | Zero-based frame index for `fits` only. |
+| `--pattern` | `ramp-v1` | Sample generator. Choose `ramp-v1` or `noise-v1`. |
+| `--seed` | `7919` | Generator seed. Unsigned 32-bit decimal integer. |
+| `--width` | `17` | Pixels per row. Positive 32-bit integer. |
+| `--height` | `13` | Rows per plane. Positive 32-bit integer. |
+| `--depth` | `1` | Planes per frame. Positive 32-bit integer. |
+| `--frames` | `3` for synthetic, all remaining for FITS | Number of consecutive frames. Positive 32-bit integer. |
+| `--codec` | `lz4` | XRIF only. Choose `lz4`, plus `zlib` and `zstd` when enabled. Uses the library defaults. |
+| `--difference` | `previous` | XRIF only. Use `previous` for packed cases or `none` with `--reorder none` for the serial control. |
+| `--reorder` | `bytepack` | XRIF only. Choose `bytepack`, `renibble` or `bitpack` with `--difference previous`, or `none` with `--difference none`. |
+| `--workers` | `1` | Positive integer. Multiple workers require OpenMP and a transformed XRIF case. |
+| `--warmup` | `1` | Verified iterations excluded from the CSV. Unsigned 32-bit integer, including zero. |
+| `--repeat` | `5` | Measured iterations reported in the CSV. Positive 32-bit integer. |
+
+`ramp-v1` sets sample `i` to `(173 * i + seed) % 16384`, starting at linear index zero. It compresses unusually well with previous-frame differencing. For less compressible data, `noise-v1` starts with the seed and updates `state = (1664525 * state + 1013904223) mod 2^32` before each sample. Its upper 16 bits supply the sample's native bit pattern. Neither pattern predicts a particular camera's compression ratio.
+
+The runner disables XRIF parallelism for one worker. For parallel cases it disables dynamic teams, requests the given team size and checks an OpenMP region before measuring. A mismatch fails the case. The probe measures the runtime team size, not thread utilization inside every transform or codec. Record CPU, affinity, OpenMP environment and build flags separately for reproducible comparisons.
+
+## Measurement and CSV v1
+
+The runner generates or reads the input once, before warm-ups. Each iteration starts with an independent copy of those bytes. The monotonic timers enclose only the backend's encode and decode calls. For XRIF these include public handle access and internal performance collection. Setup, copies, direction changes including codec context replacement, validation, cleanup and CSV I/O are outside the timers.
+
+Every iteration, including warm-ups, checks the payload length against capacity, positive elapsed times and byte-for-byte reconstruction. The runner also checks XRIF status and compression ratio, Rice decoder status or the exact Blosc2 decoded length. A failure during setup, measurement, verification or cleanup produces no CSV. Diagnostics go to stderr. Always check the exit status before consuming results because an output error can leave a partial file.
+
+| Fields | Interpretation |
+|---|---|
+| `schema_version`, `revision`, `build_type`, `codec_version`, `timing_mode` | Version 1, Git HEAD at CMake configuration when available, build configuration, codec version and backend timing mode. Reconfigure after switching revisions. The revision does not identify uncommitted edits. |
+| `input`, `pattern`, `seed`, `width`, `height`, `depth`, `frames`, `type`, `byte_order`, `input_fnv1a64` | The 16-digit hexadecimal FNV-1a fingerprint covers the selected native-order pixel bytes. For `input=fits`, pattern and seed are empty. Keep the command with the results to retain the file path and starting frame. |
+| `backend`, `codec`, `difference`, `reorder`, `acceleration`, `level`, `strategy`, `workers_requested`, `workers_observed` | Effective case settings. Inapplicable values are empty. |
+| `warmup`, `repeat`, `iteration`, `raw_bytes`, `payload_bytes`, `encode_ns`, `decode_ns`, `verified` | One-based measured index, byte counts, elapsed integer nanoseconds and `verified=1`. The header and measured rows are the only output for a successful case. |
+
+Compute the payload fraction as `payload_bytes / raw_bytes`. Lower is smaller and values above one indicate expansion. The numerator counts the backend payload described above and excludes the FITS container. The denominator excludes reorder padding. Throughput in raw MiB/s is `raw_bytes * 1e9 / (1048576 * elapsed_ns)` for either direction. Add `encode_ns + decode_ns` within a row for round-trip time. Compare matching inputs, codec settings and worker counts across revisions.
+
+## Verification
+
+Configure with both `XRIF_BUILD_BENCHMARKS=ON` and `BUILD_TESTING=ON`, build all targets, then run `ctest -R '^benchmark_' --output-on-failure` from the build directory. These tests need neither Check nor Subunit. They check CLI failures, deterministic input fingerprints, CSV rows, available codecs, worker handling, deliberate reconstruction failures and cleanup. With CFITSIO enabled, the tests generate small FITS files to check frame ranges, scaling, nulls, overflow and truncated data. There are no performance thresholds.

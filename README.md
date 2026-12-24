@@ -59,6 +59,14 @@ target_link_libraries(my_program PRIVATE xrif::xrif-shared)
 
 These target names also work after `add_subdirectory` of this repository. Use `#include <xrif.h>` with their include paths. Standalone source compilation must include the configured build's `include/xrif` directory as well as `src`; optional headers must match that build's configuration.
 
+## Optional benchmarks
+
+Configure with `-DXRIF_BUILD_BENCHMARKS=ON` to build the [benchmark runner](benchmarks/README.md).
+It generates synthetic inputs by default and can read camera cubes or frame ranges when CFITSIO is available.
+It times one XRIF, Rice or Blosc2 case per invocation, checks every decoded byte and writes one CSV row per measured round trip.
+The benchmarks include a vendored Rice codec and detect Blosc2 separately.
+The default build leaves benchmarks disabled. The runner works with bundled LZ4 and `BUILD_TESTING=OFF`.
+
 # Handle migration and concurrency
 
 This release changes the C API and ABI. Rebuild all consumers. The shared library is now named `xrif-2` to keep existing pointer-based binaries from loading it. The CMake target names and wire formats are unchanged.

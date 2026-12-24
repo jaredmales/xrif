@@ -84,11 +84,11 @@ matter of this Agreement.
 
 */
 
-#include "xrif.h"
+#include "xrif_internal.h"
 #include "xrif_size_internal.h"
 
 /// Difference 8-bit pixel chains serially within independently scheduled planes.
-xrif_error_t xrif_difference_pixel0_sint8( xrif_t handle )
+xrif_error_t xrif_difference_pixel0_sint8( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 1 );
@@ -115,7 +115,7 @@ xrif_error_t xrif_difference_pixel0_sint8( xrif_t handle )
 } //xrif_difference_pixel0_sint8
 
 /// Difference 16-bit pixel chains serially within independently scheduled planes.
-xrif_error_t xrif_difference_pixel0_sint16( xrif_t handle )
+xrif_error_t xrif_difference_pixel0_sint16( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 2 );
@@ -142,7 +142,7 @@ xrif_error_t xrif_difference_pixel0_sint16( xrif_t handle )
 } //xrif_difference_pixel0_sint16
 
 /// Difference 32-bit pixel chains serially within independently scheduled planes.
-xrif_error_t xrif_difference_pixel0_sint32( xrif_t handle )
+xrif_error_t xrif_difference_pixel0_sint32( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 4 );
@@ -169,7 +169,7 @@ xrif_error_t xrif_difference_pixel0_sint32( xrif_t handle )
 } //xrif_difference_pixel0_sint32
 
 /// Difference 64-bit pixel chains serially within independently scheduled planes.
-xrif_error_t xrif_difference_pixel0_sint64( xrif_t handle )
+xrif_error_t xrif_difference_pixel0_sint64( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 8 );
@@ -197,7 +197,7 @@ xrif_error_t xrif_difference_pixel0_sint64( xrif_t handle )
 
 
 //Dispatch differencing w.r.t. previous according to type
-xrif_error_t xrif_difference_pixel0( xrif_t handle )
+xrif_error_t xrif_impl_difference_pixel0( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 0 );
@@ -238,7 +238,7 @@ xrif_error_t xrif_difference_pixel0( xrif_t handle )
 //+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
 /// Reconstruct 8-bit pixel chains serially within independently scheduled planes.
-xrif_error_t xrif_undifference_pixel0_sint8( xrif_t handle )
+xrif_error_t xrif_undifference_pixel0_sint8( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 1 );
@@ -265,7 +265,7 @@ xrif_error_t xrif_undifference_pixel0_sint8( xrif_t handle )
 }//xrif_undifference_pixel0_sint8
 
 /// Reconstruct 16-bit pixel chains serially within independently scheduled planes.
-xrif_error_t xrif_undifference_pixel0_sint16( xrif_t handle )
+xrif_error_t xrif_undifference_pixel0_sint16( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 2 );
@@ -292,7 +292,7 @@ xrif_error_t xrif_undifference_pixel0_sint16( xrif_t handle )
 }//xrif_undifference_pixel0_sint16
 
 /// Reconstruct 32-bit pixel chains serially within independently scheduled planes.
-xrif_error_t xrif_undifference_pixel0_sint32( xrif_t handle )
+xrif_error_t xrif_undifference_pixel0_sint32( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 4 );
@@ -319,7 +319,7 @@ xrif_error_t xrif_undifference_pixel0_sint32( xrif_t handle )
 } //xrif_undifference_pixel0_sint32
 
 /// Reconstruct 64-bit pixel chains serially within independently scheduled planes.
-xrif_error_t xrif_undifference_pixel0_sint64( xrif_t handle )
+xrif_error_t xrif_undifference_pixel0_sint64( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 8 );
@@ -347,7 +347,7 @@ xrif_error_t xrif_undifference_pixel0_sint64( xrif_t handle )
 
 
 //Dispatch undifferencing w.r.t. previous according to type
-xrif_error_t xrif_undifference_pixel0( xrif_t handle )
+xrif_error_t xrif_impl_undifference_pixel0( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 0 );

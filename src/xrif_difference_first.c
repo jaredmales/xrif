@@ -84,10 +84,10 @@ matter of this Agreement.
 
 */
 
-#include "xrif.h"
+#include "xrif_internal.h"
 #include "xrif_size_internal.h"
 
-xrif_error_t xrif_difference_first_sint16( xrif_t handle )
+xrif_error_t xrif_difference_first_sint16( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 2 );
@@ -133,7 +133,7 @@ xrif_error_t xrif_difference_first_sint16( xrif_t handle )
    return XRIF_NOERROR;
 } //xrif_difference_first_sint16
 
-xrif_error_t xrif_difference_first_sint32( xrif_t handle )
+xrif_error_t xrif_difference_first_sint32( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 4 );
@@ -179,7 +179,7 @@ xrif_error_t xrif_difference_first_sint32( xrif_t handle )
    return XRIF_NOERROR;
 } //xrif_difference_first_sint32
 
-xrif_error_t xrif_difference_first_sint64( xrif_t handle )
+xrif_error_t xrif_difference_first_sint64( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 8 );
@@ -227,7 +227,7 @@ xrif_error_t xrif_difference_first_sint64( xrif_t handle )
 
 
 //Dispatch differencing w.r.t. previous according to type
-xrif_error_t xrif_difference_first( xrif_t handle )
+xrif_error_t xrif_impl_difference_first( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 0 );
@@ -263,9 +263,7 @@ xrif_error_t xrif_difference_first( xrif_t handle )
 // undifferencing
 //+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
-
-
-xrif_error_t xrif_undifference_first_sint16( xrif_t handle )
+xrif_error_t xrif_undifference_first_sint16( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 2 );
@@ -311,7 +309,7 @@ xrif_error_t xrif_undifference_first_sint16( xrif_t handle )
    return XRIF_NOERROR;
 }//xrif_undifference_first_sint16
 
-xrif_error_t xrif_undifference_first_sint32( xrif_t handle )
+xrif_error_t xrif_undifference_first_sint32( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 4 );
@@ -357,7 +355,7 @@ xrif_error_t xrif_undifference_first_sint32( xrif_t handle )
    return XRIF_NOERROR;
 } //xrif_undifference_first_sint32
 
-xrif_error_t xrif_undifference_first_sint64( xrif_t handle )
+xrif_error_t xrif_undifference_first_sint64( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 8 );
@@ -405,7 +403,7 @@ xrif_error_t xrif_undifference_first_sint64( xrif_t handle )
 
 
 //Dispatch undifferencing w.r.t. previous according to type
-xrif_error_t xrif_undifference_first( xrif_t handle )
+xrif_error_t xrif_impl_undifference_first( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 0 );

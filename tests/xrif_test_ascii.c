@@ -95,25 +95,25 @@ matter of this Agreement.
 // For int16_t
 START_TEST (ascii_pixel_none_lz4_xrif_h)
 {
-   xrif_t hand = NULL;
-   
-   xrif_error_t rv = xrif_new(&hand);
-   
-   ck_assert( hand != NULL);
-   ck_assert( rv == XRIF_NOERROR );
- 
-   char fname[] = "../src/xrif.h";
+    xrif_t hand = XRIF_NULL_HANDLE;
 
-   FILE * fp = fopen(fname ,"rb");
-   ck_assert_ptr_nonnull( fp );
-   //get size.
-   struct stat stbuf;
- 
-   if ((fstat(fileno(fp), &stbuf) != 0) || (!S_ISREG(stbuf.st_mode))) 
-   {
-      ck_assert( 0 );
-   }
-  
+    xrif_error_t rv = xrif_new( &hand );
+
+    ck_assert( hand != XRIF_NULL_HANDLE );
+    ck_assert( rv == XRIF_NOERROR );
+
+    char fname[] = "../src/xrif.h";
+
+    FILE *fp = fopen( fname, "rb" );
+    ck_assert_ptr_nonnull( fp );
+    //get size.
+    struct stat stbuf;
+
+    if( ( fstat( fileno( fp ), &stbuf ) != 0 ) || ( !S_ISREG( stbuf.st_mode ) ) )
+    {
+        ck_assert( 0 );
+    }
+
    size_t sz = stbuf.st_size;
                
    rv = xrif_configure(hand, XRIF_DIFFERENCE_PIXEL0, XRIF_REORDER_NONE, XRIF_COMPRESS_LZ4);
@@ -124,24 +124,26 @@ START_TEST (ascii_pixel_none_lz4_xrif_h)
       
    rv = xrif_allocate(hand);
    ck_assert( rv == XRIF_NOERROR );
-               
-   rv = fread(hand->m_raw_buffer, 1, sz, fp);
+
+   const size_t elements = xrif_raw_size( hand );
+   char        *raw      = xrif_raw_buffer( hand );
+   rv                    = fread( raw, 1, sz, fp );
    ck_assert( rv == sz );
    ck_assert_int_eq( fclose( fp ), 0 );
 
-   int8_t * compbuff = (int8_t *) malloc( hand->m_width*hand->m_height*hand->m_frames*sizeof(int8_t));
-   memcpy(compbuff, hand->m_raw_buffer, hand->m_width*hand->m_height*hand->m_frames*sizeof(int8_t));
+   int8_t *compbuff = (int8_t *)malloc( elements * sizeof( int8_t ) );
+   memcpy( compbuff, xrif_raw_buffer( hand ), elements * sizeof( int8_t ) );
 
    ck_assert_int_eq( xrif_encode( hand ), XRIF_NOERROR );
    ck_assert_int_eq( xrif_decode( hand ), XRIF_NOERROR );
 
    int neq = 0;
-   for( size_t i = 0 ; i < hand->m_width*hand->m_height*hand->m_frames ; ++i ) 
+   for( size_t i = 0; i < elements; ++i )
    {
-      if(hand->m_raw_buffer[i] != compbuff[i]) 
-      {
-         ++neq;
-      }
+       if( raw[i] != compbuff[i] )
+       {
+           ++neq;
+       }
    }
    ck_assert( neq == 0 );
    

@@ -1,5 +1,6 @@
 @PACKAGE_INIT@
 include(CMakeFindDependencyMacro)
+find_dependency(Threads)
 if(@XRIF_HAVE_ZLIB@)
     find_dependency(ZLIB)
 endif()

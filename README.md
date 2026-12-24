@@ -47,7 +47,7 @@ cmake --build .
 
 Use `CMAKE_PREFIX_PATH` for dependencies installed outside system paths. Zstandard can also be specified with `ZSTD_INCLUDE_DIR` and `ZSTD_LIBRARY`. To disable OpenMP, pass `-DCMAKE_DISABLE_FIND_PACKAGE_OpenMP=TRUE`.
 
-The generated and installed `xrif_config.h` defines `XRIF_HAVE_ZLIB` and `XRIF_HAVE_ZSTD` as 0 or 1. Include paths from the CMake targets provide this header automatically. Disabled codec entry points remain available but return `XRIF_ERROR_NOTIMPL` for payload operations/configuration; metadata can still identify their formats. Match the installed headers to the library build. Public handle layout and serialized method identifiers are unchanged.
+The generated and installed `xrif_config.h` defines `XRIF_HAVE_ZLIB` and `XRIF_HAVE_ZSTD` as 0 or 1. Include paths from the CMake targets provide this header automatically. Disabled codec entry points remain available but return `XRIF_ERROR_NOTIMPL` for payload operations/configuration; metadata can still identify their formats. Match the installed headers to the library build. Serialized method identifiers are unchanged. See the handle migration notes below before upgrading.
 
 CMake consumers can use the installed package:
 
@@ -59,34 +59,52 @@ target_link_libraries(my_program PRIVATE xrif::xrif-shared)
 
 These target names also work after `add_subdirectory` of this repository. Use `#include <xrif.h>` with their include paths. Standalone source compilation must include the configured build's `include/xrif` directory as well as `src`; optional headers must match that build's configuration.
 
+# Handle migration and concurrency
+
+This release changes the C API and ABI. Rebuild all consumers. The shared library is now named `xrif-2` to keep existing pointer-based binaries from loading it. The CMake target names and wire formats are unchanged.
+
+- Store an opaque 64-bit `xrif_t` ID. Initialize it to `XRIF_NULL_HANDLE` and create it with `xrif_new(&id)`. Replace stack-allocated structures and `xrif_initialize_handle()` with this lifecycle. Use getters and setters in place of direct fields.
+- Call `xrif_reset(id)` to release owned resources and restore defaults while keeping the ID. Call `xrif_delete(id)` to invalidate all copies. Copying an ID does not extend its lifetime. Never serialize it or pass it between independent library instances, including plugins with separate static copies.
+- Each library instance supports 256 simultaneous handles by default. Configure with `-DXRIF_MAX_HANDLES=1024`, for example. The accepted range is 1 through 65536. Creation can return `XRIF_ERROR_HANDLE_LIMIT`. No startup or shutdown call is needed. The registry uses POSIX threads or Windows SRW locks independently of OpenMP.
+- Readers can share one handle. This includes getters, size queries, live measurements and writing a header to separate storage. All other calls on that handle require exclusive access. Reading a header changes the handle. An overlapping operation returns `XRIF_ERROR_BUSY` on conflict. A busy deletion leaves the handle live. Coordinate with the active user before retrying. Different handles can process images concurrently.
+- An invalid or stale ID returns `XRIF_ERROR_INVALID_HANDLE`. Getters without an error channel return zero, a zero timestamp or a null pointer for invalid or busy IDs. Some signed codec settings may coincide with error codes. A getter protects only retrieval of a borrowed pointer. Coordinate subsequent access with processing, buffer replacement, reset and deletion. Callers also synchronize externally shared storage.
+
 # Basic Usage
-The below code shows the steps needed to initialize an xrif handle and use it to compress a cube of images.
 
+This example compresses and decodes a contiguous cube of signed 16-bit images. The caller owns `pixels` and supplies enough storage for every frame.
+
+```c
+#include <xrif.h>
+#include <string.h>
+
+xrif_error_t round_trip(int16_t *pixels, uint32_t cols, uint32_t rows, uint32_t planes)
+{
+    xrif_t id = XRIF_NULL_HANDLE;
+    xrif_error_t rv = xrif_new(&id);
+    if (rv != XRIF_NOERROR)
+        return rv;
+
+    rv = xrif_set_size(id, cols, rows, 1, planes, XRIF_TYPECODE_INT16);
+    if (rv == XRIF_NOERROR)
+        rv = xrif_allocate(id);
+    if (rv == XRIF_NOERROR)
+    {
+        memcpy(xrif_raw_buffer(id), pixels, xrif_raw_size(id));
+        rv = xrif_encode(id);
+    }
+    if (rv == XRIF_NOERROR)
+        rv = xrif_set_compress_direction(id, XRIF_DIRECTION_DECOMPRESS);
+    if (rv == XRIF_NOERROR)
+        rv = xrif_decode(id);
+    if (rv == XRIF_NOERROR)
+        memcpy(pixels, xrif_raw_buffer(id), xrif_raw_size(id));
+
+    xrif_error_t cleanup = xrif_delete(id);
+    return rv == XRIF_NOERROR ? cleanup : rv;
+}
 ```
-int16_t * source_data;
-// ... allocate and populate source_data with `planes` images of size `rows X cols`
 
-xrif_t xrif;
-xrif_error_t rv;
-rv = xrif_new(&xrif);
-
-rv = xrif_set_size(xrif, rows, cols, 1, planes, XRIF_TYPECODE_INT16); // For a cube with `planes` images of size `rows X cols` of type `int16_t`
-
-rv = xrif_allocate(xrif);
-
-memcpy( xrif->raw, source_data, rows*cols*planes*sizeof(int16_t));
-
-rv = xrif_encode(xrif);
-
-rv = xrif_decode(xrif);
-
-memcpy(source_data, xrif->raw, rows*cols*planes*sizeof(int16_t));
-
-```
-
-The library provides ways to use `source_data` directly (avoiding the memcpy), and control over which algorithms are used at each step of the compression.
-
-Note that only `int16` monochrome images are fully supported at this time.
+Callers can also attach their own storage using `xrif_set_raw()` with at least `xrif_min_raw_size()` bytes. Configuring zlib caches the compression bound. An explicit zlib size query without a matching cached configuration can allocate a temporary deflater and leaves the handle unchanged.
 
 # Header Formats
 

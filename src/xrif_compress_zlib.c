@@ -84,11 +84,18 @@ matter of this Agreement.
 
 */
 
-#include "xrif.h"
+#include "xrif_internal.h"
 #include "xrif_size_internal.h"
 
+/// Initialize a compressor with identical settings for encoding and standalone bounds.
+static int initialize_deflater( z_stream *stream, xrif_context handle )
+{
+    return deflateInit2(
+        stream, handle->m_zlib_level, Z_DEFLATED, XRIF_ZLIB_WINDOWBITS, XRIF_ZLIB_MEMLEVEL, handle->m_zlib_strategy );
+}
+
 // Allocate and configure the `zlib` stream structure.
-xrif_error_t xrif_setup_zlib( xrif_t handle )
+xrif_error_t xrif_impl_setup_zlib( xrif_context handle )
 {
     if( handle == NULL )
         return XRIF_ERROR_NULLPTR;
@@ -100,12 +107,7 @@ xrif_error_t xrif_setup_zlib( xrif_t handle )
         return XRIF_ERROR_MALLOC;
     int rv;
     if( handle->m_compress_direction == XRIF_DIRECTION_COMPRESS )
-        rv = deflateInit2( stream,
-                           handle->m_zlib_level,
-                           Z_DEFLATED,
-                           XRIF_ZLIB_WINDOWBITS,
-                           XRIF_ZLIB_MEMLEVEL,
-                           handle->m_zlib_strategy );
+        rv = initialize_deflater( stream, handle );
     else
         rv = inflateInit2( stream, XRIF_ZLIB_WINDOWBITS );
     if( rv != Z_OK )
@@ -113,7 +115,7 @@ xrif_error_t xrif_setup_zlib( xrif_t handle )
         free( stream );
         return XRIF_ERROR_LIBERR + rv;
     }
-    xrif_error_t cleanup = xrif_shutdown_zlib( handle );
+    xrif_error_t cleanup = xrif_impl_shutdown_zlib( handle );
     if( cleanup != XRIF_NOERROR )
     {
         if( handle->m_compress_direction == XRIF_DIRECTION_COMPRESS )
@@ -124,11 +126,12 @@ xrif_error_t xrif_setup_zlib( xrif_t handle )
         return cleanup;
     }
     handle->m_zlib_stream = stream;
+    xrif_refresh_zlib_bound( handle, handle->m_compress_direction == XRIF_DIRECTION_COMPRESS ? stream : NULL );
     return XRIF_NOERROR;
 }
 
 // De-allocate the `zlib` stream structure
-xrif_error_t xrif_shutdown_zlib(xrif_t handle )
+xrif_error_t xrif_impl_shutdown_zlib( xrif_context handle )
 {
    int rv;
 
@@ -176,7 +179,7 @@ xrif_error_t xrif_shutdown_zlib(xrif_t handle )
 }
 
 /// Apply options to a fresh compressor; keep metadata and the old context on initialization failure.
-static xrif_error_t xrif_zlib_options( xrif_t handle, xrif_int_t level, xrif_int_t strategy )
+static xrif_error_t xrif_zlib_options( xrif_context handle, xrif_int_t level, xrif_int_t strategy )
 {
     if( handle->m_zlib_stream != NULL && handle->m_compress_direction == XRIF_DIRECTION_COMPRESS )
     {
@@ -184,24 +187,27 @@ static xrif_error_t xrif_zlib_options( xrif_t handle, xrif_int_t level, xrif_int
         configured.m_zlib_stream   = NULL;
         configured.m_zlib_level    = level;
         configured.m_zlib_strategy = strategy;
-        xrif_error_t rv            = xrif_setup_zlib( &configured );
+        xrif_error_t rv            = xrif_impl_setup_zlib( &configured );
         if( rv != XRIF_NOERROR )
             return rv;
-        rv = xrif_shutdown_zlib( handle );
+        rv = xrif_impl_shutdown_zlib( handle );
         if( rv != XRIF_NOERROR )
         {
-            xrif_shutdown_zlib( &configured );
+            xrif_impl_shutdown_zlib( &configured );
             return rv;
         }
         handle->m_zlib_stream = configured.m_zlib_stream;
+        handle->m_zlib_bound  = configured.m_zlib_bound;
     }
     handle->m_zlib_level    = level;
     handle->m_zlib_strategy = strategy;
+    if( handle->m_compress_method == XRIF_COMPRESS_ZLIB )
+        xrif_refresh_zlib_bound( handle, NULL );
     return XRIF_NOERROR;
 }
 
 // Set the zlib compression level.
-xrif_error_t xrif_set_zlib_level( xrif_t handle, xrif_int_t zlib_lev )
+xrif_error_t xrif_impl_set_zlib_level( xrif_context handle, xrif_int_t zlib_lev )
 {
     if( handle == NULL )
         return XRIF_ERROR_NULLPTR;
@@ -213,7 +219,7 @@ xrif_error_t xrif_set_zlib_level( xrif_t handle, xrif_int_t zlib_lev )
 }
 
 // Set the zlib strategy.
-xrif_error_t xrif_set_zlib_strategy( xrif_t handle, xrif_int_t zlib_strat )
+xrif_error_t xrif_impl_set_zlib_strategy( xrif_context handle, xrif_int_t zlib_strat )
 {
     if( handle == NULL )
         return XRIF_ERROR_NULLPTR;
@@ -225,7 +231,7 @@ xrif_error_t xrif_set_zlib_strategy( xrif_t handle, xrif_int_t zlib_strat )
 }
 
 // Get the zlib stream structure of the configured handle.
-z_stream * xrif_zlib_stream( xrif_t handle )
+z_stream *xrif_impl_zlib_stream( xrif_context handle )
 {
    if( handle == NULL)
    {
@@ -237,7 +243,7 @@ z_stream * xrif_zlib_stream( xrif_t handle )
 }
 
 // Get the zlib compression level of the configured handle.
-xrif_int_t xrif_zlib_level( xrif_t handle )
+xrif_int_t xrif_impl_zlib_level( xrif_context handle )
 {
    if( handle == NULL)
    {
@@ -249,7 +255,7 @@ xrif_int_t xrif_zlib_level( xrif_t handle )
 }
 
 // Get the zlib compression strategy of the configured handle.
-xrif_int_t xrif_zlib_strategy( xrif_t handle )
+xrif_int_t xrif_impl_zlib_strategy( xrif_context handle )
 {
     if( handle == NULL )
     {
@@ -260,10 +266,9 @@ xrif_int_t xrif_zlib_strategy( xrif_t handle )
    return handle->m_zlib_strategy;
 }
 
-// Calculate the minimum size of the compressed buffer for zlib compression.
-size_t xrif_min_compressed_size_zlib(xrif_t handle)
+/// Use only a newly initialized deflater. A reader with no matching cache owns its temporary stream.
+static size_t zlib_bound( xrif_context handle, size_t bytes, z_stream *fresh_deflater )
 {
-    size_t bytes = xrif_min_reordered_size( handle );
     size_t conservative;
     /* Bound the library's internal additions before calling deflateBound. This
        conservative formula also covers its non-default strategy fallback. */
@@ -271,12 +276,43 @@ size_t xrif_min_compressed_size_zlib(xrif_t handle)
         !xrif_size_add( conservative, bytes / 64 + ( bytes % 64 != 0 ), &conservative ) ||
         !xrif_size_add( conservative, 32, &conservative ) || conservative > ULONG_MAX )
         return 0;
-    if( handle->m_zlib_stream == NULL && xrif_setup_zlib( handle ) != XRIF_NOERROR )
+    z_stream temporary = { 0 };
+    if( !fresh_deflater )
+    {
+        if( initialize_deflater( &temporary, handle ) != Z_OK )
+            return 0;
+        fresh_deflater = &temporary;
+    }
+    uLong bound = deflateBound( fresh_deflater, (uLong)bytes );
+    if( fresh_deflater == &temporary && deflateEnd( &temporary ) != Z_OK )
         return 0;
-    uLong bound = deflateBound( handle->m_zlib_stream, (uLong)bytes );
-    if( bound < bytes || bound > SIZE_MAX || bound > UINT64_MAX )
+    if( bound < bytes || bound == ULONG_MAX || bound > SIZE_MAX || bound > UINT64_MAX )
         return 0;
     return (size_t)bound;
+}
+
+/// Only input length, level and strategy vary within this XRIF build.
+static int matches_bound( xrif_context handle, size_t bytes )
+{
+    const xrif_zlib_bound *cache = &handle->m_zlib_bound;
+    return cache->m_bytes && cache->m_input == bytes && cache->m_level == handle->m_zlib_level &&
+           cache->m_strategy == handle->m_zlib_strategy;
+}
+
+void xrif_refresh_zlib_bound( xrif_context handle, z_stream *fresh_deflater )
+{
+    size_t bytes = xrif_impl_min_reordered_size( handle );
+    if( !matches_bound( handle, bytes ) )
+        handle->m_zlib_bound = (xrif_zlib_bound){
+            zlib_bound( handle, bytes, fresh_deflater ), bytes, handle->m_zlib_level, handle->m_zlib_strategy };
+}
+
+size_t xrif_impl_min_compressed_size_zlib( xrif_context handle )
+{
+    size_t bytes = xrif_impl_min_reordered_size( handle );
+    if( !bytes )
+        return 0;
+    return matches_bound( handle, bytes ) ? handle->m_zlib_bound.m_bytes : zlib_bound( handle, bytes, NULL );
 }
 
 /* Override only in the boundary-test target to exercise multiple windows with small buffers. */
@@ -290,13 +326,13 @@ _Static_assert( XRIF_ZLIB_WINDOW_SIZE > 0 && XRIF_ZLIB_WINDOW_SIZE <= UINT_MAX, 
   * zlib stream; no XRIF framing or chunks are added. A one-byte scratch destination
   * lets inflate consume a trailer after filling the expected output exactly.
   */
-static xrif_error_t xrif_zlib_transfer( xrif_t      handle,
-                                        const char *input,
-                                        size_t      input_bytes,
-                                        char       *output,
-                                        size_t      output_bytes,
-                                        int         decoding,
-                                        size_t     *produced )
+static xrif_error_t xrif_zlib_transfer( xrif_context handle,
+                                        const char  *input,
+                                        size_t       input_bytes,
+                                        char        *output,
+                                        size_t       output_bytes,
+                                        int          decoding,
+                                        size_t      *produced )
 {
     z_stream *stream = handle->m_zlib_stream;
     int       rv     = decoding ? inflateReset( stream ) : deflateReset( stream );
@@ -341,14 +377,14 @@ static xrif_error_t xrif_zlib_transfer( xrif_t      handle,
     }
 }
 
-xrif_error_t xrif_compress_zlib( xrif_t handle )
+xrif_error_t xrif_impl_compress_zlib( xrif_context handle )
 {
     if( handle == NULL )
         return XRIF_ERROR_NULLPTR;
     if( handle->m_compress_direction != XRIF_DIRECTION_COMPRESS || handle->m_zlib_stream == NULL )
         return XRIF_ERROR_INVALIDCONFIG;
-    size_t       bytes = xrif_min_reordered_size( handle );
-    size_t       bound = xrif_min_compressed_size_zlib( handle );
+    size_t       bytes = xrif_impl_min_reordered_size( handle );
+    size_t       bound = xrif_impl_min_compressed_size_zlib( handle );
     xrif_error_t rv    = xrif_validate_codec( handle, bytes, bound, 0 );
     if( rv != XRIF_NOERROR )
         return rv;
@@ -359,13 +395,13 @@ xrif_error_t xrif_compress_zlib( xrif_t handle )
     return rv;
 }
 
-xrif_error_t xrif_decompress_zlib( xrif_t handle )
+xrif_error_t xrif_impl_decompress_zlib( xrif_context handle )
 {
     if( handle == NULL )
         return XRIF_ERROR_NULLPTR;
     if( handle->m_compress_direction != XRIF_DIRECTION_DECOMPRESS || handle->m_zlib_stream == NULL )
         return XRIF_ERROR_INVALIDCONFIG;
-    size_t       bytes = xrif_min_reordered_size( handle );
+    size_t       bytes = xrif_impl_min_reordered_size( handle );
     xrif_error_t rv    = xrif_validate_codec( handle, bytes, 0, 1 );
     if( rv != XRIF_NOERROR )
         return rv;

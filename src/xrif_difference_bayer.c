@@ -84,11 +84,11 @@ matter of this Agreement.
 
 */
 
-#include "xrif.h"
+#include "xrif_internal.h"
 #include "xrif_size_internal.h"
 
 #if 0
-xrif_error_t xrif_difference_bayer_sint8( xrif_t handle )
+xrif_error_t xrif_difference_bayer_sint8( xrif_context handle )
 {
    size_t npix = handle->m_width*handle->m_height;
    
@@ -123,7 +123,7 @@ xrif_error_t xrif_difference_bayer_sint8( xrif_t handle )
 } //xrif_difference_bayer_sint8
 #endif
 
-xrif_error_t xrif_difference_bayer_sint16( xrif_t handle )
+xrif_error_t xrif_difference_bayer_sint16( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 2 );
@@ -180,7 +180,7 @@ xrif_error_t xrif_difference_bayer_sint16( xrif_t handle )
 } //xrif_difference_bayer_sint16
 
 #if 0
-xrif_error_t xrif_difference_bayer_sint32( xrif_t handle )
+xrif_error_t xrif_difference_bayer_sint32( xrif_context handle )
 {
    size_t npix = handle->m_width*handle->m_height;
    
@@ -214,7 +214,7 @@ xrif_error_t xrif_difference_bayer_sint32( xrif_t handle )
    
 } //xrif_difference_bayer_sint32
 
-xrif_error_t xrif_difference_bayer_sint64( xrif_t handle )
+xrif_error_t xrif_difference_bayer_sint64( xrif_context handle )
 {
    size_t npix = handle->m_width*handle->m_height;
    
@@ -250,7 +250,7 @@ xrif_error_t xrif_difference_bayer_sint64( xrif_t handle )
 
 #endif
 //Dispatch differencing w.r.t. previous according to type
-xrif_error_t xrif_difference_bayer( xrif_t handle )
+xrif_error_t xrif_impl_difference_bayer( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 0 );
@@ -263,32 +263,9 @@ xrif_error_t xrif_difference_bayer( xrif_t handle )
         return XRIF_ERROR_NULLPTR;
     }
 
-   #if 0
-   if(handle->m_type_code == XRIF_TYPECODE_INT8 || handle->m_type_code == XRIF_TYPECODE_UINT8)
-   {
-      return xrif_difference_bayer_sint8(handle);
-   }
-   #endif
-   if(handle->m_type_code == XRIF_TYPECODE_INT16 || handle->m_type_code == XRIF_TYPECODE_UINT16)
-   {
-      return xrif_difference_bayer_sint16(handle);
-   }
-   #if 0
-   else if(handle->m_type_code == XRIF_TYPECODE_INT32 || handle->m_type_code == XRIF_TYPECODE_UINT32)
-   {
-      return xrif_difference_bayer_sint32(handle);
-   }
-   else if(handle->m_type_code == XRIF_TYPECODE_INT64 || handle->m_type_code == XRIF_TYPECODE_UINT64)
-   {
-      return xrif_difference_bayer_sint64(handle);
-   }
-   else
-   {
-      XRIF_ERROR_PRINT("xrif_difference_bayer", "previous differencing not implemented for type");
-      return XRIF_ERROR_NOTIMPL;
-   }
-   #endif
-
+    if( handle->m_type_code == XRIF_TYPECODE_INT16 || handle->m_type_code == XRIF_TYPECODE_UINT16 )
+        return xrif_difference_bayer_sint16( handle );
+    return XRIF_ERROR_NOTIMPL;
 } //xrif_difference_bayer
 
 //+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
@@ -296,7 +273,7 @@ xrif_error_t xrif_difference_bayer( xrif_t handle )
 //+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
 #if 0
-xrif_error_t xrif_undifference_pixel_sint8( xrif_t handle )
+xrif_error_t xrif_undifference_pixel_sint8( xrif_context handle )
 {
    size_t npix = handle->m_width*handle->m_height;
                
@@ -330,7 +307,7 @@ xrif_error_t xrif_undifference_pixel_sint8( xrif_t handle )
    
 }//xrif_undifference_pixel_sint8
 
-xrif_error_t xrif_undifference_pixel_sint16( xrif_t handle )
+xrif_error_t xrif_undifference_pixel_sint16( xrif_context handle )
 {
    size_t npix = handle->m_width*handle->m_height;
                
@@ -364,7 +341,7 @@ xrif_error_t xrif_undifference_pixel_sint16( xrif_t handle )
    
 }//xrif_undifference_pixel_sint16
 
-xrif_error_t xrif_undifference_pixel_sint32( xrif_t handle )
+xrif_error_t xrif_undifference_pixel_sint32( xrif_context handle )
 {
    size_t npix = handle->m_width*handle->m_height;
                
@@ -398,7 +375,7 @@ xrif_error_t xrif_undifference_pixel_sint32( xrif_t handle )
    
 } //xrif_undifference_pixel_sint32
 
-xrif_error_t xrif_undifference_pixel_sint64( xrif_t handle )
+xrif_error_t xrif_undifference_pixel_sint64( xrif_context handle )
 {
    size_t npix = handle->m_width*handle->m_height;
                
@@ -434,7 +411,7 @@ xrif_error_t xrif_undifference_pixel_sint64( xrif_t handle )
 
 
 //Dispatch undifferencing w.r.t. previous according to type
-xrif_error_t xrif_undifference_pixel( xrif_t handle )
+xrif_error_t xrif_undifference_pixel( xrif_context handle )
 {
    if( handle == NULL) 
    {

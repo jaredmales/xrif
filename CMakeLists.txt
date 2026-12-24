@@ -4,6 +4,12 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(GNUInstallDirs)
 include(CTest)
 
+set(XRIF_MAX_HANDLES "256" CACHE STRING "Number of simultaneous XRIF handles per library instance")
+if(NOT XRIF_MAX_HANDLES MATCHES "^[1-9][0-9]*$" OR XRIF_MAX_HANDLES GREATER 65536)
+    message(FATAL_ERROR "XRIF_MAX_HANDLES must be a decimal integer from 1 to 65536")
+endif()
+find_package(Threads REQUIRED)
+
 option(XRIF_BUILD_COVERAGE "Instrument the C library and tests with GCC/gcov" OFF)
 if(XRIF_BUILD_COVERAGE)
     if(NOT CMAKE_C_COMPILER_ID STREQUAL "GNU" OR CMAKE_CROSSCOMPILING)

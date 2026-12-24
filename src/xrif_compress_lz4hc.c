@@ -84,13 +84,13 @@ matter of this Agreement.
 
 */
 
-#include "xrif.h"
+#include "xrif_internal.h"
 #include "xrif_size_internal.h"
 
-// Set the LZ4HC compression level
-xrif_error_t xrif_set_lz4hc_level( xrif_t handle,      ///< [in/out] the xrif handle to be configured
-                                   int32_t lz4hc_level ///< [in] LZ4HC compression level
-                                 )
+/// Set the LZ4HC compression level.
+xrif_error_t xrif_impl_set_lz4hc_level( xrif_context handle,     ///< [in/out] the xrif handle to be configured
+                                        int32_t      lz4hc_level ///< [in] LZ4HC compression level
+)
 {
    if( handle == NULL)
    {
@@ -117,7 +117,7 @@ xrif_error_t xrif_set_lz4hc_level( xrif_t handle,      ///< [in/out] the xrif ha
    return XRIF_NOERROR;
 }
 
-xrif_int_t xrif_lz4hc_level( xrif_t handle )
+xrif_int_t xrif_impl_lz4hc_level( xrif_context handle )
 {
    if( handle == NULL)
    {
@@ -129,9 +129,9 @@ xrif_int_t xrif_lz4hc_level( xrif_t handle )
 }
 
 // Calculate the minimum size of the compressed buffer for LZ4HC compression
-size_t xrif_min_compressed_size_lz4hc(xrif_t handle)
+size_t xrif_impl_min_compressed_size_lz4hc( xrif_context handle )
 {
-    size_t bytes = xrif_min_reordered_size( handle );
+    size_t bytes = xrif_impl_min_reordered_size( handle );
     if( bytes == 0 || bytes > LZ4_MAX_INPUT_SIZE )
         return 0;
     return (size_t)LZ4_compressBound( (int)bytes );
@@ -139,10 +139,10 @@ size_t xrif_min_compressed_size_lz4hc(xrif_t handle)
 
 
 //Compress using LZ4HC
-xrif_error_t xrif_compress_lz4hc( xrif_t handle )
+xrif_error_t xrif_impl_compress_lz4hc( xrif_context handle )
 {
-    size_t       bytes = xrif_min_reordered_size( handle );
-    size_t       bound = xrif_min_compressed_size_lz4hc( handle );
+    size_t       bytes = xrif_impl_min_reordered_size( handle );
+    size_t       bound = xrif_impl_min_compressed_size_lz4hc( handle );
     xrif_error_t rv    = xrif_validate_codec( handle, bytes, bound, 0 );
     if( rv != XRIF_NOERROR )
         return rv;
@@ -158,7 +158,7 @@ xrif_error_t xrif_compress_lz4hc( xrif_t handle )
 }
 
 //Decompress using LZ4HC
-xrif_error_t xrif_decompress_lz4hc( xrif_t handle )
+xrif_error_t xrif_impl_decompress_lz4hc( xrif_context handle )
 {
-    return xrif_decompress_lz4( handle );
+    return xrif_impl_decompress_lz4( handle );
 }

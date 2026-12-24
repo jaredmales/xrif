@@ -84,13 +84,13 @@ matter of this Agreement.
 
 */
 
-#include "xrif.h"
+#include "xrif_internal.h"
 #include "xrif_size_internal.h"
 
 // Set the zstd compression level
-xrif_error_t xrif_set_zstd_level( xrif_t handle,   // [in/out] the xrif handle to be configured
-                                  int32_t zstd_lev // [in] new zstd level
-                                )
+xrif_error_t xrif_impl_set_zstd_level( xrif_context handle,  // [in/out] the xrif handle to be configured
+                                       int32_t      zstd_lev // [in] new zstd level
+)
 {
    if( handle == NULL)
    {
@@ -128,7 +128,7 @@ xrif_error_t xrif_set_zstd_level( xrif_t handle,   // [in/out] the xrif handle t
 }
 
 // Get the zstd compression context structure of the configured handle.
-ZSTD_CCtx * xrif_zstd_cctx( xrif_t handle /* [in] the xrif handle*/)
+ZSTD_CCtx *xrif_impl_zstd_cctx( xrif_context handle /* [in] the xrif handle*/ )
 {
    if( handle == NULL)
    {
@@ -140,7 +140,7 @@ ZSTD_CCtx * xrif_zstd_cctx( xrif_t handle /* [in] the xrif handle*/)
 }
 
 // Get the zstd decompression context structure of the configured handle.
-ZSTD_DCtx * xrif_zstd_dctx( xrif_t handle /* [in] the xrif handle*/)
+ZSTD_DCtx *xrif_impl_zstd_dctx( xrif_context handle /* [in] the xrif handle*/ )
 {
    if( handle == NULL)
    {
@@ -152,7 +152,7 @@ ZSTD_DCtx * xrif_zstd_dctx( xrif_t handle /* [in] the xrif handle*/)
 }
 
 // Get the zstd compression level of the configured handle.
-xrif_int_t xrif_zstd_level( xrif_t handle /* [in] the xrif handle*/)
+xrif_int_t xrif_impl_zstd_level( xrif_context handle /* [in] the xrif handle*/ )
 {
    if( handle == NULL)
    {
@@ -164,7 +164,7 @@ xrif_int_t xrif_zstd_level( xrif_t handle /* [in] the xrif handle*/)
 }
 
 // Allocate and configure the `zstd` context
-xrif_error_t xrif_setup_zstd(xrif_t handle )
+xrif_error_t xrif_impl_setup_zstd( xrif_context handle )
 {
    xrif_error_t rv;
    size_t zrv;
@@ -177,11 +177,11 @@ xrif_error_t xrif_setup_zstd(xrif_t handle )
    
    if(handle->m_zstd_cctx != NULL || handle->m_zstd_dctx != NULL)
    {
-      if( (rv = xrif_shutdown_zstd(handle)) != XRIF_NOERROR )
-      {
-         XRIF_ERROR_PRINT("xrif_setup_zstd", "error from xrif_shutdown_zstd");
-         return rv;
-      }
+       if( ( rv = xrif_impl_shutdown_zstd( handle ) ) != XRIF_NOERROR )
+       {
+           XRIF_ERROR_PRINT( "xrif_setup_zstd", "error from xrif_shutdown_zstd" );
+           return rv;
+       }
    }
 
    if(handle->m_compress_direction == XRIF_DIRECTION_COMPRESS)
@@ -223,7 +223,7 @@ xrif_error_t xrif_setup_zstd(xrif_t handle )
 }
 
 /// De-allocate the `zstd` context
-xrif_error_t xrif_shutdown_zstd(xrif_t handle )
+xrif_error_t xrif_impl_shutdown_zstd( xrif_context handle )
 {
    size_t rv;
 
@@ -260,9 +260,9 @@ xrif_error_t xrif_shutdown_zstd(xrif_t handle )
    return XRIF_NOERROR;
 }
 
-size_t xrif_min_compressed_size_zstd(xrif_t handle)
+size_t xrif_impl_min_compressed_size_zstd( xrif_context handle )
 {
-    size_t bytes = xrif_min_reordered_size( handle );
+    size_t bytes = xrif_impl_min_reordered_size( handle );
     if( bytes == 0 )
         return 0;
     size_t bound = ZSTD_compressBound( bytes );
@@ -270,10 +270,10 @@ size_t xrif_min_compressed_size_zstd(xrif_t handle)
 }
 
 //Compress using zstd
-xrif_error_t xrif_compress_zstd( xrif_t handle )
+xrif_error_t xrif_impl_compress_zstd( xrif_context handle )
 {
-    size_t       bytes = xrif_min_reordered_size( handle );
-    size_t       bound = xrif_min_compressed_size_zstd( handle );
+    size_t       bytes = xrif_impl_min_reordered_size( handle );
+    size_t       bound = xrif_impl_min_compressed_size_zstd( handle );
     xrif_error_t rv    = xrif_validate_codec( handle, bytes, bound, 0 );
     if( rv != XRIF_NOERROR )
         return rv;
@@ -293,11 +293,11 @@ xrif_error_t xrif_compress_zstd( xrif_t handle )
 }
 
 //Decompress using zstd
-xrif_error_t xrif_decompress_zstd( xrif_t handle )
+xrif_error_t xrif_impl_decompress_zstd( xrif_context handle )
 {
     if( handle == NULL )
         return XRIF_ERROR_NULLPTR;
-    size_t bytes = xrif_min_reordered_size( handle );
+    size_t bytes = xrif_impl_min_reordered_size( handle );
     if( handle->m_compress_direction != XRIF_DIRECTION_DECOMPRESS || handle->m_zstd_dctx == NULL )
         return XRIF_ERROR_INVALIDCONFIG;
     if( bytes > PTRDIFF_MAX || handle->m_compressed_size > PTRDIFF_MAX )

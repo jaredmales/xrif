@@ -84,7 +84,7 @@ matter of this Agreement.
 
 */
 
-#include "xrif.h"
+#include "xrif_internal.h"
 #include "xrif_size_internal.h"
 
 //--------------------------------------------------------------------
@@ -99,8 +99,8 @@ matter of this Agreement.
   * 
   * 
   * \ingroup xrif_reorder_bytepack
-  */ 
-xrif_error_t xrif_reorder_bytepack_sint16( xrif_t handle )
+  */
+xrif_error_t xrif_reorder_bytepack_sint16( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_reorder( handle, &geometry, 2, XRIF_REORDER_BYTEPACK );
@@ -184,7 +184,7 @@ xrif_error_t xrif_reorder_bytepack_sint16( xrif_t handle )
   * 
   * \ingroup xrif_reorder_bytepack
   */
-xrif_error_t xrif_reorder_bytepack_sint32( xrif_t handle )
+xrif_error_t xrif_reorder_bytepack_sint32( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_reorder( handle, &geometry, 4, XRIF_REORDER_BYTEPACK );
@@ -262,7 +262,7 @@ xrif_error_t xrif_reorder_bytepack_sint32( xrif_t handle )
 }
 
 //Dispatch bytepack reordering according to type
-xrif_error_t xrif_reorder_bytepack( xrif_t handle )
+xrif_error_t xrif_impl_reorder_bytepack( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_reorder( handle, &geometry, 0, XRIF_REORDER_BYTEPACK );
@@ -313,7 +313,7 @@ xrif_error_t xrif_reorder_bytepack( xrif_t handle )
   * 
   * \ingroup xrif_reorder_bytepack
   */
-xrif_error_t xrif_unreorder_bytepack_sint16( xrif_t handle )
+xrif_error_t xrif_unreorder_bytepack_sint16( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_reorder( handle, &geometry, 2, XRIF_REORDER_BYTEPACK );
@@ -376,7 +376,7 @@ xrif_error_t xrif_unreorder_bytepack_sint16( xrif_t handle )
 }
 
 //Dispatch bytepack unreordering according to type
-xrif_error_t xrif_unreorder_bytepack( xrif_t handle )
+xrif_error_t xrif_impl_unreorder_bytepack( xrif_context handle )
 {
     xrif_geometry geometry;
     xrif_error_t  size_rv = xrif_validate_reorder( handle, &geometry, 0, XRIF_REORDER_BYTEPACK );

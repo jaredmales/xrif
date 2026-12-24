@@ -1,6 +1,7 @@
 # All tests consume the actual library target's include/link requirements.
 set(xrif_tests
     xrif_test_init
+    xrif_test_registry
     xrif_test_increment
     xrif_test_whitenoise
     xrif_test_difference_previous0_whitenoise

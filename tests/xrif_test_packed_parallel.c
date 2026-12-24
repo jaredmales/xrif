@@ -242,6 +242,54 @@ START_TEST( packed_layout )
 }
 END_TEST
 
+/// \test Check \ref xrif_undifference_previous directly on a long sequence with uneven worker partitions.
+/// The first frame is a spatial ramp in each plane. Each pixel then has its own constant increment.
+START_TEST( previous_decode )
+{
+    enum
+    {
+        width  = 7,
+        height = 5,
+        plane  = width * height,
+        depth  = 3,
+        frame  = plane * depth,
+        frames = 257
+    };
+    xrif_t id;
+    ck_assert_int_eq( xrif_new( &id ), XRIF_NOERROR );
+    ck_assert_int_eq(
+        xrif_set_size( id, width, height, depth, frames, _i ? XRIF_TYPECODE_INT16 : XRIF_TYPECODE_UINT16 ),
+        XRIF_NOERROR );
+    ck_assert_int_eq( xrif_allocate_raw( id ), XRIF_NOERROR );
+    uint16_t *raw = (uint16_t *)xrif_raw_buffer( id );
+    uint16_t  expected[frame * frames];
+    uint16_t  delta[frame * frames];
+    for( size_t i = 0; i < frame; ++i )
+    {
+        uint16_t start = 0x7ff0 + ( i / plane ) * 0x4000;
+        uint16_t step  = 0x8000 + 7919 * i;
+        uint16_t first = start + ( i % plane ) / width + i % width;
+        for( size_t t = 0; t < frames; ++t )
+        {
+            delta[t * frame + i]    = t ? step : ( i % plane ? 1 : start );
+            expected[t * frame + i] = first + t * step;
+        }
+    }
+    for( int threads = 1; threads <= 4; ++threads )
+    {
+        workers( threads );
+        ck_assert_int_eq( xrif_set_omp_parallel( id, threads > 1 ), XRIF_NOERROR );
+        for( int trial = 0; trial < 10; ++trial )
+        {
+            memcpy( raw, delta, sizeof( delta ) );
+            ck_assert_int_eq( xrif_undifference_previous( id ), XRIF_NOERROR );
+            ck_assert_int_eq( memcmp( raw, expected, sizeof( expected ) ), 0 );
+        }
+    }
+    ck_assert_int_eq( xrif_delete( id ), XRIF_NOERROR );
+}
+END_TEST
+
 /// \test Repeated \ref xrif_encode and \ref xrif_decode on uneven partitions must match a serial LZ4 payload.
 START_TEST( packed_pipeline )
 {
@@ -325,6 +373,7 @@ int main( void )
     tcase_add_loop_test( tests, packed_layout, 0, 2 );
     tcase_add_loop_test( tests, packed_pipeline, 0, 4 );
     tcase_add_loop_test( tests, previous_packing, 0, 4 );
+    tcase_add_loop_test( tests, previous_decode, 0, 2 );
     tcase_add_loop_test( tests, previous_capacity, 0, 2 );
     tcase_add_test( tests, overlapping_planes );
     suite_add_tcase( suite, tests );

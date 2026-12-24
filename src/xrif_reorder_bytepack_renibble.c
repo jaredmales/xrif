@@ -285,20 +285,40 @@ xrif_error_t xrif_impl_reorder_bytepack_renibble( xrif_context handle )
 
 
 //--------------------------------------------------------------------
-//  bytepack_renibble unreodering
+//  bytepack_renibble unreordering
 //--------------------------------------------------------------------
 
+/// Decode a renibble code as a signed 16-bit integer.
+/** Bit zero holds the sign. Code 1 represents −32768. */
+static inline int16_t restore_sign( uint16_t code )
+{
+    if( code == 1 )
+        return INT16_MIN;
+    int16_t magnitude = code >> 1;
+    return ( code & 1 ) ? -magnitude : magnitude;
+}
 
-/// Perform bytepack_renibble unreodering for signed 16 bit ints
-/** 
-  * Checks the raw and reordered byte capacities before accessing either buffer.
-  * 
-  * \returns \ref XRIF_NOERROR on success
-  * \returns \ref XRIF_ERROR_NULLPTR if handle is null.
-  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if either raw_buffer or reorderd_buffer aren't big enough
-  * 
-  * \ingroup xrif_reorder_bytepack_renibble
-  */
+/// Decode the even-indexed sample of a renibble pair.
+/** Use the high nibble of each packed plane. */
+static inline int16_t unpack_even( uint16_t low, uint16_t middle, uint16_t high )
+{
+    return restore_sign( low | ( ( middle & 0xf0 ) << 4 ) | ( ( high & 0xf0 ) << 8 ) );
+}
+
+/// Undo bytepack-renibble reordering for signed and unsigned 16-bit integers.
+/** Validate both buffers before writing raw samples. Preserve any verbatim reference frame.
+ * Restore samples in pairs and ignore unused low nibbles for an odd sample count.
+ * See \ref xrif_transform_buffers for byte capacities.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_NULLPTR if the context is null.
+ * \returns \ref XRIF_ERROR_NOT_SETUP if geometry is incomplete or either buffer is missing.
+ * \returns \ref XRIF_ERROR_INVALID_TYPE if the sample type is unknown or its width is not two bytes.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE if the geometry or padded extent overflows, or cached sizes disagree.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if the raw or padded reordered buffer is too small.
+ *
+ * \ingroup xrif_reorder_bytepack_renibble
+ */
 xrif_error_t xrif_unreorder_bytepack_renibble_sint16( xrif_context handle )
 {
     xrif_geometry geometry;
@@ -306,85 +326,31 @@ xrif_error_t xrif_unreorder_bytepack_renibble_sint16( xrif_context handle )
     if( size_rv != XRIF_NOERROR )
         return size_rv;
 
-    size_t one_frame, npix;
+    const int prefix = handle->m_difference_method == XRIF_DIFFERENCE_FIRST ||
+                       handle->m_difference_method == XRIF_DIFFERENCE_PREVIOUS0;
+    const size_t         offset = prefix ? geometry.m_frame_bytes : 0;
+    const size_t         pixels = geometry.m_total_pixels - ( prefix ? geometry.m_frame_pixels : 0 );
+    const size_t         pairs  = pixels / 2;
+    const unsigned char *low    = (const unsigned char *)handle->m_reordered_buffer + offset;
+    const unsigned char *middle = low + pixels;
+    const unsigned char *high   = middle + pairs + pixels % 2;
+    int16_t             *raw    = (int16_t *)( handle->m_raw_buffer + offset );
+    memcpy( handle->m_raw_buffer, handle->m_reordered_buffer, offset );
 
-    if( handle == NULL )
+#ifndef XRIF_NO_OMP
+    #pragma omp parallel for if( handle->m_omp_parallel > 0 ) schedule( static )
+#endif
+    for( size_t pair = 0; pair < pairs; ++pair )
     {
-        XRIF_ERROR_PRINT( "xrif_unreorder_bytepack_renibble_sint16", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
+        uint16_t mid      = middle[pair];
+        uint16_t hi       = high[pair];
+        raw[2 * pair]     = unpack_even( low[2 * pair], mid, hi );
+        raw[2 * pair + 1] = restore_sign( low[2 * pair + 1] | ( ( mid & 0x0f ) << 8 ) | ( ( hi & 0x0f ) << 12 ) );
     }
-      
-   if(handle->m_difference_method != XRIF_DIFFERENCE_FIRST && handle->m_difference_method != XRIF_DIFFERENCE_PREVIOUS0)
-   {
-      one_frame = 0;
-      npix      = geometry.m_total_pixels;
-   }
-   else //For the deprecated frame-to-frame methods we don't do the first frame.
-   {
-       one_frame = geometry.m_frame_bytes;                                //bytes
-       npix      = ( geometry.m_total_pixels - geometry.m_frame_pixels ); //pixels not bytes
-   }
-   
-   int16_t * m_raw_buffer = (int16_t*)(handle->m_raw_buffer + one_frame);
-   unsigned char * m_reordered_buffer = (unsigned char *) handle->m_reordered_buffer + one_frame;
-   unsigned char * m_reordered_buffer2 = (unsigned char*) m_reordered_buffer + npix;
-   
-   for(size_t pix=0; pix<one_frame; ++pix)
-   {
-      handle->m_raw_buffer[pix] = handle->m_reordered_buffer[pix];
-   }
+    if( pixels % 2 )
+        raw[pixels - 1] = unpack_even( low[pixels - 1], middle[pairs], high[pairs] );
 
-   size_t halfoff = npix / 2 + npix % 2;
-   size_t oneoff = 0;
-   if(halfoff > npix/2) oneoff = 0;
-   
-   #ifndef XRIF_NO_OMP
-   #pragma omp parallel if (handle->m_omp_parallel > 0) 
-   {
-   #pragma omp for
-   #endif
-   for(size_t pix = 0; pix < npix; ++pix)
-   {
-      uint16_t byte1 = 0;
-      byte1 = m_reordered_buffer[pix];
-      
-      uint16_t nib1 =0;
-      uint16_t nib2 = 0;
-      if(pix % 2 == 0)
-      {
-         nib1 |= ((m_reordered_buffer2[pix/2+oneoff])) >> 4;  
-         nib2 |= m_reordered_buffer2[pix/2+oneoff + halfoff] & 240; 
-      }
-      else
-      {
-         nib1 |= m_reordered_buffer2[pix/2] & 15;
-         nib2 |= (m_reordered_buffer2[pix/2 + oneoff + halfoff] & 15) << 4;
-      }
-      
-      byte1 |= (nib1 << 8);
-      byte1 |= (nib2 << 8);
-      
-      
-      unsigned int sbit = (byte1 & 1);
-
-      unsigned int s = (byte1 >> 1);
-      
-      
-      if(sbit == 1 && s == 0) 
-      {
-         m_raw_buffer[pix] = -32768;
-      }
-      else
-      {
-         m_raw_buffer[pix] = s*(1-2*sbit);
-      }
-   }
-   
-   #ifndef XRIF_NO_OMP
-   }
-   #endif
-
-   return XRIF_NOERROR;
+    return XRIF_NOERROR;
 }
 
 //Dispatch bytepack_renibble unreordering according to type

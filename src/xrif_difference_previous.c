@@ -381,6 +381,20 @@ xrif_error_t xrif_impl_difference_previous( xrif_context handle )
 // undifferencing
 //+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
+/// Undo previous-frame differencing for signed and unsigned 16-bit integers.
+/** Reconstruct the first frame from spatial differences, then accumulate each pixel through
+ * successive frames. All additions are in place modulo 65536.
+ * See \ref xrif_transform_buffers for byte capacities.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_NULLPTR if the context is null.
+ * \returns \ref XRIF_ERROR_NOT_SETUP if geometry is incomplete or the raw buffer is missing.
+ * \returns \ref XRIF_ERROR_INVALID_TYPE if the sample type is unknown or its width is not two bytes.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE if the geometry overflows or disagrees with cached sizes.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if the raw buffer is too small.
+ *
+ * \ingroup xrif_diff_previous
+ */
 xrif_error_t xrif_undifference_previous_sint16( xrif_context handle )
 {
     xrif_geometry geometry;
@@ -388,84 +402,46 @@ xrif_error_t xrif_undifference_previous_sint16( xrif_context handle )
     if( size_rv != XRIF_NOERROR )
         return size_rv;
 
-    size_t npix = geometry.m_plane_pixels;
+    uint16_t    *raw   = (uint16_t *)handle->m_raw_buffer;
+    const size_t width = handle->m_width;
+    const size_t frame = geometry.m_frame_pixels;
 
-    //Undifference the first frame, which is pixelL
-    for( size_t kk = 0; kk < handle->m_depth; ++kk )
+    // Each plane's row starts form an independent prefix sum.
+    for( size_t plane = 0; plane < frame; plane += geometry.m_plane_pixels )
     {
-        //This offsets to the first pixel in the image.
-        int16_t *imoff = ( (int16_t *)handle->m_raw_buffer ) + kk * npix;
+        for( size_t i = plane + width; i < plane + geometry.m_plane_pixels; i += width )
+            raw[i] += raw[i - width];
+    }
 
-        //First do first row
-        for( size_t nn = 1; nn < handle->m_height; ++nn )
+#ifndef XRIF_NO_OMP
+    #pragma omp parallel if( handle->m_omp_parallel > 0 )
+#endif
+    {
+#ifndef XRIF_NO_OMP
+    #pragma omp for schedule( static )
+#endif
+        for( size_t row = 0; row < frame; row += width )
         {
-            size_t idx0 = ( nn - 1 ) * handle->m_width;
-            size_t idx1 = (nn)*handle->m_width;
-            imoff[idx1] += imoff[idx0];
+            for( size_t i = row + 1; i < row + width; ++i )
+                raw[i] += raw[i - 1];
         }
 
-      #ifndef XRIF_NO_OMP
-      #pragma omp parallel if (handle->m_omp_parallel > 0) 
-      {
-      #endif
-   
-      #ifndef XRIF_NO_OMP
-      #pragma omp for
-      #endif
+        // The row loop's barrier completes frame zero. Identical static schedules on the same
+        // team keep each pixel on one worker for all frames, so no per-frame barrier is needed.
+        for( size_t offset = frame; offset < geometry.m_total_pixels; offset += frame )
+        {
+            uint16_t       *current  = raw + offset;
+            const uint16_t *previous = current - frame;
+#ifndef XRIF_NO_OMP
+    #pragma omp for schedule( static ) nowait
+#endif
+            for( size_t i = 0; i < frame; ++i )
+                current[i] += previous[i];
+        }
+    }
 
-      //Now undifference across each column
-      for(size_t cc = 0; cc < handle->m_height; ++cc)
-      {
-         int16_t * rowoff = imoff + cc*handle->m_width;
-            
-         for(size_t nn = 1; nn < handle->m_width; ++nn)
-         {
-            rowoff[nn] += rowoff[nn - 1];
-         }   
-      }
-
-      #ifndef XRIF_NO_OMP
-      }
-      #endif
-   }
-   
-   //Now do the remaining frames
-   int16_t * rb = (int16_t *) handle->m_raw_buffer;
-
-   for( size_t n = 1; n < handle->m_frames; ++n )
-   {
-      size_t n_stride0 = (n-1) * npix*handle->m_depth;
-      size_t n_stride =  n * npix*handle->m_depth;
-
-      for( size_t kk = 0; kk < handle->m_depth; ++kk )
-      {
-         size_t kk_stride = kk*npix;
-         
-         int16_t * rb0 = &rb[n_stride0 + kk_stride];
-         int16_t * rb1 = &rb[n_stride + kk_stride];
-         
-         #ifndef XRIF_NO_OMP
-         #pragma omp parallel if (handle->m_omp_parallel > 0)
-         {
-         #endif
-
-         #ifndef XRIF_NO_OMP
-         #pragma omp for
-         #endif
-
-             for( size_t qq = 0; qq < geometry.m_plane_pixels; ++qq )
-             {
-                 rb1[qq] = rb1[qq] + rb0[qq];
-             }
-         
-         #ifndef XRIF_NO_OMP
-         }
-         #endif
-      }
-   }
-   
-   return XRIF_NOERROR;
-}//xrif_undifference_previous_sint16
+    return XRIF_NOERROR;
+}
 
 xrif_error_t xrif_undifference_previous_sint32( xrif_context handle )
 {

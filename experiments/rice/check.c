@@ -2,7 +2,7 @@
  * \brief Cross-check the experimental codec against the vendored Rice stream.
  */
 #include "../../benchmarks/rice_codec.h"
-#include "../../benchmarks/cfitsio/optimized_ricecomp.h"
+#include "../../src/optimized_ricecomp.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,16 +15,16 @@ static int check( short *pixels, int count, int selector )
     int            capacity = 2 + 2 * count + ( count + 63 ) / 64;
     int            size     = bench_rcomp_short( pixels, count, ref, capacity, 32 );
     if( size <= 0 || size > capacity || ( selector >= 0 && ref[2] >> 4 != selector ) ||
-        rice16_encode( pixels, count, trial, capacity - 1 ) >= 0 ||
-        rice16_encode( pixels, count, trial, capacity ) != size || memcmp( ref, trial, size ) )
+        xrif_rice16_encode( pixels, count, trial, capacity - 1 ) >= 0 ||
+        xrif_rice16_encode( pixels, count, trial, capacity ) != size || memcmp( ref, trial, size ) )
         return 1;
     memset( out, 0x55, sizeof( out ) );
     if( bench_rdecomp_short( trial, size, out, count, 32 ) || memcmp( out, pixels, 2 * count ) )
         return 1;
     memset( out, 0xaa, sizeof( out ) );
-    if( rice16_decode( ref, size, out, count ) || memcmp( out, pixels, 2 * count ) )
+    if( xrif_rice16_decode( ref, size, out, count ) || memcmp( out, pixels, 2 * count ) )
         return 1;
-    return !rice16_decode( ref, size - 1, out, count );
+    return !xrif_rice16_decode( ref, size - 1, out, count );
 }
 
 /// Synthesize a block with a chosen folded sum, concentrating long codes in as few samples as possible.
@@ -48,9 +48,9 @@ static int example( void )
     const unsigned char expected[] = { 0x00, 0x64, 0x29, 0x31, 0x00 };
     unsigned char       stream[11];
     unsigned short      decoded[4];
-    if( rice16_encode( pixels, 4, stream, sizeof( stream ) ) != (int)sizeof( expected ) ||
-        memcmp( stream, expected, sizeof( expected ) ) || rice16_decode( expected, sizeof( expected ), decoded, 4 ) ||
-        memcmp( decoded, pixels, sizeof( pixels ) ) )
+    if( xrif_rice16_encode( pixels, 4, stream, sizeof( stream ) ) != (int)sizeof( expected ) ||
+        memcmp( stream, expected, sizeof( expected ) ) ||
+        xrif_rice16_decode( expected, sizeof( expected ), decoded, 4 ) || memcmp( decoded, pixels, sizeof( pixels ) ) )
         return 1;
     return check( pixels, 4, 2 );
 }

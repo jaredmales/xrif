@@ -43,10 +43,11 @@ Offsets here are relative to the beginning of the eight-byte options area: byte 
 | zlib (130) | 0 | `uint8_t` | Compression level |
 | zlib (130) | 1 | `uint8_t` | Compression strategy |
 | HYBRID (140) | — | — | Fixed BITPACK plane mapping, all option bytes unused |
+| RICE (150) | — | — | Independent 65,536-sample chunks, all option bytes unused |
 
 Remaining option bytes are unused. There is no additional method metadata in the header.
 
-Codec identifiers and header layouts are independent of build-time codec availability. LZ4/LZ4HC and FastLZ are bundled; zlib and Zstandard are optional. The generated `xrif_config.h` reports support through `XRIF_HAVE_ZLIB` and `XRIF_HAVE_ZSTD`. Header parsing can read metadata for a disabled codec, but selecting that codec or processing its payload returns `XRIF_ERROR_NOTIMPL`; compression-bound queries return zero. Do not substitute a different codec for the identifier stored in a file.
+Codec identifiers and header layouts are independent of build-time codec availability. LZ4/LZ4HC, FastLZ and Rice are bundled. zlib and Zstandard are optional. The generated `xrif_config.h` reports support through `XRIF_HAVE_ZLIB` and `XRIF_HAVE_ZSTD`. Header parsing can read metadata for a disabled codec, but selecting that codec or processing its payload returns `XRIF_ERROR_NOTIMPL`; compression-bound queries return zero. Do not substitute a different codec for the identifier stored in a file.
 
 ## Type and method identifiers
 
@@ -98,16 +99,31 @@ Compute the plane stride in bytes by subtracting the prefix length from the padd
 
 The 128-byte directory, prefix, 16 stored lengths and trailing padding must exactly account for the compressed size. The maximum payload is the padded BITPACK extent plus 128 bytes and must fit in PTRDIFF_MAX. Decoders validate lengths before decoding any plane, require one stride of output per plane and reject trailing stream bytes. Literal bytes have no checksum.
 
+## Chunked Rice payload
+
+Method 150 uses signed or unsigned 16-bit integers with difference and reorder both set to NONE (−1). It uses the version-1 header. Readers need support for this method to decode the payload. The method requires no external library, direction setting or separate restart index.
+
+Flatten the cube in sample order and split the N samples into C = ceil(N / 65536) chunks. Only the last chunk may be short. Chunk boundaries are independent of rows, frames and worker count.
+
+1. Read C unsigned 32-bit little-endian byte lengths at offset zero of the payload.
+2. Starting at byte 4 × C, read the C streams in order. Each length includes the stream's initial sample and final padding. There are no gaps or trailing bytes.
+3. Decode each stream using the 16-bit Rice algorithm described in `benchmarks/cfitsio/rice.md` with 32 samples per block. Each stream starts with its own big-endian 16-bit predictor, followed by the blocks in most-significant-bit order. The first difference is zero. Differences wrap modulo 65,536 for both sample types. The final byte has zero to seven low zero padding bits.
+
+A chunk of M samples occupies at least 2 + ceil(M / 64) bytes and at most 2 + 2 × M + ceil(M / 64) bytes. Validate every length and the total before decoding. The decoder rejects truncated codes, differences outside the 16-bit folded range, nonzero initial differences, nonzero padding and extra bytes. There is no checksum. Each chunk is an independent CFITSIO-compatible Rice stream. The enclosing XRIF payload includes the directory even for one chunk.
+
+For example, the samples 100, 101, 99, 102 produce the nine bytes `05 00 00 00 00 64 29 31 00`. The first four bytes give the length of the five-byte stream.
+
 ## Sizes, codec limits, and failure behavior
 
 Uncompressed bytes are `width × height × depth × frames × xrif_typesize(typecode)`. Each axis must be nonzero. Products and padding calculations use checked arithmetic; `xrif_set_size` returns `XRIF_ERROR_INVALID_SIZE` instead of wrapping if a result exceeds `min(UINT64_MAX, SIZE_MAX)`. It preserves the handle on failure and does not allocate or resize buffers on success. A 32-bit host rejects sizes that need a wider address space.
 
-`xrif_set_size` is codec-independent. Subsequent method-bound queries return zero for invalid or unsupported sizes; allocation/processing rejects them before a codec receives narrowed arguments. NONE/BYTEPACK reorder capacity is the raw size. RENIBBLE uses `frame_bytes × (frames + 1)`; BITPACK's existing capacity formula is `max(frame_bytes, 16) × (frames + 1)`. These padded lengths, not just the raw length, feed the codec bound.
+`xrif_set_size` is codec-independent. Subsequent method-bound queries return zero for invalid or unsupported sizes; allocation/processing rejects them before a codec receives narrowed arguments. NONE/BYTEPACK reorder capacity is the raw size except for the Rice scratch space described below. RENIBBLE uses `frame_bytes × (frames + 1)`; BITPACK's existing capacity formula is `max(frame_bytes, 16) × (frames + 1)`. These padded lengths, not just the raw length, feed the codec bound.
 
 - **LZ4/LZ4HC:** one block is limited to bundled `LZ4_MAX_INPUT_SIZE` (2,113,929,216 input bytes). The API uses signed `int` lengths. XRIF does not add a chunked LZ4 container.
 - **FastLZ:** signed `int` input/output limits apply, including the worst-case output bound. For inputs below the bundled API's documented 16-byte minimum, XRIF writes the same literal-run encoding directly, preserving tiny-image support without calling the backend on an unsupported length. Output capacity is at least 66 bytes and at least input plus 5% rounded upward.
 - **zlib:** XRIF uses a single zlib stream. The ordinary encoder and decoder use windows of at most `UINT_MAX` bytes and maintain wide totals between calls. The optional adaptive encoder assembles byte-aligned DEFLATE fragments under one zlib header and one Adler-32 trailer. The adaptive preference and worker count are local settings. The serialized level and strategy still describe the configured zlib compressor. The bound query must fit `uLong`, `size_t`, and the checked 64-bit bound arithmetic. On ordinary 64-bit Linux this permits streams larger than 4 GiB.
 - **Zstandard:** uses its native `size_t` interface and checked `ZSTD_compressBound` result. Backend size/object limits still apply; data calls reject extents exceeding `PTRDIFF_MAX`.
+- **Rice (150)** requires a compressed bound of 2 × N + ceil(N / 64) + 6 × C bytes within PTRDIFF_MAX. Only per-chunk lengths use the codec's signed `int` interface. The reordered buffer reserves the same bound for scratch. Full encode/decode with separate compressed storage can omit this buffer. Staged compression and decompression require it and operate on the first 2 × N pixel bytes. For more than 64 chunks the codec allocates a temporary table of C + 1 offsets of type `size_t`.
 - **NONE:** uses the checked representation size without a codec-imposed 32-bit limit.
 
 Buffer capacities describe actual caller-provided allocations. They must be truthful even for metadata that is numerically representable. Insufficient buffer capacity returns `XRIF_ERROR_INSUFFICIENT_SIZE` before traversal/copying; allocation failure returns `XRIF_ERROR_MALLOC`. Individual failed buffer replacements retain the previous storage and ownership. A multi-buffer allocation that runs out of memory after making progress remains safely destructible but is not transactionally rolled back.

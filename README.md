@@ -8,7 +8,7 @@ Code documentation is here: https://jaredmales.github.io/xrif-docs/modules.html
 
 ## Dependencies
 
-Build the C11 library with CMake 3.12 or later and a C compiler. LZ4, LZ4HC, and FastLZ are vendored. zlib and Zstandard are optional external codecs; their development headers and libraries enable support when available. OpenMP is also detected optionally. Check and Subunit are needed only for tests.
+Build the C11 library with CMake 3.12 or later and a C compiler. LZ4, LZ4HC, and FastLZ are vendored. [Chunked Rice](doc/header-format.md#chunked-rice-payload) is built in for INT16 and UINT16 with both transforms set to NONE. zlib and Zstandard are optional external codecs; their development headers and libraries enable support when available. OpenMP is also detected optionally. Check and Subunit are needed only for tests.
 
 On Ubuntu, optional development dependencies can be installed with:
 
@@ -64,7 +64,7 @@ These target names also work after `add_subdirectory` of this repository. Use `#
 Configure with `-DXRIF_BUILD_BENCHMARKS=ON` to build the [benchmark runner](benchmarks/README.md).
 It generates synthetic inputs by default and can read camera cubes or frame ranges when CFITSIO is available.
 It times one XRIF, Rice or Blosc2 case per invocation, checks every decoded byte and writes one CSV row per measured round trip.
-The benchmarks include a vendored Rice codec and detect Blosc2 separately.
+Use `--codec rice` for XRIF chunked Rice and `--backend rice` for the vendored single-stream reference. The benchmarks detect Blosc2 separately.
 The default build leaves benchmarks disabled. The runner works with bundled LZ4 and `BUILD_TESTING=OFF`.
 
 # Handle migration and concurrency

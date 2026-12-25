@@ -19,7 +19,7 @@ With CMake 3.12, create and enter `build-bench` first and configure with `cmake 
 |---|---|---|
 | `XRIF_BUILD_BENCHMARKS` | `OFF` | Set to `ON` to build the runner. |
 | `XRIF_BENCHMARK_CFITSIO` | `AUTO` | Enable FITS input when CFITSIO is found. Use `ON` to require it or `OFF` to skip discovery. Applies only to benchmarks. |
-| `XRIF_BENCHMARK_RICE` | `ON` | Build the [vendored Rice codec](cfitsio/README.md). Set to `OFF` to omit it. |
+| `XRIF_BENCHMARK_RICE` | `ON` | Build the [vendored Rice codec](cfitsio/README.md). Set to `OFF` to omit the stock reference. XRIF chunked Rice remains available. |
 | `XRIF_BENCHMARK_BLOSC2` | `AUTO` | Enable Blosc2 when its C context API is found. Use `ON` to require it or `OFF` to skip discovery. The comparison requires Zstd support in Blosc2. |
 
 The default case uses the small, uneven cube from the [parallel packing regression](../agents/plans/2026-12/2026-12-23-parallel-packing.md). It checks the pipeline quickly. Use larger inputs to compare throughput. To compare a single worker with four OpenMP workers, keep every other option fixed.
@@ -90,6 +90,17 @@ do
         --codec "$codec" --difference pixell --reorder bitpack --workers 4 --warmup 1 --repeat 3 > "pwfs2-$codec.csv"
 done
 ```
+
+## Chunked Rice compression
+
+Use `--codec rice` for [XRIF method 150](../doc/header-format.md#chunked-rice-payload). Both transforms default to `none` for this codec. The encoder predicts adjacent pixels within each 65,536-sample chunk. The payload includes a four-byte length per chunk. The runner times the public XRIF calls with compression on raw, including compaction and the copy back to raw pixels during decode. The CSV reports `xrif-rice-150` as the codec version.
+
+```sh
+build-bench/benchmarks/xrif_benchmark --input fits --file "$cube" --codec rice --workers 4 --warmup 1 --repeat 6
+build-bench/benchmarks/xrif_benchmark --input fits --file "$cube" --backend rice --warmup 1 --repeat 6
+```
+
+The second invocation measures the independent single-worker stock reference. See the [chunk-size comparison](../agents/plans/2026-12/2026-12-25-chunked-rice.md) and [individual measurements](../experiments/rice/chunks.csv).
 
 ## Hybrid BITPACK compression
 
@@ -200,10 +211,10 @@ Use `--help` or `--list` on its own. For a benchmark run, supply each option at 
 | `--height` | `13` | Rows per plane. Positive 32-bit integer. |
 | `--depth` | `1` | Planes per frame. Positive 32-bit integer. |
 | `--frames` | `3` for synthetic, all remaining for FITS | Number of consecutive frames. Positive 32-bit integer. |
-| `--codec` | `lz4` | XRIF only. Choose `lz4`, plus `zlib`, `zlib-adaptive` and `zstd` when enabled. `hybrid` requires both libraries and bitpack. Only `zlib-adaptive` opts into adaptive blocks. |
-| `--difference` | `previous` | XRIF only. Use `previous`, `pixell` or `auto` for packed cases or `none` with `--reorder none` for the serial control. |
-| `--reorder` | `bytepack` | XRIF only. Choose `bytepack`, `renibble` or `bitpack` with any packed predictor, or `none` with `--difference none`. |
-| `--workers` | `1` | Positive integer. Multiple workers require OpenMP and a transformed XRIF case. |
+| `--codec` | `lz4` | XRIF only. Choose `lz4` or `rice`, plus `zlib`, `zlib-adaptive` and `zstd` when enabled. `hybrid` requires both libraries and bitpack. Only `zlib-adaptive` opts into adaptive blocks. |
+| `--difference` | `previous` | XRIF only. Use `previous`, `pixell` or `auto` for packed cases or `none` with `--reorder none` for the serial control or Rice. Rice defaults to `none`. |
+| `--reorder` | `bytepack` | XRIF only. Choose `bytepack`, `renibble` or `bitpack` with any packed predictor, or `none` with `--difference none`. Rice defaults to `none`. |
+| `--workers` | `1` | Positive integer. Multiple workers require OpenMP and either XRIF Rice or a transformed XRIF case. |
 | `--warmup` | `1` | Verified iterations excluded from the CSV. Unsigned 32-bit integer, including zero. |
 | `--repeat` | `5` | Measured iterations reported in the CSV. Positive 32-bit integer. |
 

@@ -215,6 +215,26 @@ xrif_validate_bitpack( xrif_context handle, xrif_geometry *geometry, xrif_bitpac
     return xrif_bitpack_geometry( handle, geometry, layout );
 }
 
+/// Validate the selected compressed buffer after checking the context and codec bound.
+static inline xrif_error_t xrif_validate_payload( xrif_context handle, size_t bound, int decoding )
+{
+    char  *buffer   = handle->m_compress_on_raw ? handle->m_raw_buffer : handle->m_compressed_buffer;
+    size_t capacity = handle->m_compress_on_raw ? handle->m_raw_buffer_size : handle->m_compressed_buffer_size;
+    if( buffer == NULL )
+    {
+        return XRIF_ERROR_NOT_SETUP;
+    }
+    if( capacity < ( decoding ? handle->m_compressed_size : bound ) )
+    {
+        return XRIF_ERROR_INSUFFICIENT_SIZE;
+    }
+    if( decoding && handle->m_compressed_size == 0 )
+    {
+        return XRIF_ERROR_INVALID_SIZE;
+    }
+    return XRIF_NOERROR;
+}
+
 /// Validate source/destination storage for a codec using an already checked method bound.
 static inline xrif_error_t
 xrif_validate_codec( xrif_context handle, size_t reordered_bytes, size_t bound, int decoding )
@@ -227,22 +247,12 @@ xrif_validate_codec( xrif_context handle, size_t reordered_bytes, size_t bound, 
     {
         return XRIF_ERROR_INVALID_SIZE;
     }
-    char  *buffer   = handle->m_compress_on_raw ? handle->m_raw_buffer : handle->m_compressed_buffer;
-    size_t capacity = handle->m_compress_on_raw ? handle->m_raw_buffer_size : handle->m_compressed_buffer_size;
-    if( buffer == NULL || handle->m_reordered_buffer == NULL )
-    {
+    if( handle->m_reordered_buffer == NULL )
         return XRIF_ERROR_NOT_SETUP;
-    }
-    if( handle->m_reordered_buffer_size < reordered_bytes ||
-        capacity < ( decoding ? handle->m_compressed_size : bound ) )
-    {
-        return XRIF_ERROR_INSUFFICIENT_SIZE;
-    }
-    if( decoding && handle->m_compressed_size == 0 )
-    {
-        return XRIF_ERROR_INVALID_SIZE;
-    }
-    return XRIF_NOERROR;
+    xrif_error_t rv = xrif_validate_payload( handle, bound, decoding );
+    if( rv == XRIF_ERROR_NOT_SETUP )
+        return rv;
+    return handle->m_reordered_buffer_size < reordered_bytes ? XRIF_ERROR_INSUFFICIENT_SIZE : rv;
 }
 
 #endif

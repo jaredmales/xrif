@@ -18,6 +18,8 @@ set(libsrc xrif.c
            xrif_compress_fastlz.c 
            xrif_compress_optional.c
            xrif_compress_hybrid.c
+           xrif_compress_rice.c
+           optimized_ricecomp.c
            lz4/lz4.c 
            lz4/lz4hc.c 
            fastlz/fastlz.h 

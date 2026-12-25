@@ -277,6 +277,15 @@ typedef uint32_t xrif_dimension_t;
  */
 #define XRIF_COMPRESS_HYBRID (140)
 
+/// Use Rice compression for signed and unsigned 16-bit integers.
+/** Requires \ref XRIF_DIFFERENCE_NONE and \ref XRIF_REORDER_NONE. Each independent
+ * chunk predicts adjacent samples internally. Worker count does not affect the payload.
+ * See \ref xrif_header_formats for the layout and \ref rice_chunks for tests.
+ *
+ * \ingroup compress_methods
+ */
+#define XRIF_COMPRESS_RICE (150)
+
 
 
 /// The minimum possible acceleration value
@@ -536,7 +545,7 @@ xrif_error_t xrif_set_size( xrif_t handle,      ///< [in/out] the xrif handle to
   * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_BADARG if any method is invalid. Invalid difference/reorder methods fall back to
   * their defaults; an invalid compression method retains its previous configuration.
-  * \returns \ref XRIF_ERROR_INVALIDCONFIG if HYBRID lacks BITPACK.
+  * \returns \ref XRIF_ERROR_INVALIDCONFIG if HYBRID lacks BITPACK or RICE has a transform enabled.
   * \returns \ref XRIF_ERROR_NOTIMPL if the compression codec is disabled in this build.
   * \returns \ref XRIF_NOERROR on success.
   * 
@@ -607,7 +616,7 @@ xrif_error_t xrif_set_reorder_method( xrif_t handle,     ///< [in/out] the xrif 
                                     );
 
 /// Set the compression method and direction, preparing any required native context.
-/** Valid methods are NONE, DEFAULT/LZ4, LZ4HC, FASTLZ, ZLIB, ZSTD and HYBRID. Valid directions
+/** Valid methods are NONE, DEFAULT/LZ4, LZ4HC, FASTLZ, ZLIB, ZSTD, HYBRID and RICE. Valid directions
   * are XRIF_DIRECTION_COMPRESS and XRIF_DIRECTION_DECOMPRESS.
   * Arguments and build availability are checked before changing the handle. Replacement
   * contexts are initialized before releasing existing contexts; initialization failure
@@ -617,7 +626,7 @@ xrif_error_t xrif_set_reorder_method( xrif_t handle,     ///< [in/out] the xrif 
   *
   * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_BADARG if method or direction is unrecognized
-  * \returns \ref XRIF_ERROR_INVALIDCONFIG if HYBRID lacks BITPACK
+  * \returns \ref XRIF_ERROR_INVALIDCONFIG if HYBRID lacks BITPACK or RICE has a transform enabled
   * \returns \ref XRIF_ERROR_NOTIMPL if the requested codec is disabled in this build
   * \returns a setup/cleanup error if a native context operation fails
   * \returns \ref XRIF_NOERROR on success
@@ -700,7 +709,8 @@ unsigned char xrif_compress_on_raw( xrif_t handle /**< [in] Handle ID. */ );
 size_t xrif_min_raw_size(xrif_t handle /**< [in] the xrif handle */ );
 
 /// Calculate the minimum size of the reordered buffer.
-/** Result is based on current configuration of the handle.
+/** Result is based on current configuration of the handle. RICE reserves the complete
+  * compressed bound for scratch space, including the chunk directory.
   * 
   * \returns the minimum size of the reordered buffer for a valid configuration.
   * \returns 0 for invalid metadata/configuration, overflow, or an unsupported method size.
@@ -712,8 +722,8 @@ size_t xrif_min_reordered_size(xrif_t handle /**< [in] the xrif handle */ );
 /// Calculate the minimum size of the compressed buffer.
 /** Result is based on current configuration of the handle.
   * 
-  * The basic minimum size is set by xrif_min_reordered_size(xrif_t), since the reordered buffer is
-  * what is compressed.
+  * Most codecs use the reordered extent. For RICE with N samples, the bound is
+  * 2*N + ceil(N/64) + 6*ceil(N/65536) bytes, including all chunk lengths.
   * 
   * For LZ4, this calls xrif_min_compressed_size_lz4(xrif_t).
   * 
@@ -1264,6 +1274,13 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
  * transfers ownership of the image buffers. Compressed storage must also meet the codec's
  * requirements. When every method is NONE, reordered storage is unused: compression-on-raw
  * uses the raw buffer directly, while separate-buffer mode copies between raw and compressed.
+ *
+ * RICE skips both transforms. Full encode/decode with compression on raw uses the reordered
+ * buffer as scratch. With separate payload storage these operations read or write raw pixels
+ * directly and can run without a reordered buffer. If supplied, the reordered buffer can
+ * serve as parallel encode scratch. Direct \ref xrif_compress and \ref xrif_decompress always
+ * use the reordered buffer for uncompressed data. Only the raw pixel extent is meaningful.
+ * All supplied buffers must be disjoint. RICE needs no direction change.
  */
 
 /// Encode data using the xrif format
@@ -1283,6 +1300,7 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
   * If all methods are NONE, compression-on-raw uses the raw buffer directly; separate-buffer
   * mode copies raw bytes to the compressed buffer. Neither shortcut requires reordered storage.
   * 
+  * RICE requires both transforms set to NONE and accounts for all work as compression.
   * When \ref xrif_calc_performance is enabled, success updates the saved encode times and rates.
   * Combined packing records the same start timestamp for difference and reorder.
   * Difference time and rate are zero. Reorder time and rate cover both transforms.
@@ -1297,6 +1315,7 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
   * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if a required buffer has too few bytes.
   * \returns \ref XRIF_ERROR_NOTIMPL for an unavailable transform or codec.
   * \returns \ref XRIF_ERROR_INVALIDCONFIG for an invalid codec configuration or compression direction.
+  * \returns \ref XRIF_ERROR_MALLOC if Rice chunk offsets cannot be allocated.
   * \returns \ref XRIF_ERROR_FAILURE when the compressor fails to produce a payload.
   * \returns \ref XRIF_ERROR_LIBERR if the zlib stream operation fails.
   *
@@ -1310,6 +1329,7 @@ xrif_error_t xrif_encode( xrif_t handle /**< [in/out] the xrif handle */);
 /** Samples up to four frames after the first and favors the predictor with fewer varying
  * residual bit planes. This estimate targets BITPACK and does not guarantee the smallest payload.
  * Ties favor PREVIOUS. A single frame uses PIXELL. Reordering and compression remain configured.
+ * RICE returns \ref XRIF_ERROR_INVALIDCONFIG because it requires both transforms disabled.
  *
  * Each call selects anew. On success \ref xrif_difference_method reports the selected method
  * for \ref xrif_decode, header writing and subsequent fixed \ref xrif_encode calls.
@@ -1347,6 +1367,7 @@ xrif_error_t xrif_encode_auto( xrif_t handle /**< [in/out] Configured handle con
   * and copies separate compressed storage to raw storage, without using a reordered buffer.
   * If any of these returns an error, that error is returned.
   * 
+  * RICE accounts for all work as decompression. See \ref xrif_transform_buffers for scratch storage.
   * When \ref xrif_calc_performance is enabled, success updates the saved decode times and rates.
   * Combined reconstruction records the same timestamp for undifference start and finish.
   * Undifference time and rate are zero. Unreorder time and rate cover both transforms.
@@ -1357,7 +1378,11 @@ xrif_error_t xrif_encode_auto( xrif_t handle /**< [in/out] Configured handle con
   * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if a required raw, reordered, or compressed buffer has insufficient byte capacity
   * \returns \ref XRIF_NOERROR on success
   *
-  * \see xrif_encode 
+  * \returns \ref XRIF_ERROR_INVALIDCONFIG or \ref XRIF_ERROR_INVALID_TYPE for incompatible Rice settings.
+  * \returns \ref XRIF_ERROR_INVALID_SIZE for an invalid Rice directory or \ref XRIF_ERROR_LIBERR for a bad stream.
+  * \returns \ref XRIF_ERROR_MALLOC if Rice chunk offsets cannot be allocated.
+  *
+  * \see xrif_encode
   * 
   * \ingroup xrif_encode_decode
   */
@@ -1770,7 +1795,7 @@ xrif_error_t xrif_unreorder_bitpack( xrif_t handle /**< [in/out] the xrif handle
 //==========================================================
 
 /** \page xrif_optional_codecs Optional external codecs
-  * LZ4, LZ4HC, and FastLZ are bundled and always available. zlib and Zstandard are
+  * LZ4, LZ4HC, FastLZ and RICE are bundled and always available. zlib and Zstandard are
   * independently optional. The installed xrif_config.h defines XRIF_HAVE_ZLIB and
   * XRIF_HAVE_ZSTD as 0 or 1 for the library build. Use its matching header/library pair.
   * CMake's XRIF_ENABLE_ZLIB and XRIF_ENABLE_ZSTD settings accept AUTO (enable when found),
@@ -1819,6 +1844,9 @@ xrif_error_t xrif_compress( xrif_t handle /**< [in/out] the xrif handle */);
   * Header parsing only loads metadata; sufficient capacity does not detect a short file/socket
   * read. Decoders cannot discover the actual allocation size or the number of bytes received.
   *
+  * RICE requires the full scratch capacity but writes only raw pixels to the reordered buffer.
+  * A malformed chunk directory returns XRIF_ERROR_INVALID_SIZE, a malformed stream returns
+  * XRIF_ERROR_LIBERR and offset allocation failure returns XRIF_ERROR_MALLOC.
   * The destination must hold \ref xrif_min_reordered_size bytes, including method padding,
   * even when xrif_raw_size() is smaller. Decoding uses the expected extent, not the entire declared
   * destination capacity. Source and reordered destination regions must not overlap.
@@ -2770,8 +2798,7 @@ const char * xrif_reorder_method_string( int reorder_method /**< [in] the reorde
 /// Get a string describing the compression method
 /** Returns a pointer to a string describing the compression method.
   *
-  * \returns a pointer to the string if `compress_method` is valid
-  * \returns NULL if `compress_method` is not valid
+  * \returns a static string for NONE, LZ4 or RICE, or "unknown" for other method identifiers.
   * 
   * \ingroup xrif_utils
   */  

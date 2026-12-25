@@ -11,17 +11,18 @@
 /// Describe the accepted arguments and defaults.
 static void usage( FILE *out )
 {
-    fputs( "Usage: xrif_benchmark [--list | --help | options]\n"
-           "  --backend xrif|rice|blosc2\n"
-           "  --input synthetic --pattern ramp-v1|noise-v1 --seed 7919\n"
-           "  --width 17 --height 13 --depth 1 --frames 3\n"
-           "  --input fits --file PATH [--first-frame N] [--frames COUNT] (zero-based, default entire cube)\n"
-           "  XRIF only: --codec lz4|zlib|zlib-adaptive|zstd|hybrid (hybrid requires bitpack)\n"
-           "  XRIF only: --difference previous|pixell|auto --reorder bytepack|renibble|bitpack\n"
-           "  XRIF only: --difference none --reorder none   (serial control)\n"
-           "  --workers 1 --warmup 1 --repeat 5\n"
-           "Use --list to check backend, input, codec and OpenMP availability.\n",
-           out );
+    fputs(
+        "Usage: xrif_benchmark [--list | --help | options]\n"
+        "  --backend xrif|rice|blosc2\n"
+        "  --input synthetic --pattern ramp-v1|noise-v1 --seed 7919\n"
+        "  --width 17 --height 13 --depth 1 --frames 3\n"
+        "  --input fits --file PATH [--first-frame N] [--frames COUNT] (zero-based, default entire cube)\n"
+        "  XRIF only: --codec lz4|zlib|zlib-adaptive|zstd|hybrid|rice (hybrid requires bitpack, rice uses none/none)\n"
+        "  XRIF only: --difference previous|pixell|auto --reorder bytepack|renibble|bitpack\n"
+        "  XRIF only: --difference none --reorder none   (Rice or serial control)\n"
+        "  --workers 1 --warmup 1 --repeat 5\n"
+        "Use --list to check backend, input, codec and OpenMP availability.\n",
+        out );
 }
 
 /// Parse an unsigned decimal value without signs, whitespace, overflow or trailing characters.
@@ -138,10 +139,11 @@ static bool parse( int argc, char **argv, bench_case *cfg, const bench_adapter *
     }
     if( !cfg->m_codec )
         cfg->m_codec = ( *adapter )->m_codec;
+    bool rice = *adapter == &bench_xrif && !strcmp( cfg->m_codec, "rice" );
     if( !cfg->m_difference )
-        cfg->m_difference = ( *adapter )->m_difference;
+        cfg->m_difference = rice ? "none" : ( *adapter )->m_difference;
     if( !cfg->m_reorder )
-        cfg->m_reorder = ( *adapter )->m_reorder;
+        cfg->m_reorder = rice ? "none" : ( *adapter )->m_reorder;
     if( fits )
     {
         if( !cfg->m_file || cfg->m_pattern || seed_given || cfg->m_width || cfg->m_height || cfg->m_depth )

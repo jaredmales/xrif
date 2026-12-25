@@ -2,7 +2,7 @@
  * \brief Compare the experimental and reference 16-bit Rice codecs in alternating order.
  */
 #include "../../benchmarks/benchmark.h"
-#include "../../benchmarks/cfitsio/optimized_ricecomp.h"
+#include "../../src/optimized_ricecomp.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -30,7 +30,7 @@ static bool trial( bench_session *s, bench_sample *sample )
 {
     int      n     = (int)( s->m_bytes / sizeof( short ) );
     uint64_t start = bench_now_ns();
-    int      bytes = rice16_encode( (const short *)s->m_pixels, n, s->m_payload, s->m_capacity );
+    int      bytes = xrif_rice16_encode( (const short *)s->m_pixels, n, s->m_payload, s->m_capacity );
     uint64_t end   = bench_now_ns();
     if( bytes <= 0 || bytes > s->m_capacity || !bench_elapsed( "trial encode", start, end, &sample->m_encode_ns ) )
         return false;
@@ -38,7 +38,7 @@ static bool trial( bench_session *s, bench_sample *sample )
     for( size_t i = 0; i < s->m_bytes; ++i )
         s->m_pixels[i] = (char)~s->m_pixels[i];
     start      = bench_now_ns();
-    int status = rice16_decode( s->m_payload, bytes, (unsigned short *)s->m_pixels, n );
+    int status = xrif_rice16_decode( s->m_payload, bytes, (unsigned short *)s->m_pixels, n );
     end        = bench_now_ns();
     return status == 0 && bench_elapsed( "trial decode", start, end, &sample->m_decode_ns );
 }

@@ -25,6 +25,7 @@ typedef struct
 } method;
 
 static const method codecs[] = { { "lz4", XRIF_COMPRESS_LZ4 },
+                                 { "rice", XRIF_COMPRESS_RICE },
 #if XRIF_HAVE_ZLIB
                                  { "zlib", XRIF_COMPRESS_ZLIB },
 #endif
@@ -117,6 +118,9 @@ static bool codec_settings( bench_session *s, int codec )
         return n > 0 && (size_t)n < sizeof( s->m_versions );
     }
 #endif
+    case XRIF_COMPRESS_RICE:
+        s->m_version = "xrif-rice-150";
+        return true;
     case XRIF_COMPRESS_LZ4:
     {
         int acceleration = xrif_lz4_acceleration( s->m_id );
@@ -167,8 +171,13 @@ static bool setup( const bench_case *cfg, bench_session *s )
         fprintf( stderr, "Hybrid compression requires --reorder bitpack\n" );
         return false;
     }
+    if( codec == XRIF_COMPRESS_RICE && ( reorder != XRIF_REORDER_NONE || difference != XRIF_DIFFERENCE_NONE ) )
+    {
+        fprintf( stderr, "Rice compression requires --difference none --reorder none\n" );
+        return false;
+    }
     if( !reorder || !difference || ( ( reorder == XRIF_REORDER_NONE ) != ( difference == XRIF_DIFFERENCE_NONE ) ) ||
-        ( reorder == XRIF_REORDER_NONE && cfg->m_workers != 1 ) )
+        ( codec != XRIF_COMPRESS_RICE && reorder == XRIF_REORDER_NONE && cfg->m_workers != 1 ) )
     {
         fprintf( stderr, "Use serial none/none or previous, pixell or auto with bytepack, renibble or bitpack\n" );
         return false;

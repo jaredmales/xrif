@@ -231,6 +231,25 @@ uint64_t xrif_header_get( const char *header, size_t offset, size_t width, int l
 /// Store an unsigned version-1 integer in little-endian order without alignment assumptions.
 void xrif_header_put( char *header, size_t offset, size_t width, uint64_t value );
 
+/// Return the maximum chunked Rice payload size in bytes or zero for invalid geometry or settings.
+size_t xrif_rice_bound( xrif_context handle );
+
+/// Perform Rice compression or decompression for signed and unsigned 16-bit integers.
+/** Full encode/decode calls validate raw storage before entry. Staged calls use reordered pixels.
+ * Requires NONE for both transforms. The caller retains buffer ownership. Errors can leave partial output.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_NULLPTR or \ref XRIF_ERROR_NOT_SETUP for a missing context, geometry or buffer.
+ * \returns \ref XRIF_ERROR_INVALIDCONFIG or \ref XRIF_ERROR_INVALID_TYPE for incompatible transforms or samples.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE for invalid extents or chunk lengths.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE for insufficient buffer capacity.
+ * \returns \ref XRIF_ERROR_MALLOC for a failed offset allocation.
+ * \returns \ref XRIF_ERROR_FAILURE on encode failure or \ref XRIF_ERROR_LIBERR for a malformed stream.
+ *
+ * \ingroup xrif_compress
+ */
+xrif_error_t xrif_rice_transfer( xrif_context handle, int decoding, int full );
+
 /// Return the maximum hybrid payload size, or zero for unavailable codecs or an incompatible layout.
 size_t xrif_hybrid_bound( xrif_context handle );
 

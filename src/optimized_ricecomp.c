@@ -4,11 +4,12 @@
 #include "optimized_ricecomp.h"
 #include <limits.h>
 #include <stdint.h>
+#include <string.h>
 
-_Static_assert( CHAR_BIT == 8 && SHRT_MAX == 32767 && SHRT_MIN == -32768 && UINT_MAX == UINT32_MAX &&
-                    ULLONG_MAX == UINT64_MAX,
-                "Expected 16-bit short, 32-bit int and 64-bit long long" );
+_Static_assert( CHAR_BIT == 8 && UINT_MAX == UINT32_MAX && ULLONG_MAX == UINT64_MAX,
+                "Expected 8-bit bytes, 32-bit int and 64-bit long long" );
 
+/// Output cursor and pending bits for one Rice stream.
 typedef struct
 {
     uint64_t       m_bits; ///< Pending output occupies the low m_used bits.
@@ -39,13 +40,41 @@ static inline uint16_t fold( uint16_t delta )
     return (uint16_t)( ( delta << 1 ) ^ -( delta >> 15 ) );
 }
 
-int rice16_encode( const short *pixels, int count, unsigned char *stream, int capacity )
+/// Read a native sample, including from unaligned caller storage.
+static inline uint16_t sample( const unsigned char *pixels, int i )
 {
+    uint16_t value;
+    memcpy( &value, pixels + 2 * i, sizeof( value ) );
+    return value;
+}
+
+/// Store a reconstructed native sample without requiring aligned storage.
+static inline void store( unsigned char *pixels, int i, uint16_t value )
+{
+    memcpy( pixels + 2 * i, &value, sizeof( value ) );
+}
+
+/// Return the number of bits in a nonnegative split estimate.
+static inline unsigned bit_length( unsigned t )
+{
+#if defined( __GNUC__ ) || defined( __clang__ )
+    return t ? 32 - __builtin_clz( t ) : 0;
+#else
+    unsigned length = 0;
+    for( ; t; t >>= 1 )
+        ++length;
+    return length;
+#endif
+}
+
+int xrif_rice16_encode( const void *input, int count, unsigned char *stream, int capacity )
+{
+    const unsigned char *pixels = input;
     // See benchmarks/cfitsio/rice.md for the complete-stream bound.
     if( !pixels || !stream || count <= 0 || capacity < 2 + 2LL * count + ( count + 63LL ) / 64 )
         return -1;
     writer w = { 0, 0, stream };
-    put( &w, (uint16_t)pixels[0], 16 );
+    put( &w, sample( pixels, 0 ), 16 );
     for( int pos = 0; pos < count; pos += 32 )
     {
         int      n = count - pos < 32 ? count - pos : 32;
@@ -56,7 +85,7 @@ int rice16_encode( const short *pixels, int count, unsigned char *stream, int ca
             // Adjacent loads let the compiler vectorize differences and reduction together.
             for( int i = 0; i < 32; ++i )
             {
-                codes[i] = fold( pixels[pos + i] - pixels[pos + i - 1] );
+                codes[i] = fold( sample( pixels, pos + i ) - sample( pixels, pos + i - 1 ) );
                 sum += codes[i];
             }
         }
@@ -64,7 +93,7 @@ int rice16_encode( const short *pixels, int count, unsigned char *stream, int ca
         {
             for( int i = 0; i < n; ++i )
             {
-                codes[i] = fold( pos + i ? pixels[pos + i] - pixels[pos + i - 1] : 0 );
+                codes[i] = fold( pos + i ? sample( pixels, pos + i ) - sample( pixels, pos + i - 1 ) : 0 );
                 sum += codes[i];
             }
         }
@@ -76,7 +105,7 @@ int rice16_encode( const short *pixels, int count, unsigned char *stream, int ca
         unsigned bias     = (unsigned)n / 2 + 1;
         unsigned adjusted = sum > bias ? sum - bias : 0;
         unsigned t        = n == 32 ? adjusted >> 6 : adjusted / ( 2 * n );
-        unsigned k        = t ? 32 - __builtin_clz( t ) : 0;
+        unsigned k        = bit_length( t );
         if( k >= 14 )
         {
             put( &w, 15, 4 );
@@ -111,6 +140,7 @@ int rice16_encode( const short *pixels, int count, unsigned char *stream, int ca
     return (int)( w.m_next - stream );
 }
 
+/// Bounded input cursor and buffered bits for one Rice stream.
 typedef struct
 {
     uint64_t             m_bits; ///< Unconsumed bits occupy the high end. All unused low bits are zero.
@@ -153,7 +183,14 @@ static inline unsigned take( reader *r, unsigned width )
 /// Count up to 63 leading zeros. The sentinel lies beyond every valid bit.
 static inline unsigned zeros( const reader *r )
 {
+#if defined( __GNUC__ ) || defined( __clang__ )
     return __builtin_clzll( r->m_bits | 1ull );
+#else
+    unsigned count = 0;
+    for( uint64_t value = r->m_bits | 1; !( value >> 63 ); value <<= 1 )
+        ++count;
+    return count;
+#endif
 }
 
 /// Handle codes spanning more than a word, including a split inside the unary prefix.
@@ -188,9 +225,10 @@ static inline unsigned advance( unsigned last, unsigned code )
     return last + ( ( code >> 1 ) ^ -( code & 1u ) );
 }
 
-int rice16_decode( const unsigned char *stream, int bytes, unsigned short *pixels, int count )
+int xrif_rice16_decode( const unsigned char *stream, int bytes, void *output, int count )
 {
-    if( !stream || !pixels || count <= 0 || bytes < 3 )
+    unsigned char *pixels = output;
+    if( !stream || !pixels || count <= 0 || count > INT_MAX / 2 || bytes < 3 )
         return 1;
     reader   r    = { 0, 0, stream + 2, stream + bytes };
     unsigned last = ( stream[0] << 8 ) | stream[1];
@@ -204,7 +242,7 @@ int rice16_decode( const unsigned char *stream, int bytes, unsigned short *pixel
         if( !tag )
         {
             for( int i = 0; i < n; ++i )
-                pixels[pos++] = last;
+                store( pixels, pos++, last );
         }
         else if( tag == 15 )
         {
@@ -213,8 +251,8 @@ int rice16_decode( const unsigned char *stream, int bytes, unsigned short *pixel
                 refill( &r );
                 if( r.m_left < 16 )
                     return 1;
-                last          = advance( last, take( &r, 16 ) );
-                pixels[pos++] = last;
+                last = advance( last, take( &r, 16 ) );
+                store( pixels, pos++, last );
             }
         }
         else
@@ -239,10 +277,12 @@ int rice16_decode( const unsigned char *stream, int bytes, unsigned short *pixel
                     if( value > UINT16_MAX )
                         return 1;
                 }
-                last          = advance( last, value );
-                pixels[pos++] = last;
+                last = advance( last, value );
+                store( pixels, pos++, last );
             }
         }
     }
-    return 0;
+    // The first difference is zero. A complete stream ends with at most seven zero pad bits.
+    return sample( pixels, 0 ) != ( ( stream[0] << 8 ) | stream[1] ) || r.m_next != r.m_end || r.m_left >= 8 ||
+           r.m_bits != 0;
 }

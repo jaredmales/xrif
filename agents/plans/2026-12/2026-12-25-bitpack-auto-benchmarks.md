@@ -60,7 +60,7 @@ The [plot script](../../../benchmarks/plots/bitpack_auto_rice.gp) divides each c
 
 ### Parallel Rice experiment
 
-The standalone C11 prototype compared [optimized Rice](../../../benchmarks/cfitsio/optimized_ricecomp.c) with four OpenMP workers on the full cubes above. It used GCC 15.2 with `-O3`, the performance profile on AC, CPUs 2, 4, 6 and 8, close binding, passive waiting and no dynamic team sizing. After one warm-up per worker count, six pairs alternated which worker count ran first. The CSV converts the logged wall times from milliseconds to nanoseconds at the original 10 ns precision.
+The standalone C11 prototype compared [optimized Rice](../../../src/optimized_ricecomp.c) with four OpenMP workers on the full cubes above. It used GCC 15.2 with `-O3`, the performance profile on AC, CPUs 2, 4, 6 and 8, close binding, passive waiting and no dynamic team sizing. After one warm-up per worker count, six pairs alternated which worker count ran first. The CSV converts the logged wall times from milliseconds to nanoseconds at the original 10 ns precision.
 
 The encoder divides the input at 32-pixel block boundaries. Workers use the preceding pixel to start each fragment. Timed encode includes joining the fragments into a single bitstream and recording three restart points. Each point needs a 64-bit bit offset and a 16-bit preceding pixel. The plotted size counts only the Rice stream. Four-worker decode requires those 30 bytes of information per cube, supplied in memory by the encoder. The timing excludes deriving an index from an existing stream. Scratch buffers were preallocated. This prototype is separate from the benchmark CLI.
 

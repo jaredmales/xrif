@@ -40,7 +40,7 @@ All 36 measured round trips passed. Both methods saw matching input fingerprints
 
 ## Separating the predictor from the Rice coding step
 
-The [Rice comparison](../../../benchmarks/cfitsio/rice.md) uses the previous 16-bit sample in memory, even at row and frame boundaries. XRIF's PIXEL0 restarts at each plane. PIXELL predicts row starts from above and restarts at each plane. The [optimized Rice encoder](../../../benchmarks/cfitsio/optimized_ricecomp.c) preserves the stock stream exactly.
+The [Rice comparison](../../../benchmarks/cfitsio/rice.md) uses the previous 16-bit sample in memory, even at row and frame boundaries. XRIF's PIXEL0 restarts at each plane. PIXELL predicts row starts from above and restarts at each plane. The [optimized Rice encoder](../../../src/optimized_ricecomp.c) preserves the stock stream exactly.
 
 To separate these effects, a temporary probe crossed three predictors with two coding methods on the same full cubes at `054e8e3`. The table reports payload bytes and the reduction relative to renibble with Zstd level −1 on the same predictor. The experimental combinations measure size only.
 

@@ -441,6 +441,10 @@ xrif_error_t xrif_impl_set_compress_method_direction( xrif_context handle,
         if( !XRIF_HAVE_ZLIB )
             return XRIF_ERROR_NOTIMPL;
         break;
+    case XRIF_COMPRESS_RICE:
+        if( handle->m_reorder_method != XRIF_REORDER_NONE || handle->m_difference_method != XRIF_DIFFERENCE_NONE )
+            return XRIF_ERROR_INVALIDCONFIG;
+        break;
     case XRIF_COMPRESS_HYBRID:
         if( !XRIF_HAVE_ZLIB || !XRIF_HAVE_ZSTD )
             return XRIF_ERROR_NOTIMPL;
@@ -561,6 +565,8 @@ size_t xrif_impl_min_reordered_size( xrif_context handle )
     xrif_geometry geometry;
     if( xrif_geometry_get( handle, &geometry ) != XRIF_NOERROR )
         return 0;
+    if( handle->m_compress_method == XRIF_COMPRESS_RICE )
+        return xrif_rice_bound( handle );
     return xrif_reordered_bytes( &geometry, handle->m_frames, handle->m_reorder_method );
 }
 
@@ -596,6 +602,10 @@ size_t xrif_impl_min_compressed_size( xrif_context handle )
    else if(handle->m_compress_method == XRIF_COMPRESS_ZSTD)
    {
        return xrif_impl_min_compressed_size_zstd( handle );
+   }
+   else if( handle->m_compress_method == XRIF_COMPRESS_RICE )
+   {
+       return xrif_rice_bound( handle );
    }
    else if( handle->m_compress_method == XRIF_COMPRESS_HYBRID )
    {
@@ -1197,7 +1207,11 @@ static xrif_error_t encode( xrif_context handle, int automatic )
     if( size_rv != XRIF_NOERROR )
         return size_rv;
 
-    if( automatic && !integer_16( handle ) )
+    if( handle->m_compress_method == XRIF_COMPRESS_RICE &&
+        ( automatic || handle->m_difference_method != XRIF_DIFFERENCE_NONE ||
+          handle->m_reorder_method != XRIF_REORDER_NONE ) )
+        return XRIF_ERROR_INVALIDCONFIG;
+    if( ( automatic || handle->m_compress_method == XRIF_COMPRESS_RICE ) && !integer_16( handle ) )
         return XRIF_ERROR_INVALID_TYPE;
 
     xrif_error_t rv;
@@ -1208,8 +1222,16 @@ static xrif_error_t encode( xrif_context handle, int automatic )
     if( automatic )
         handle->m_difference_method = xrif_choose_predictor( handle, geometry.m_plane_pixels, geometry.m_frame_pixels );
 
-    if( handle->m_difference_method == XRIF_DIFFERENCE_NONE && handle->m_reorder_method == XRIF_REORDER_NONE &&
-        handle->m_compress_method == XRIF_COMPRESS_NONE )
+    if( handle->m_compress_method == XRIF_COMPRESS_RICE )
+    {
+        handle->m_ts_reorder_start = handle->m_ts_compress_start = handle->m_ts_difference_start;
+        rv                                                       = xrif_rice_transfer( handle, 0, 1 );
+        if( rv != XRIF_NOERROR )
+            return rv;
+        record_time( &handle->m_ts_compress_done );
+    }
+    else if( handle->m_difference_method == XRIF_DIFFERENCE_NONE && handle->m_reorder_method == XRIF_REORDER_NONE &&
+             handle->m_compress_method == XRIF_COMPRESS_NONE )
     {
         //Set compressed size.
         if( !handle->m_compress_on_raw )
@@ -1351,7 +1373,16 @@ xrif_error_t xrif_impl_decode( xrif_context handle )
 
    record_time( &handle->m_ts_decompress_start );
 
-   if( handle->m_difference_method == XRIF_DIFFERENCE_NONE && handle->m_reorder_method == XRIF_REORDER_NONE && handle->m_compress_method == XRIF_COMPRESS_NONE)
+   if( handle->m_compress_method == XRIF_COMPRESS_RICE )
+   {
+       rv = xrif_rice_transfer( handle, 1, 1 );
+       if( rv != XRIF_NOERROR )
+           return rv;
+       record_time( &handle->m_ts_unreorder_start );
+       handle->m_ts_undifference_start = handle->m_ts_undifference_done = handle->m_ts_unreorder_start;
+   }
+   else if( handle->m_difference_method == XRIF_DIFFERENCE_NONE && handle->m_reorder_method == XRIF_REORDER_NONE &&
+            handle->m_compress_method == XRIF_COMPRESS_NONE )
    {
        if( handle->m_compressed_size != geometry.m_raw_bytes )
            return XRIF_ERROR_INVALID_SIZE;
@@ -1629,6 +1660,8 @@ xrif_error_t xrif_impl_compress( xrif_context handle )
           return xrif_impl_compress_zstd( handle );
       case XRIF_COMPRESS_HYBRID:
           return xrif_hybrid_transfer( handle, 0 );
+      case XRIF_COMPRESS_RICE:
+          return xrif_rice_transfer( handle, 0, 0 );
       default:
          XRIF_ERROR_PRINT("xrif_compress", "unknown compression method");
          return XRIF_ERROR_NOTIMPL;
@@ -1665,6 +1698,8 @@ xrif_error_t xrif_impl_decompress( xrif_context handle )
           return xrif_impl_decompress_zstd( handle );
       case XRIF_COMPRESS_HYBRID:
           return xrif_hybrid_transfer( handle, 1 );
+      case XRIF_COMPRESS_RICE:
+          return xrif_rice_transfer( handle, 1, 0 );
       default:
          XRIF_ERROR_PRINT("xrif_decompress", "unknown compression method");
          return XRIF_ERROR_NOTIMPL;
@@ -2042,6 +2077,8 @@ XRIF_EXPORT const char *xrif_compress_method_string( int compress_method )
          return "none";
       case XRIF_COMPRESS_LZ4:
          return "LZ4";
+      case XRIF_COMPRESS_RICE:
+         return "Rice";
       default:
          return "unknown";
    }

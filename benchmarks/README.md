@@ -122,6 +122,30 @@ Both comparisons use one worker and fixed settings. Omit `--codec`, `--differenc
 
 ## Camera comparison plots
 
+### Automatic prediction with BITPACK
+
+The [automatic BITPACK comparison](plots/bitpack_auto.png) measures LZ4, Zstd, adaptive zlib and hybrid on each full camera cube with one and four workers. Each timed encode calls `xrif_encode_auto()`. The figure shows the selected predictor, median encode and decode times, and payload size. Compare bar lengths within a cube. Each cube has its own time scale.
+
+The [CSV](plots/bitpack_auto.csv) records the predictor as `auto-previous` or `auto-pixell` and includes all six encode and decode samples per case in nanoseconds. See the [measurement notes](../agents/plans/2026-12/2026-12-25-bitpack-auto-benchmarks.md) for the inputs, settings and checks. To regenerate the figure from the CSV, run the [plot script](plots/bitpack_auto.gp) from `benchmarks/plots`.
+
+```sh
+gnuplot bitpack_auto.gp
+pdftoppm -singlefile -scale-to 2400 -png bitpack_auto.pdf bitpack_auto
+```
+
+The [encode](plots/bitpack_auto_rice_encode.png) and [decode](plots/bitpack_auto_rice_decode.png) plots compare these same cases with stock and optimized Rice on each cube. The horizontal axis and worker columns show **relative time**, the case median divided by the single-worker stock Rice median for that operation. A value of 0.25× means the codec took one quarter of the stock Rice time. Faster results appear farther left and smaller payloads appear lower. The last column reports the percentage change in bytes from the Rice payload.
+
+The star marks stock Rice at 1×. The filled and open diamonds show optimized Rice with one and four workers, respectively. The four-worker prototype produced the same Rice stream byte for byte. Its decoder uses 30 bytes of restart information per cube held separately from the plotted payload.
+
+The [Rice comparison script](plots/bitpack_auto_rice.gp) and the timing figure share the [automatic measurements](plots/bitpack_auto_data.gp). The script reads the stock Rice row from each original camera CSV below and both optimized worker counts from the [paired experiment](plots/optimized_rice_workers.csv). To regenerate both comparisons in `benchmarks/plots`, run
+
+```sh
+gnuplot bitpack_auto_rice.gp
+for plot in bitpack_auto_rice_encode bitpack_auto_rice_decode; do
+    pdftoppm -singlefile -scale-to 2400 -png "$plot.pdf" "$plot"
+done
+```
+
 ### Fixed predictors with Rice as the reference
 
 The PREVIOUS and PIXELL figures use the same full INT16 cubes and the same stock Rice reference. PREVIOUS predicts later frames from the preceding frame. PIXELL predicts within each image, from the left or from above at a row start.

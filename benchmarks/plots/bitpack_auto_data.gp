@@ -1,0 +1,43 @@
+# Shared measurements for the automatic BITPACK figures. Times are in milliseconds.
+set datafile separator comma
+set datafile columnheaders
+data = "bitpack_auto.csv"
+cube_name(c) = word("pwfs1 pwfs2 science",c)
+array cameras[3] = ["PWFS1","PWFS2","Science"]
+array names[4] = ["LZ4","Zstd","Adaptive zlib","Hybrid"]
+array fp[3] = ["27e36a9049d3447d","1fc329b160fbbe15","ac1af64fe7399434"]
+array raw[3] = [14745600,864000000,1073741824]
+array predictor[3]
+array payload[12]
+array encode[24]
+array decode[24]
+array longest[3]
+
+# Join by camera, codec and team size. Plot one size and one predictor only when they agree.
+stats data using 5 nooutput
+if (STATS_records != 24) { exit error "Expected 24 BITPACK cases" }
+do for [c=1:3] {
+    cam = cube_name(c)
+    longest[c] = 0
+    do for [m=1:4] {
+        codec = word("lz4 zstd zlib-adaptive hybrid",m)
+        row = 4*(c-1)+m
+        do for [w=1:2] {
+            i = 2*(row-1)+w
+            team = w==1 ? 1 : 4
+            stats data using (strcol(1) eq cam && strcol(2) eq codec && strcol(4) eq "bitpack" && $5==team && strcol(6) eq fp[c] && $7==raw[c] ? (method=strcol(3),bytes=$8,dec=$16,$9) : 1/0) nooutput
+            if (!exists("STATS_records") || STATS_records!=1 || STATS_min<=0 || dec<=0 || bytes<=0) {
+                exit error sprintf("Invalid %s / %s / %d measurement",cam,codec,team)
+            }
+            if (method ne "auto-previous" && method ne "auto-pixell") { exit error "Expected automatic prediction" }
+            if (m==1 && w==1) { predictor[c] = method }
+            if (predictor[c] ne method) { exit error "Inconsistent predictor for ".cam }
+            if (w==1) { payload[row] = bytes }
+            if (payload[row]!=bytes) { exit error "Different payload sizes across workers" }
+            encode[i] = STATS_min / 1e6
+            decode[i] = dec / 1e6
+            if (longest[c]<encode[i]) { longest[c]=encode[i] }
+            if (longest[c]<decode[i]) { longest[c]=decode[i] }
+        }
+    }
+}

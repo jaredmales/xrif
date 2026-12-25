@@ -226,6 +226,33 @@ typedef struct
 /// An internal pointer usable only while the corresponding public call holds access.
 typedef xrif_handle *xrif_context;
 
+/// Read an unsigned wire integer. Legacy version 0 used native byte order for 2 or 4 bytes.
+uint64_t xrif_header_get( const char *header, size_t offset, size_t width, int legacy );
+/// Store an unsigned version-1 integer in little-endian order without alignment assumptions.
+void xrif_header_put( char *header, size_t offset, size_t width, uint64_t value );
+
+/// Return the maximum hybrid payload size, or zero for unavailable codecs or an incompatible layout.
+size_t xrif_hybrid_bound( xrif_context handle );
+
+/// Compress or decompress hybrid BITPACK data for signed and unsigned 16-bit integers.
+/** The caller holds exclusive access. See \ref xrif_decoder_buffers for buffer selection.
+ * Compression requires the full bound and reports zero bytes if a plane encoder fails.
+ * After a codec failure, discard partial output. The input and buffer ownership are unchanged.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_NOTIMPL if either library is unavailable.
+ * \returns \ref XRIF_ERROR_NULLPTR if the context is null in an enabled build.
+ * \returns \ref XRIF_ERROR_INVALIDCONFIG for the wrong direction, type or reorder method.
+ * \returns \ref XRIF_ERROR_NOT_SETUP for missing geometry or buffers.
+ * \returns \ref XRIF_ERROR_INVALID_TYPE for an unknown type.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE for invalid geometry, payload lengths or decoded sizes.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE for undersized buffers.
+ * \returns \ref XRIF_ERROR_LIBERR if a plane codec fails.
+ *
+ * \ingroup xrif_compress
+ */
+xrif_error_t xrif_hybrid_transfer( xrif_context handle, int decoding );
+
 /// Allocate and initialize a private context before publishing its slot.
 xrif_error_t xrif_impl_new( xrif_context *handle_ptr );
 /// Destroy an unpublished context, including any owned buffers.
@@ -234,6 +261,27 @@ xrif_error_t xrif_impl_delete( xrif_context handle );
 xrif_error_t xrif_impl_initialize_handle( xrif_context handle );
 
 #if XRIF_HAVE_ZLIB
+/// Process one zlib stream in bounded API windows, retaining size_t totals across calls.
+/** Each call offers at most UINT_MAX bytes. The wire representation remains a single
+ * zlib stream; no XRIF framing or chunks are added. A one-byte scratch destination
+ * lets inflate consume a trailer after filling the expected output exactly.
+ * Supply initialized stream storage and disjoint buffers. Discard partial output on failure.
+ *
+ * \returns \ref XRIF_NOERROR when the complete stream was transferred.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE for a full compression destination.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE for leftover input or incorrect decoded size.
+ * \returns \ref XRIF_ERROR_LIBERR for a zlib error or lack of progress.
+ *
+ * \ingroup compress_zlib
+ */
+xrif_error_t xrif_zlib_transfer( z_stream   *stream,
+                                 const char *input,
+                                 size_t      input_bytes,
+                                 char       *output,
+                                 size_t      output_bytes,
+                                 int         decoding,
+                                 size_t     *produced );
+
 /// Update the bound during exclusive configuration. A missing geometry invalidates it.
 void xrif_refresh_zlib_bound( xrif_context handle, z_stream *fresh_deflater );
 

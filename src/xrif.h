@@ -266,6 +266,17 @@ typedef uint32_t xrif_dimension_t;
   */
 #define XRIF_COMPRESS_ZLIB (130)
 
+/// Use hybrid compression for signed and unsigned 16-bit BITPACK data.
+/** Requires both zlib and Zstandard. Planes 0 and 4–9 use zlib, 1–3 are
+ * literal and 10–15 use Zstandard. A plane that would expand is stored
+ * literally. The method has fixed settings independent of individual codec
+ * options. See \ref xrif_header_formats for the payload layout and
+ * \ref hybrid_bitpack for round-trip and wire format checks.
+ *
+ * \ingroup compress_methods
+ */
+#define XRIF_COMPRESS_HYBRID (140)
+
 
 
 /// The minimum possible acceleration value
@@ -525,6 +536,7 @@ xrif_error_t xrif_set_size( xrif_t handle,      ///< [in/out] the xrif handle to
   * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_BADARG if any method is invalid. Invalid difference/reorder methods fall back to
   * their defaults; an invalid compression method retains its previous configuration.
+  * \returns \ref XRIF_ERROR_INVALIDCONFIG if HYBRID lacks BITPACK.
   * \returns \ref XRIF_ERROR_NOTIMPL if the compression codec is disabled in this build.
   * \returns \ref XRIF_NOERROR on success.
   * 
@@ -595,7 +607,7 @@ xrif_error_t xrif_set_reorder_method( xrif_t handle,     ///< [in/out] the xrif 
                                     );
 
 /// Set the compression method and direction, preparing any required native context.
-/** Valid methods are NONE, DEFAULT/LZ4, LZ4HC, FASTLZ, ZLIB, and ZSTD. Valid directions
+/** Valid methods are NONE, DEFAULT/LZ4, LZ4HC, FASTLZ, ZLIB, ZSTD and HYBRID. Valid directions
   * are XRIF_DIRECTION_COMPRESS and XRIF_DIRECTION_DECOMPRESS.
   * Arguments and build availability are checked before changing the handle. Replacement
   * contexts are initialized before releasing existing contexts; initialization failure
@@ -605,6 +617,7 @@ xrif_error_t xrif_set_reorder_method( xrif_t handle,     ///< [in/out] the xrif 
   *
   * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_BADARG if method or direction is unrecognized
+  * \returns \ref XRIF_ERROR_INVALIDCONFIG if HYBRID lacks BITPACK
   * \returns \ref XRIF_ERROR_NOTIMPL if the requested codec is disabled in this build
   * \returns a setup/cleanup error if a native context operation fails
   * \returns \ref XRIF_NOERROR on success
@@ -1762,6 +1775,8 @@ xrif_error_t xrif_unreorder_bitpack( xrif_t handle /**< [in/out] the xrif handle
   * XRIF_HAVE_ZSTD as 0 or 1 for the library build. Use its matching header/library pair.
   * CMake's XRIF_ENABLE_ZLIB and XRIF_ENABLE_ZSTD settings accept AUTO (enable when found),
   * ON (require headers and library), or OFF. AUTO is the default.
+  * \ref XRIF_COMPRESS_HYBRID requires both libraries and 16-bit integer BITPACK.
+  * Its bound is zero for incompatible layouts or unavailable libraries.
   *
   * Disabled backends retain their method identifiers and exported functions.
   * Native pointer types are opaque and no external headers are needed. For valid,
@@ -1820,7 +1835,7 @@ xrif_error_t xrif_compress( xrif_t handle /**< [in/out] the xrif handle */);
   * All codecs require output to match the expected extent. A backend parse failure returns
   * XRIF_ERROR_LIBERR; a decoded size mismatch returns XRIF_ERROR_INVALID_SIZE.
   *
-  * For zlib and Zstandard, call \ref xrif_set_compress_direction with XRIF_DIRECTION_DECOMPRESS
+  * For zlib, Zstandard and HYBRID, call \ref xrif_set_compress_direction with XRIF_DIRECTION_DECOMPRESS
   * after configuring the method or loading a header. A missing context or wrong direction
   * returns XRIF_ERROR_INVALIDCONFIG. Context and signed-range checks may precede capacity
   * checks. The all-NONE shortcut checks the exact payload length before separate source capacity.

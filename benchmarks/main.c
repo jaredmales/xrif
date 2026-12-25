@@ -16,7 +16,7 @@ static void usage( FILE *out )
            "  --input synthetic --pattern ramp-v1|noise-v1 --seed 7919\n"
            "  --width 17 --height 13 --depth 1 --frames 3\n"
            "  --input fits --file PATH [--first-frame N] [--frames COUNT] (zero-based, default entire cube)\n"
-           "  XRIF only: --codec lz4|zlib|zlib-adaptive|zstd\n"
+           "  XRIF only: --codec lz4|zlib|zlib-adaptive|zstd|hybrid (hybrid requires bitpack)\n"
            "  XRIF only: --difference previous|pixell|auto --reorder bytepack|renibble|bitpack\n"
            "  XRIF only: --difference none --reorder none   (serial control)\n"
            "  --workers 1 --warmup 1 --repeat 5\n"

@@ -177,6 +177,31 @@ typedef struct
     size_t m_stride; ///< Distance between planes in 16-bit words.
 } xrif_bitpack_layout;
 
+/// Derive the BITPACK layout for 16-bit integer data.
+/** Use a non-null context and its checked geometry. The serialized extent determines
+ * the stride even when the actual buffers are larger. Discard the layout on error.
+ *
+ * \returns \ref XRIF_NOERROR for disjoint bit planes.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE for extent overflow or overlapping planes.
+ *
+ * \ingroup xrif_reorder_bitpack
+ */
+static inline xrif_error_t
+xrif_bitpack_geometry( xrif_context handle, const xrif_geometry *geometry, xrif_bitpack_layout *layout )
+{
+    size_t bytes = xrif_reordered_bytes( geometry, handle->m_frames, XRIF_REORDER_BITPACK );
+    if( !bytes )
+        return XRIF_ERROR_INVALID_SIZE;
+    const int prefix = handle->m_difference_method == XRIF_DIFFERENCE_FIRST ||
+                       handle->m_difference_method == XRIF_DIFFERENCE_PREVIOUS0;
+    layout->m_prefix   = prefix ? geometry->m_frame_bytes : 0;
+    layout->m_pixels   = geometry->m_total_pixels - ( prefix ? geometry->m_frame_pixels : 0 );
+    layout->m_bytes    = bytes - layout->m_prefix;
+    layout->m_stride   = layout->m_bytes / 16 / sizeof( uint16_t );
+    const size_t words = layout->m_pixels / 16 + ( layout->m_pixels % 16 != 0 );
+    return layout->m_stride < words ? XRIF_ERROR_INVALID_SIZE : XRIF_NOERROR;
+}
+
 /// Validate both buffers and derive disjoint bit planes within the extent used by the codec.
 /** The caller's allocation can be larger than the serialized image. Using that capacity
  * for the stride would place some high bits beyond the bytes supplied to the compressor.
@@ -187,14 +212,7 @@ xrif_validate_bitpack( xrif_context handle, xrif_geometry *geometry, xrif_bitpac
     xrif_error_t rv = xrif_validate_reorder( handle, geometry, 2, XRIF_REORDER_BITPACK );
     if( rv != XRIF_NOERROR )
         return rv;
-    const int prefix = handle->m_difference_method == XRIF_DIFFERENCE_FIRST ||
-                       handle->m_difference_method == XRIF_DIFFERENCE_PREVIOUS0;
-    layout->m_prefix   = prefix ? geometry->m_frame_bytes : 0;
-    layout->m_pixels   = geometry->m_total_pixels - ( prefix ? geometry->m_frame_pixels : 0 );
-    layout->m_bytes    = xrif_reordered_bytes( geometry, handle->m_frames, XRIF_REORDER_BITPACK ) - layout->m_prefix;
-    layout->m_stride   = layout->m_bytes / 16 / sizeof( uint16_t );
-    const size_t words = layout->m_pixels / 16 + ( layout->m_pixels % 16 != 0 );
-    return layout->m_stride < words ? XRIF_ERROR_INVALID_SIZE : XRIF_NOERROR;
+    return xrif_bitpack_geometry( handle, geometry, layout );
 }
 
 /// Validate source/destination storage for a codec using an already checked method bound.

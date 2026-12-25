@@ -321,21 +321,15 @@ size_t xrif_impl_min_compressed_size_zlib( xrif_context handle )
 #endif
 _Static_assert( XRIF_ZLIB_WINDOW_SIZE > 0 && XRIF_ZLIB_WINDOW_SIZE <= UINT_MAX, "invalid zlib window size" );
 
-/// Process one zlib stream in bounded API windows, retaining size_t totals across calls.
-/** Each call offers at most UINT_MAX bytes. The wire representation remains a single
-  * zlib stream; no XRIF framing or chunks are added. A one-byte scratch destination
-  * lets inflate consume a trailer after filling the expected output exactly.
-  */
-static xrif_error_t xrif_zlib_transfer( xrif_context handle,
-                                        const char  *input,
-                                        size_t       input_bytes,
-                                        char        *output,
-                                        size_t       output_bytes,
-                                        int          decoding,
-                                        size_t      *produced )
+xrif_error_t xrif_zlib_transfer( z_stream   *stream,
+                                 const char *input,
+                                 size_t      input_bytes,
+                                 char       *output,
+                                 size_t      output_bytes,
+                                 int         decoding,
+                                 size_t     *produced )
 {
-    z_stream *stream = handle->m_zlib_stream;
-    int       rv     = decoding ? inflateReset( stream ) : deflateReset( stream );
+    int rv = decoding ? inflateReset( stream ) : deflateReset( stream );
     if( rv != Z_OK )
         return XRIF_ERROR_LIBERR;
     stream->avail_in  = 0;
@@ -413,7 +407,7 @@ xrif_error_t xrif_impl_compress_zlib( xrif_context handle )
             return XRIF_NOERROR;
         }
     }
-    rv = xrif_zlib_transfer( handle, handle->m_reordered_buffer, bytes, buffer, bound, 0, &produced );
+    rv = xrif_zlib_transfer( handle->m_zlib_stream, handle->m_reordered_buffer, bytes, buffer, bound, 0, &produced );
     handle->m_compressed_size = rv == XRIF_NOERROR ? produced : 0;
     return rv;
 }
@@ -431,5 +425,5 @@ xrif_error_t xrif_impl_decompress_zlib( xrif_context handle )
     char  *buffer = handle->m_compress_on_raw ? handle->m_raw_buffer : handle->m_compressed_buffer;
     size_t produced;
     return xrif_zlib_transfer(
-        handle, buffer, handle->m_compressed_size, handle->m_reordered_buffer, bytes, 1, &produced );
+        handle->m_zlib_stream, buffer, handle->m_compressed_size, handle->m_reordered_buffer, bytes, 1, &produced );
 }

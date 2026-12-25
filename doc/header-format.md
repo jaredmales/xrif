@@ -42,6 +42,7 @@ Offsets here are relative to the beginning of the eight-byte options area: byte 
 | Zstandard (120) | 0–3 | `int32_t` | Compression level, which may be negative |
 | zlib (130) | 0 | `uint8_t` | Compression level |
 | zlib (130) | 1 | `uint8_t` | Compression strategy |
+| HYBRID (140) | — | — | Fixed BITPACK plane mapping, all option bytes unused |
 
 Remaining option bytes are unused. There is no additional method metadata in the header.
 
@@ -77,9 +78,25 @@ These are size/type identifiers; not every transform supports every element type
 | -1 | NONE |
 | 100 | BYTEPACK |
 | 200 | BYTEPACK_RENIBBLE |
-| 300 | BITPACK (known broken; not supported for reliable use) |
+| 300 | BITPACK (16-bit integer planes) |
 
 Use the named `XRIF_*_DEFAULT` constants for default methods; they alias actual method identifiers. Configuration setters report `XRIF_ERROR_BADARG` for numeric `0`. Processing dispatchers retain the legacy interpretation of `0` as a default method; **it does not mean NONE**. Writers should serialize the configured method identifiers shown above.
+
+## Hybrid BITPACK payload
+
+Method 140 requires BITPACK with signed or unsigned 16-bit integers and a build with both zlib and Zstandard. It uses the existing version-1 header. Older readers need explicit support for method 140 to decode these files. The zlib, adaptive zlib and Zstandard settings on the handle do not affect this method.
+
+The payload starts with 16 little-endian unsigned 64-bit lengths in plane order. A verbatim first frame follows the directory for FIRST and PREVIOUS0. All other predictors have an empty prefix. The next 16 slices contain the planes in ascending order. Literal trailing padding ends the payload.
+
+Compute the plane stride in bytes by subtracting the prefix length from the padded BITPACK extent, dividing by 32 with integer truncation, then multiplying by two. The remaining bytes after 16 strides are the trailing padding. Each uncompressed plane includes its own padding. A length equal to the stride means literal storage. A shorter length identifies one complete stream of the codec assigned below. Zero is valid only for a zero stride.
+
+| Plane | Encoding when shorter than the stride |
+| --- | --- |
+| 0 (sign), 4–9 | One zlib stream, written with level 6 and Z_RLE |
+| 1–3 | Always literal |
+| 10–15 | One Zstandard frame, written with level −1 |
+
+The 128-byte directory, prefix, 16 stored lengths and trailing padding must exactly account for the compressed size. The maximum payload is the padded BITPACK extent plus 128 bytes and must fit in PTRDIFF_MAX. Decoders validate lengths before decoding any plane, require one stride of output per plane and reject trailing stream bytes. Literal bytes have no checksum.
 
 ## Sizes, codec limits, and failure behavior
 
@@ -103,6 +120,6 @@ Prefer `xrif_write_header_sized(header, capacity, handle)` and `xrif_read_header
 
 The original `xrif_write_header` requires `XRIF_HEADER_SIZE` writable bytes. The original `xrif_read_header` requires the entire declared header to be readable; its signature cannot check the allocation length. Code reading from a file can first read the common 12-byte prefix, validate version and declared header length, then read the rest of that header before calling the sized reader. Do not assume every header is 56 bytes when reading old files.
 
-Reading metadata updates dimensions, type, derived raw size, methods, and codec options. It preserves existing buffers, ownership, codec contexts, and direction. Configure decompression with `xrif_set_compress_direction(handle, XRIF_DIRECTION_DECOMPRESS)` before decoding with zlib or Zstandard, and allocate/check buffers for the newly loaded sizes.
+Reading metadata updates dimensions, type, derived raw size, methods, and codec options. It preserves existing buffers, ownership, codec contexts, and direction. Configure decompression with `xrif_set_compress_direction(handle, XRIF_DIRECTION_DECOMPRESS)` before decoding with zlib, Zstandard or HYBRID, and allocate/check buffers for the newly loaded sizes.
 
 Before decoding, verify that the entire declared payload was actually read into the selected source buffer. Its allocation capacity and the header's payload length are separate from the number of bytes received; a successful header read or sufficient allocation does not detect a short file/socket read. XRIF checks the declared length against source capacity, then the codec parses those bytes. A malformed payload can leave partial decoded output even when decoding returns an error.

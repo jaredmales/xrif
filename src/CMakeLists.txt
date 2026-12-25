@@ -17,6 +17,7 @@ set(libsrc xrif.c
            xrif_compress_lz4hc.c 
            xrif_compress_fastlz.c 
            xrif_compress_optional.c
+           xrif_compress_hybrid.c
            lz4/lz4.c 
            lz4/lz4hc.c 
            fastlz/fastlz.h 

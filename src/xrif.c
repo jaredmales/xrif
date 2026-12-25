@@ -441,6 +441,12 @@ xrif_error_t xrif_impl_set_compress_method_direction( xrif_context handle,
         if( !XRIF_HAVE_ZLIB )
             return XRIF_ERROR_NOTIMPL;
         break;
+    case XRIF_COMPRESS_HYBRID:
+        if( !XRIF_HAVE_ZLIB || !XRIF_HAVE_ZSTD )
+            return XRIF_ERROR_NOTIMPL;
+        if( handle->m_reorder_method != XRIF_REORDER_BITPACK )
+            return XRIF_ERROR_INVALIDCONFIG;
+        break;
     case XRIF_COMPRESS_ZSTD:
         if( !XRIF_HAVE_ZSTD )
             return XRIF_ERROR_NOTIMPL;
@@ -590,6 +596,10 @@ size_t xrif_impl_min_compressed_size( xrif_context handle )
    else if(handle->m_compress_method == XRIF_COMPRESS_ZSTD)
    {
        return xrif_impl_min_compressed_size_zstd( handle );
+   }
+   else if( handle->m_compress_method == XRIF_COMPRESS_HYBRID )
+   {
+       return xrif_hybrid_bound( handle );
    }
 
    XRIF_ERROR_PRINT("xrif_min_compressed_size", "unknown compression method");
@@ -989,8 +999,7 @@ int xrif_impl_omp_numthreads( xrif_context handle )
    return handle->m_omp_numthreads;
 }
 
-/// Read an unsigned wire integer; legacy version 0 used native byte order.
-static uint64_t xrif_header_get( const char *header, size_t offset, size_t width, int legacy )
+uint64_t xrif_header_get( const char *header, size_t offset, size_t width, int legacy )
 {
     if( legacy )
     {
@@ -1012,8 +1021,7 @@ static uint64_t xrif_header_get( const char *header, size_t offset, size_t width
     return value;
 }
 
-/// Store an unsigned version-1 integer in little-endian order without alignment assumptions.
-static void xrif_header_put( char *header, size_t offset, size_t width, uint64_t value )
+void xrif_header_put( char *header, size_t offset, size_t width, uint64_t value )
 {
     for( size_t i = 0; i < width; ++i )
     {
@@ -1619,6 +1627,8 @@ xrif_error_t xrif_impl_compress( xrif_context handle )
           return xrif_impl_compress_zlib( handle );
       case XRIF_COMPRESS_ZSTD:
           return xrif_impl_compress_zstd( handle );
+      case XRIF_COMPRESS_HYBRID:
+          return xrif_hybrid_transfer( handle, 0 );
       default:
          XRIF_ERROR_PRINT("xrif_compress", "unknown compression method");
          return XRIF_ERROR_NOTIMPL;
@@ -1653,6 +1663,8 @@ xrif_error_t xrif_impl_decompress( xrif_context handle )
           return xrif_impl_decompress_zlib( handle );
       case XRIF_COMPRESS_ZSTD:
           return xrif_impl_decompress_zstd( handle );
+      case XRIF_COMPRESS_HYBRID:
+          return xrif_hybrid_transfer( handle, 1 );
       default:
          XRIF_ERROR_PRINT("xrif_decompress", "unknown compression method");
          return XRIF_ERROR_NOTIMPL;

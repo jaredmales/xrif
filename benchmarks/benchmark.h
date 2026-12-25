@@ -44,6 +44,7 @@ typedef struct
     struct blosc2_context_s *m_encoder, *m_decoder; ///< Owned Blosc2 contexts, otherwise NULL.
     size_t                   m_bytes;               ///< Uncompressed pixel bytes, excluding any padding.
     int                      m_workers;             ///< Observed team size, or one for serial execution.
+    char                     m_versions[96];        ///< Combined version label for hybrid compression.
     const char              *m_version;             ///< Codec version string valid through reporting.
     char                     m_acceleration[16], m_level[16], m_strategy[16]; ///< Empty when inapplicable.
 } bench_session;

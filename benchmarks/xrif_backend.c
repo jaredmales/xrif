@@ -34,6 +34,9 @@ static const method codecs[] = { { "lz4", XRIF_COMPRESS_LZ4 },
 #if XRIF_HAVE_ZLIB
                                  { "zlib-adaptive", XRIF_COMPRESS_ZLIB },
 #endif
+#if XRIF_HAVE_ZLIB && XRIF_HAVE_ZSTD
+                                 { "hybrid", XRIF_COMPRESS_HYBRID },
+#endif
                                  { NULL, 0 } };
 
 static const method predictors[] = { { "previous", XRIF_DIFFERENCE_PREVIOUS },
@@ -105,6 +108,15 @@ static bool codec_settings( bench_session *s, int codec )
 {
     switch( codec )
     {
+#if XRIF_HAVE_ZLIB && XRIF_HAVE_ZSTD
+    case XRIF_COMPRESS_HYBRID:
+    {
+        int n =
+            snprintf( s->m_versions, sizeof( s->m_versions ), "zlib-%s+zstd-%s", zlibVersion(), ZSTD_versionString() );
+        s->m_version = s->m_versions;
+        return n > 0 && (size_t)n < sizeof( s->m_versions );
+    }
+#endif
     case XRIF_COMPRESS_LZ4:
     {
         int acceleration = xrif_lz4_acceleration( s->m_id );
@@ -148,6 +160,11 @@ static bool setup( const bench_case *cfg, bench_session *s )
     if( !codec )
     {
         fprintf( stderr, "Unknown or unavailable codec %s (see --list)\n", cfg->m_codec );
+        return false;
+    }
+    if( codec == XRIF_COMPRESS_HYBRID && reorder != XRIF_REORDER_BITPACK )
+    {
+        fprintf( stderr, "Hybrid compression requires --reorder bitpack\n" );
         return false;
     }
     if( !reorder || !difference || ( ( reorder == XRIF_REORDER_NONE ) != ( difference == XRIF_DIFFERENCE_NONE ) ) ||

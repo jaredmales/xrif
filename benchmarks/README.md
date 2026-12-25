@@ -91,6 +91,17 @@ do
 done
 ```
 
+## Hybrid BITPACK compression
+
+Use `--codec hybrid --reorder bitpack` with both zlib and Zstd enabled. This opt-in [XRIF method](../doc/header-format.md#hybrid-bitpack-payload) uses zlib on planes 0 and 4–9, stores planes 1–3 literally and uses Zstd on planes 10–15. A plane that fails to shrink stays literal. Workers can encode and decode independent planes in parallel. The encoder uses this fixed split with all three benchmark predictors.
+
+```sh
+build-bench/benchmarks/xrif_benchmark --input fits --file benchmarks/data/aol0_wfsim.11_20_27.099960459.fits \
+    --codec hybrid --difference pixell --reorder bitpack --workers 4 --warmup 1 --repeat 6
+```
+
+Payload bytes include the 128-byte directory. The CSV `codec_version` field identifies both libraries. The single-codec level and strategy fields are empty. See the [implementation and measurements](../agents/plans/2026-12/2026-12-25-hybrid-bitpack.md).
+
 ## Rice and Blosc2 comparisons
 
 Run the two historical pwfs1 comparisons with the same cube and frame range as XRIF. Check `backends` in `--list` for availability. Both comparisons also accept synthetic inputs without CFITSIO. Blosc2 uses its own Zstd support independently of XRIF's codec selection.
@@ -165,7 +176,7 @@ Use `--help` or `--list` on its own. For a benchmark run, supply each option at 
 | `--height` | `13` | Rows per plane. Positive 32-bit integer. |
 | `--depth` | `1` | Planes per frame. Positive 32-bit integer. |
 | `--frames` | `3` for synthetic, all remaining for FITS | Number of consecutive frames. Positive 32-bit integer. |
-| `--codec` | `lz4` | XRIF only. Choose `lz4`, plus `zlib`, `zlib-adaptive` and `zstd` when enabled. Only `zlib-adaptive` opts into adaptive blocks. |
+| `--codec` | `lz4` | XRIF only. Choose `lz4`, plus `zlib`, `zlib-adaptive` and `zstd` when enabled. `hybrid` requires both libraries and bitpack. Only `zlib-adaptive` opts into adaptive blocks. |
 | `--difference` | `previous` | XRIF only. Use `previous`, `pixell` or `auto` for packed cases or `none` with `--reorder none` for the serial control. |
 | `--reorder` | `bytepack` | XRIF only. Choose `bytepack`, `renibble` or `bitpack` with any packed predictor, or `none` with `--difference none`. |
 | `--workers` | `1` | Positive integer. Multiple workers require OpenMP and a transformed XRIF case. |

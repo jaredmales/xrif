@@ -28,6 +28,7 @@ typedef struct
 /// Measurements from a single verified round trip.
 typedef struct
 {
+    const char *m_difference; ///< Selected predictor label for automatic cases, otherwise NULL.
     size_t   m_payload_bytes;
     uint64_t m_encode_ns, m_decode_ns;
 } bench_sample;
@@ -35,6 +36,7 @@ typedef struct
 /// Backend state and effective settings for the current case.
 typedef struct
 {
+    bool                     m_auto;     ///< Select the XRIF predictor on each encode.
     xrif_t                   m_id;       ///< Owned XRIF handle, or XRIF_NULL_HANDLE before creation.
     char                    *m_pixels;   ///< Writable backend buffer for the original input and decoded output.
     unsigned char           *m_payload;  ///< Owned compressed buffer for the comparison backends.

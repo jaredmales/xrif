@@ -109,29 +109,22 @@ matter of this Agreement.
 xrif_error_t xrif_reorder_bitpack_sint16( xrif_context handle )
 {
     xrif_geometry geometry;
-    xrif_error_t  size_rv = xrif_validate_reorder( handle, &geometry, 2, XRIF_REORDER_BITPACK );
-    if( size_rv != XRIF_NOERROR )
-        return size_rv;
+    xrif_bitpack_layout layout;
+    xrif_error_t        rv = xrif_validate_bitpack( handle, &geometry, &layout );
+    if( rv != XRIF_NOERROR )
+        return rv;
 
 #include "bit_to_position.inc"
 #include "set_bits.inc"
 
-    // FIRST and PREVIOUS0 store the first frame verbatim.
-    const int prefix = handle->m_difference_method == XRIF_DIFFERENCE_FIRST ||
-                       handle->m_difference_method == XRIF_DIFFERENCE_PREVIOUS0;
-    const size_t one_frame = prefix ? geometry.m_frame_bytes : 0;
-    const size_t npix      = geometry.m_total_pixels - ( prefix ? geometry.m_frame_pixels : 0 );
-    const size_t words     = npix / 16 + ( npix % 16 != 0 );
-    const size_t bytes     = handle->m_reordered_buffer_size - one_frame;
-    const size_t stride    = bytes / 16 / sizeof( uint16_t );
-    // A partial last word must not overlap the next plane's first word.
-    if( stride < words )
-        return XRIF_ERROR_INVALID_SIZE;
-
+    const size_t   one_frame = layout.m_prefix;
+    const size_t   npix      = layout.m_pixels;
+    const size_t   stride    = layout.m_stride;
+    const size_t   words     = npix / 16 + ( npix % 16 != 0 );
     const int16_t *raw    = (const int16_t *)( handle->m_raw_buffer + one_frame );
     uint16_t      *packed = (uint16_t *)( handle->m_reordered_buffer + one_frame );
     memcpy( handle->m_reordered_buffer, handle->m_raw_buffer, one_frame );
-    memset( packed, 0, bytes );
+    memset( packed, 0, layout.m_bytes );
 
     // Give each worker complete words across all 16 planes, including the partial final group.
 #ifndef XRIF_NO_OMP
@@ -209,57 +202,34 @@ xrif_error_t xrif_impl_reorder_bitpack( xrif_context handle )
 //  bitpack unreodering
 //--------------------------------------------------------------------
 
-
-/// Perform bitpack unreodering for signed 16 bit ints
-/** 
-  * Checks the raw and reordered byte capacities before accessing either buffer.
-  * 
-  * \returns \ref XRIF_NOERROR on success
-  * \returns \ref XRIF_ERROR_NULLPTR if handle is null.
-  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if either raw_buffer or reorderd_buffer aren't big enough
-  * 
-  * \ingroup xrif_reorder_bitpack
-  */
+/// Perform bitpack unreordering for signed and unsigned 16-bit integers.
+/** Use the same geometry-derived plane stride as the forward transform.
+ * See \ref xrif_transform_buffers for byte capacities.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_NULLPTR if the context is null.
+ * \returns \ref XRIF_ERROR_NOT_SETUP for incomplete geometry or missing buffers.
+ * \returns \ref XRIF_ERROR_INVALID_TYPE for an unknown type or a sample width other than two bytes.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE for inconsistent sizes, overflow or overlapping planes.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE for insufficient raw or reordered capacity.
+ *
+ * \ingroup xrif_reorder_bitpack
+ */
 xrif_error_t xrif_unreorder_bitpack_sint16( xrif_context handle )
 {
     xrif_geometry geometry;
-    xrif_error_t  size_rv = xrif_validate_reorder( handle, &geometry, 2, XRIF_REORDER_BITPACK );
-    if( size_rv != XRIF_NOERROR )
-        return size_rv;
+    xrif_bitpack_layout layout;
+    xrif_error_t        rv = xrif_validate_bitpack( handle, &geometry, &layout );
+    if( rv != XRIF_NOERROR )
+        return rv;
 
-    if( handle == NULL )
-    {
-        XRIF_ERROR_PRINT( "xrif_unreorder_bitpack_sint16", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
-    }
-
-    size_t one_frame, npix;
-
-    if( handle->m_difference_method != XRIF_DIFFERENCE_FIRST &&
-        handle->m_difference_method != XRIF_DIFFERENCE_PREVIOUS0 )
-    {
-        one_frame = 0;
-        npix      = geometry.m_total_pixels;
-    }
-    else //For the deprecated frame-to-frame methods we don't do the first frame.
-    {
-        one_frame = geometry.m_frame_bytes;                                //bytes
-        npix      = ( geometry.m_total_pixels - geometry.m_frame_pixels ); //pixels not bytes
-    }
-
-    for( size_t pix = 0; pix < one_frame; ++pix )
-    {
-        handle->m_raw_buffer[pix] = handle->m_reordered_buffer[pix];
-    }
-
-    int16_t  *m_raw_buffer       = (int16_t *)( handle->m_raw_buffer + one_frame );
-    uint16_t *m_reordered_buffer = (uint16_t *)( handle->m_reordered_buffer + one_frame );
-
+    const size_t one_frame = layout.m_prefix;
+    const size_t npix      = layout.m_pixels;
+    const size_t stride    = layout.m_stride;
+    memcpy( handle->m_raw_buffer, handle->m_reordered_buffer, one_frame );
+    int16_t        *m_raw_buffer       = (int16_t *)( handle->m_raw_buffer + one_frame );
+    const uint16_t *m_reordered_buffer = (const uint16_t *)( handle->m_reordered_buffer + one_frame );
     memset( m_raw_buffer, 0, npix * 2 );
-
-    //size_t stride = npix/16;
-    size_t stride = ( handle->m_reordered_buffer_size - one_frame ) / 16 / 2;
-    //printf("strides: %ld %ld\n", npix/16, stride);
 
 #ifndef XRIF_NO_OMP
     #pragma omp parallel if( handle->m_omp_parallel > 0 )

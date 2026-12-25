@@ -33,6 +33,11 @@ static const method codecs[] = { { "lz4", XRIF_COMPRESS_LZ4 },
 #endif
                                  { NULL, 0 } };
 
+static const method predictors[] = { { "previous", XRIF_DIFFERENCE_PREVIOUS },
+                                     { "pixell", XRIF_DIFFERENCE_PIXELL },
+                                     { "auto", XRIF_DIFFERENCE_PREVIOUS },
+                                     { NULL, 0 } };
+
 static const method reorders[] = { { "none", XRIF_REORDER_NONE },
                                    { "bytepack", XRIF_REORDER_BYTEPACK },
                                    { "renibble", XRIF_REORDER_BYTEPACK_RENIBBLE },
@@ -44,9 +49,10 @@ void bench_list_xrif( void )
     printf( "openmp=%d\ncodecs=", BENCH_OPENMP );
     for( const method *p = codecs; p->m_name; ++p )
         printf( "%s%s", p == codecs ? "" : ",", p->m_name );
-    printf( "\ntransforms=" );
-    for( const method *p = reorders; p->m_name; ++p )
-        printf( "%s/%s", p == reorders ? "none" : ",previous", p->m_name );
+    printf( "\ntransforms=none/none" );
+    for( const method *d = predictors; d->m_name; ++d )
+        for( const method *p = reorders + 1; p->m_name; ++p )
+            printf( ",%s/%s", d->m_name, p->m_name );
     putchar( '\n' );
 }
 
@@ -133,16 +139,18 @@ static bool setup( const bench_case *cfg, bench_session *s )
 {
     int codec      = lookup( codecs, cfg->m_codec );
     int reorder    = lookup( reorders, cfg->m_reorder );
-    int difference = reorder == XRIF_REORDER_NONE ? XRIF_DIFFERENCE_NONE : XRIF_DIFFERENCE_PREVIOUS;
+    int difference =
+        !strcmp( cfg->m_difference, "none" ) ? XRIF_DIFFERENCE_NONE : lookup( predictors, cfg->m_difference );
+    s->m_auto = !strcmp( cfg->m_difference, "auto" );
     if( !codec )
     {
         fprintf( stderr, "Unknown or unavailable codec %s (see --list)\n", cfg->m_codec );
         return false;
     }
-    if( !reorder || strcmp( cfg->m_difference, reorder == XRIF_REORDER_NONE ? "none" : "previous" ) ||
+    if( !reorder || !difference || ( ( reorder == XRIF_REORDER_NONE ) != ( difference == XRIF_DIFFERENCE_NONE ) ) ||
         ( reorder == XRIF_REORDER_NONE && cfg->m_workers != 1 ) )
     {
-        fprintf( stderr, "Use serial none/none or previous with bytepack, renibble or bitpack\n" );
+        fprintf( stderr, "Use serial none/none or previous, pixell or auto with bytepack, renibble or bitpack\n" );
         return false;
     }
 
@@ -205,8 +213,21 @@ static bool roundtrip( bench_session *s, bench_sample *sample )
 {
     xrif_t id = s->m_id;
     if( !success( "select compression", xrif_set_compress_direction( id, XRIF_DIRECTION_COMPRESS ) ) ||
-        !measure( id, "xrif_encode", xrif_encode, &sample->m_encode_ns ) )
+        !measure( id,
+                  s->m_auto ? "xrif_encode_auto" : "xrif_encode",
+                  s->m_auto ? xrif_encode_auto : xrif_encode,
+                  &sample->m_encode_ns ) )
         return false;
+    if( s->m_auto )
+    {
+        int selected = xrif_difference_method( id );
+        if( selected != XRIF_DIFFERENCE_PREVIOUS && selected != XRIF_DIFFERENCE_PIXELL )
+        {
+            fprintf( stderr, "Invalid predictor selection\n" );
+            return false;
+        }
+        sample->m_difference = selected == XRIF_DIFFERENCE_PIXELL ? "auto-pixell" : "auto-previous";
+    }
     size_t size = xrif_compressed_size( id );
     if( !size || size > xrif_raw_buffer_size( id ) ||
         xrif_compression_ratio( id ) != (double)size / (double)s->m_bytes )

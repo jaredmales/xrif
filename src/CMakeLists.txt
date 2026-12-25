@@ -12,6 +12,7 @@ set(libsrc xrif.c
            xrif_reorder_bytepack.c
            xrif_reorder_bytepack_renibble.c
            xrif_reorder_bitpack.c
+           xrif_bitpack_predict.c
            xrif_compress_lz4.c 
            xrif_compress_lz4hc.c 
            xrif_compress_fastlz.c 

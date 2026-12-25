@@ -268,6 +268,26 @@ xrif_error_t xrif_pack_previous_bytepack( xrif_context handle );
  */
 xrif_error_t xrif_pack_previous_renibble( xrif_context handle );
 
+/// Choose PREVIOUS or PIXELL for validated 16-bit raw data using plane and frame sizes in samples.
+int xrif_choose_predictor( xrif_context handle, size_t plane, size_t frame );
+
+/// Perform combined PREVIOUS or PIXELL differencing and bitpack reordering or their inverse for 16-bit integers.
+/** The caller holds exclusive access to a little-endian INT16 or UINT16 series with PREVIOUS or PIXELL.
+ * Packing reads the original pixels without modifying them. Unpacking reconstructs the raw pixels directly.
+ * See \ref xrif_transform_buffers for byte capacities.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_NULLPTR if the context is null.
+ * \returns \ref XRIF_ERROR_NOT_SETUP for incomplete geometry or missing buffers.
+ * \returns \ref XRIF_ERROR_INVALID_TYPE for an unknown type or a sample width other than two bytes.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE for inconsistent sizes, overflow or overlapping planes.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE for insufficient raw or reordered capacity.
+ *
+ * \ingroup xrif_reorder_bitpack
+ */
+xrif_error_t xrif_bitpack_predict( xrif_context handle, /**< [in/out] Context with disjoint transform buffers. */
+                                   int unpack /**< [in] Nonzero to unpack and reconstruct the original pixels. */ );
+
 /// Private counterparts of the public operations use pointers and never reacquire the registry.
 #define XRIF_ID xrif_context
 #define XRIF_OPERATION( type, name, access, failure, params, args ) type xrif_impl_##name params;

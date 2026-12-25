@@ -108,6 +108,7 @@ XRIF_OPERATION( xrif_error_t,
                 ( context, header_size, header, available ) )
 
 XRIF_UPDATE( encode )
+XRIF_UPDATE( encode_auto )
 XRIF_UPDATE( decode )
 XRIF_UPDATE( difference )
 XRIF_UPDATE( undifference )

@@ -168,6 +168,35 @@ xrif_validate_reorder( xrif_context handle, xrif_geometry *geometry, size_t elem
     return handle->m_reordered_buffer_size < bytes ? XRIF_ERROR_INSUFFICIENT_SIZE : XRIF_NOERROR;
 }
 
+/// Native bitpack layout after excluding any verbatim first frame.
+typedef struct
+{
+    size_t m_prefix; ///< Bytes copied without packing.
+    size_t m_pixels; ///< Samples in each bit plane.
+    size_t m_bytes;  ///< Padded bytes following the prefix.
+    size_t m_stride; ///< Distance between planes in 16-bit words.
+} xrif_bitpack_layout;
+
+/// Validate both buffers and derive disjoint bit planes within the extent used by the codec.
+/** The caller's allocation can be larger than the serialized image. Using that capacity
+ * for the stride would place some high bits beyond the bytes supplied to the compressor.
+ */
+static inline xrif_error_t
+xrif_validate_bitpack( xrif_context handle, xrif_geometry *geometry, xrif_bitpack_layout *layout )
+{
+    xrif_error_t rv = xrif_validate_reorder( handle, geometry, 2, XRIF_REORDER_BITPACK );
+    if( rv != XRIF_NOERROR )
+        return rv;
+    const int prefix = handle->m_difference_method == XRIF_DIFFERENCE_FIRST ||
+                       handle->m_difference_method == XRIF_DIFFERENCE_PREVIOUS0;
+    layout->m_prefix   = prefix ? geometry->m_frame_bytes : 0;
+    layout->m_pixels   = geometry->m_total_pixels - ( prefix ? geometry->m_frame_pixels : 0 );
+    layout->m_bytes    = xrif_reordered_bytes( geometry, handle->m_frames, XRIF_REORDER_BITPACK ) - layout->m_prefix;
+    layout->m_stride   = layout->m_bytes / 16 / sizeof( uint16_t );
+    const size_t words = layout->m_pixels / 16 + ( layout->m_pixels % 16 != 0 );
+    return layout->m_stride < words ? XRIF_ERROR_INVALID_SIZE : XRIF_NOERROR;
+}
+
 /// Validate source/destination storage for a codec using an already checked method bound.
 static inline xrif_error_t
 xrif_validate_codec( xrif_context handle, size_t reordered_bytes, size_t bound, int decoding )

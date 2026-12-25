@@ -226,6 +226,7 @@ START_TEST( registry_readers )
     ck_assert_int_eq( xrif_set_size( id, 1, 1, 1, 1, XRIF_TYPECODE_INT16 ), XRIF_ERROR_BUSY );
     finish( &a, XRIF_NOERROR );
     ck_assert_int_eq( xrif_encode( id ), XRIF_ERROR_BUSY );
+    ck_assert_int_eq( xrif_encode_auto( id ), XRIF_ERROR_BUSY );
     ck_assert_int_eq( xrif_delete( id ), XRIF_ERROR_BUSY );
     finish( &b, XRIF_NOERROR );
     ck_assert_uint_eq( xrif_width( id ), 512 );
@@ -259,6 +260,7 @@ START_TEST( registry_writers )
     ck_assert_int_eq( xrif_reorder_none( id ), XRIF_ERROR_BUSY );
     ck_assert_int_eq( xrif_difference_previous( id ), XRIF_ERROR_BUSY );
     ck_assert_int_eq( xrif_encode( id ), XRIF_ERROR_BUSY );
+    ck_assert_int_eq( xrif_encode_auto( id ), XRIF_ERROR_BUSY );
     ck_assert_int_eq( xrif_decode( id ), XRIF_ERROR_BUSY );
     ck_assert_int_eq( xrif_omp_parallel( id ), XRIF_ERROR_BUSY );
     ck_assert_uint_eq( xrif_width( id ), 0 );

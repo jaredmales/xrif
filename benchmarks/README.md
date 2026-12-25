@@ -59,6 +59,21 @@ The [original camera cases](../agents/plans/2026-12/2026-12-23-benchmark-framewo
 | pwfs2, 120 × 120 × 30,000 | LZ4, Zstd, zlib | Bytepack, renibble and bitpack with one worker | 12 |
 | Science, 1024 × 1024 × 512 | LZ4, zlib | LZ4 renibble with four workers and zlib bitpack with one worker, no controls | 2 |
 
+## Choosing a predictor
+
+Use the same input, codec, reorder method and worker count when comparing spatial and temporal prediction. For example, to reproduce the [predictor comparison](../agents/plans/2026-12/2026-12-25-pixell-auto.md) on PWFS2 with Zstd enabled, run
+
+```sh
+cube=benchmarks/data/aol0_wfsim.11_20_27.099960459.fits
+for method in previous pixell auto
+do
+    build-bench/benchmarks/xrif_benchmark --input fits --file "$cube" --codec zstd \
+        --difference "$method" --reorder bitpack --workers 1 --warmup 1 --repeat 3 > "pwfs2-$method.csv"
+done
+```
+
+`previous` uses spatial prediction on the first frame and temporal prediction thereafter. `pixell` predicts from the left, from above at row starts and from zero at each image origin. `auto` calls `xrif_encode_auto()` on every iteration, including selection in the encode time. It samples up to four frames after the first and estimates how many bit planes vary. The estimate targets bitpack and can miss the smaller payload, especially for other reorder methods or when the scene changes. The CSV `difference` field records `auto-previous` or `auto-pixell` so the selected predictor and the cost of selection remain identifiable. XRIF headers still store the concrete predictor.
+
 ## Rice and Blosc2 comparisons
 
 Run the two historical pwfs1 comparisons with the same cube and frame range as XRIF. Check `backends` in `--list` for availability. Both comparisons also accept synthetic inputs without CFITSIO. Blosc2 uses its own Zstd support independently of XRIF's codec selection.
@@ -119,8 +134,8 @@ Use `--help` or `--list` on its own. For a benchmark run, supply each option at 
 | `--depth` | `1` | Planes per frame. Positive 32-bit integer. |
 | `--frames` | `3` for synthetic, all remaining for FITS | Number of consecutive frames. Positive 32-bit integer. |
 | `--codec` | `lz4` | XRIF only. Choose `lz4`, plus `zlib` and `zstd` when enabled. Uses the library defaults. |
-| `--difference` | `previous` | XRIF only. Use `previous` for packed cases or `none` with `--reorder none` for the serial control. |
-| `--reorder` | `bytepack` | XRIF only. Choose `bytepack`, `renibble` or `bitpack` with `--difference previous`, or `none` with `--difference none`. |
+| `--difference` | `previous` | XRIF only. Use `previous`, `pixell` or `auto` for packed cases or `none` with `--reorder none` for the serial control. |
+| `--reorder` | `bytepack` | XRIF only. Choose `bytepack`, `renibble` or `bitpack` with any packed predictor, or `none` with `--difference none`. |
 | `--workers` | `1` | Positive integer. Multiple workers require OpenMP and a transformed XRIF case. |
 | `--warmup` | `1` | Verified iterations excluded from the CSV. Unsigned 32-bit integer, including zero. |
 | `--repeat` | `5` | Measured iterations reported in the CSV. Positive 32-bit integer. |

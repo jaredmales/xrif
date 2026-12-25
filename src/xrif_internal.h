@@ -101,6 +101,8 @@ typedef struct
                              /**< Is allocated and configured when the compression method is set to zlib.
                          */
 
+    int m_zlib_adaptive; ///< Opt in to adaptive RLE encoding independently of serialized codec settings.
+
     xrif_int_t m_zlib_level; ///< zlib compression level
                              /**< Valid values 0 to 9.  0 is no compression.  1 is fastest, 9 highest compression.
                               * The default level is XRIF_ZLIB_LEVEL_DEFAULT; Z_RLE is the default strategy.
@@ -234,6 +236,13 @@ xrif_error_t xrif_impl_initialize_handle( xrif_context handle );
 #if XRIF_HAVE_ZLIB
 /// Update the bound during exclusive configuration. A missing geometry invalidates it.
 void xrif_refresh_zlib_bound( xrif_context handle, z_stream *fresh_deflater );
+
+/// Compress validated, disjoint buffers with adaptive zlib blocks.
+/** The caller holds exclusive access. Read bytes from the reordered buffer and write at most
+ * capacity bytes. Return the stream length or zero to retry with the ordinary encoder.
+ * Partial output on retry must be discarded. The reordered source is unchanged.
+ */
+size_t xrif_zlib_adaptive_encode( xrif_context handle, size_t bytes, unsigned char *output, size_t capacity );
 #endif
 
 /// Perform previous-frame differencing and bytepack reordering for signed and unsigned 16-bit integers.

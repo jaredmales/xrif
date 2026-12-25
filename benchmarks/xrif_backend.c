@@ -31,6 +31,9 @@ static const method codecs[] = { { "lz4", XRIF_COMPRESS_LZ4 },
 #if XRIF_HAVE_ZSTD
                                  { "zstd", XRIF_COMPRESS_ZSTD },
 #endif
+#if XRIF_HAVE_ZLIB
+                                 { "zlib-adaptive", XRIF_COMPRESS_ZLIB },
+#endif
                                  { NULL, 0 } };
 
 static const method predictors[] = { { "previous", XRIF_DIFFERENCE_PREVIOUS },
@@ -164,6 +167,16 @@ static bool setup( const bench_case *cfg, bench_session *s )
         !success( "xrif_set_omp_parallel", xrif_set_omp_parallel( id, cfg->m_workers > 1 ) ) ||
         !success( "xrif_set_omp_numthreads", xrif_set_omp_numthreads( id, cfg->m_workers ) ) )
         return false;
+
+#if XRIF_HAVE_ZLIB
+    if( codec == XRIF_COMPRESS_ZLIB )
+    {
+        int adaptive = !strcmp( cfg->m_codec, "zlib-adaptive" );
+        if( !success( "xrif_set_zlib_adaptive", xrif_set_zlib_adaptive( id, adaptive ) ) ||
+            xrif_zlib_adaptive( id ) != adaptive )
+            return false;
+    }
+#endif
 
     if( xrif_width( id ) != cfg->m_width || xrif_height( id ) != cfg->m_height || xrif_depth( id ) != cfg->m_depth ||
         xrif_frames( id ) != cfg->m_frames || xrif_type_code( id ) != XRIF_TYPECODE_INT16 ||

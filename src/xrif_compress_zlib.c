@@ -377,6 +377,20 @@ static xrif_error_t xrif_zlib_transfer( xrif_context handle,
     }
 }
 
+/// Compress reordered data with zlib.
+/** The caller holds exclusive access. See \ref xrif_compress_zlib for byte capacities,
+ * adaptive fallback and failure state. The native stream remains owned by the context.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_NULLPTR for a null context.
+ * \returns \ref XRIF_ERROR_INVALIDCONFIG for a missing or incorrectly directed stream.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE for an invalid extent or bound.
+ * \returns \ref XRIF_ERROR_NOT_SETUP for missing buffers.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE for insufficient input or output capacity.
+ * \returns \ref XRIF_ERROR_LIBERR on a zlib stream error.
+ *
+ * \ingroup compress_zlib
+ */
 xrif_error_t xrif_impl_compress_zlib( xrif_context handle )
 {
     if( handle == NULL )
@@ -390,6 +404,15 @@ xrif_error_t xrif_impl_compress_zlib( xrif_context handle )
         return rv;
     char  *buffer = handle->m_compress_on_raw ? handle->m_raw_buffer : handle->m_compressed_buffer;
     size_t produced;
+    if( handle->m_zlib_adaptive )
+    {
+        produced = xrif_zlib_adaptive_encode( handle, bytes, (unsigned char *)buffer, bound );
+        if( produced )
+        {
+            handle->m_compressed_size = produced;
+            return XRIF_NOERROR;
+        }
+    }
     rv = xrif_zlib_transfer( handle, handle->m_reordered_buffer, bytes, buffer, bound, 0, &produced );
     handle->m_compressed_size = rv == XRIF_NOERROR ? produced : 0;
     return rv;

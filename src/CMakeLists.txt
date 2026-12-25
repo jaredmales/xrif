@@ -24,7 +24,7 @@ set(libsrc xrif.c
    )
 
 if(XRIF_HAVE_ZLIB)
-    list(APPEND libsrc xrif_compress_zlib.c)
+    list(APPEND libsrc xrif_compress_zlib.c xrif_zlib_adaptive.c)
 endif()
 if(XRIF_HAVE_ZSTD)
     list(APPEND libsrc xrif_compress_zstd.c)

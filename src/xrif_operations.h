@@ -168,6 +168,8 @@ XRIF_UPDATE( decompress_zstd )
 
 XRIF_UPDATE( setup_zlib )
 XRIF_UPDATE( shutdown_zlib )
+XRIF_SET( set_zlib_adaptive, xrif_int_t, enabled )
+XRIF_GET( int, zlib_adaptive, status )
 XRIF_SET( set_zlib_level, xrif_int_t, zlib_lev )
 XRIF_SET( set_zlib_strategy, xrif_int_t, zlib_strat )
 XRIF_GET( z_stream *, zlib_stream, NULL )

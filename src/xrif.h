@@ -2241,6 +2241,36 @@ xrif_error_t xrif_setup_zlib(xrif_t handle );
   */
 xrif_error_t xrif_shutdown_zlib(xrif_t handle );
 
+/// Enable or disable adaptive block compression for zlib.
+/** Disabled by default. At nonzero levels with Z_RLE, reordered inputs of at least 256 KiB
+ * are sampled in blocks to choose between stored and run-length encoded DEFLATE data.
+ * Parallel compression follows \ref xrif_set_omp_parallel. Other settings and smaller
+ * inputs use ordinary zlib. The preference persists across direction changes and header
+ * reads, is cleared by \ref xrif_reset and is never serialized. No reallocation is required.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID.
+ * \returns \ref XRIF_ERROR_BUSY on conflicting access.
+ * \returns \ref XRIF_ERROR_NOTIMPL when zlib is disabled, without changing the handle.
+ *
+ * \test Verify interoperability in \ref adaptive_zlib_stream.
+ *
+ * \ingroup compress_zlib
+ */
+xrif_error_t xrif_set_zlib_adaptive( xrif_t     handle /**< [in/out] Initialized handle. */,
+                                     xrif_int_t enabled /**< [in] Positive to enable, otherwise disable. */ );
+
+/// Get the adaptive zlib encoding preference.
+/** This reports the configured preference even if the next encode uses ordinary zlib.
+ *
+ * \returns 1 when enabled or 0 when disabled.
+ * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID.
+ * \returns \ref XRIF_ERROR_BUSY on conflicting access.
+ *
+ * \ingroup compress_zlib
+ */
+int xrif_zlib_adaptive( xrif_t handle /**< [in] Initialized handle. */ );
+
 /// Set the zlib compression level for subsequent encodes.
 /** Valid levels are 0 (stored), 1 (fastest) through 9 (highest compression); the default
   * is XRIF_ZLIB_LEVEL_DEFAULT. An active compressor is replaced with a fresh context,
@@ -2323,12 +2353,27 @@ xrif_int_t xrif_zlib_strategy( xrif_t handle /**< [in] the xrif handle*/);
   */
 size_t xrif_min_compressed_size_zlib(xrif_t handle /**< [in] the xrif handle */);
 
-/// Compress using zlib deflate
-/** \todo document
-  *
-  * \ingroup compress_zlib
-  */ 
-xrif_error_t xrif_compress_zlib( xrif_t handle /**< [in/out] the xrif handle */);
+/// Compress reordered data with zlib.
+/** Requires a live compression stream and disjoint source and destination buffers.
+ * Read \ref xrif_min_reordered_size bytes and write at most \ref xrif_min_compressed_size_zlib
+ * bytes to the configured output. Success sets \ref xrif_compressed_size. Adaptive encoding
+ * produces one ordinary zlib stream and retries with the standard encoder if its workspace
+ * or the output bound is insufficient. Validation errors preserve the old size. A stream
+ * error sets the size to zero and may leave partial output. Buffer ownership is unchanged.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID.
+ * \returns \ref XRIF_ERROR_BUSY on conflicting access.
+ * \returns \ref XRIF_ERROR_NOTIMPL when zlib is unavailable.
+ * \returns \ref XRIF_ERROR_INVALIDCONFIG for a missing or incorrectly directed stream.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE for an invalid extent or bound.
+ * \returns \ref XRIF_ERROR_NOT_SETUP for missing buffers.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE for insufficient input or output capacity.
+ * \returns \ref XRIF_ERROR_LIBERR if the zlib operation fails.
+ *
+ * \ingroup compress_zlib
+ */
+xrif_error_t xrif_compress_zlib( xrif_t handle /**< [in/out] Configured handle. */ );
 
 /// Decompress using zlib inflate
 /** See \ref xrif_decoder_buffers for source selection, capacities, and partial output on errors.

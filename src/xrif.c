@@ -311,6 +311,7 @@ xrif_error_t xrif_impl_initialize_handle( xrif_context handle )
 
    //zlib
    handle->m_zlib_stream = NULL;
+   handle->m_zlib_adaptive = 0;
 #if XRIF_HAVE_ZLIB
    handle->m_zlib_bound = (xrif_zlib_bound){ 0 };
 #endif
@@ -918,6 +919,34 @@ xrif_int_t xrif_impl_compress_method( xrif_context handle )
 xrif_int_t xrif_impl_compress_direction( xrif_context handle )
 {
     return handle ? handle->m_compress_direction : XRIF_ERROR_NULLPTR;
+}
+
+/// Set the adaptive zlib encoding preference.
+/** The caller holds exclusive context access. No stream setup or buffer changes are required.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_NULLPTR for a null context.
+ * \returns \ref XRIF_ERROR_NOTIMPL when zlib is disabled, leaving the context unchanged.
+ *
+ * \ingroup compress_zlib
+ */
+xrif_error_t xrif_impl_set_zlib_adaptive( xrif_context handle, xrif_int_t enabled )
+{
+    if( !handle )
+        return XRIF_ERROR_NULLPTR;
+#if XRIF_HAVE_ZLIB
+    handle->m_zlib_adaptive = enabled > 0;
+    return XRIF_NOERROR;
+#else
+    (void)enabled;
+    return XRIF_ERROR_NOTIMPL;
+#endif
+}
+
+/// Get the adaptive zlib encoding preference.
+int xrif_impl_zlib_adaptive( xrif_context handle )
+{
+    return handle ? handle->m_zlib_adaptive : XRIF_ERROR_NULLPTR;
 }
 
 xrif_error_t xrif_impl_set_omp_parallel( xrif_context handle, xrif_int_t enabled )

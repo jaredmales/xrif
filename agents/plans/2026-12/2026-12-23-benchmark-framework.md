@@ -2,7 +2,7 @@
 
 Original review on 2026-12-23 at `ab96ba0` · Updated 2026-12-24 after PR #9 merged into `dev` at `6d7a8a4`
 
-**Milestones 1 through 3 are implemented.** The [optional C11 runner](../../../benchmarks/README.md) runs one synthetic or FITS case per invocation with XRIF, vendored Rice or optional Blosc2. Synthetic XRIF cases work with bundled LZ4 alone. Case sweeps, cross-build comparisons and plots remain separate work.
+**Milestones 1 through 3 are implemented.** The [optional C11 runner](../../../benchmarks/README.md) runs one synthetic or FITS case per invocation with XRIF, vendored Rice or optional Blosc2. Synthetic XRIF cases work with bundled LZ4 alone. The [camera comparisons](../../../benchmarks/README.md#camera-comparison-plots) include optimized Rice. Automated case sweeps and cross-build comparisons remain separate work.
 
 **The parallel correctness prerequisite is complete.** The [packing repair](2026-12-23-parallel-packing.md), [combined encoder](2026-12-24-combined-previous-packing.md) and [decoder improvements](2026-12-24-previous-decode.md) are on `dev`. Use this revision as the new reference. The historical failure counts below explain why the runner must compare every decoded byte, including warm-ups.
 
@@ -70,6 +70,33 @@ On the full pwfs1 cube, all three cases had the same fingerprint `27e36a9049d344
 The historical Blosc2 result of 0.581709 still differs from the reproduced review value. The original library version and settings remain uncertain. A separate probe compared the patched Rice encoder against the original source on 18,432 synthetic inputs of 1 through 1,024 samples and the full pwfs1 cube. Encoded bytes matched and both decoders reconstructed the other encoder's output exactly.
 
 All 23 Release tests passed. Strict C11 serial builds passed the benchmark tests with both comparisons off, Rice alone and Blosc2 alone, each without CFITSIO or optional XRIF codecs. Both comparisons and FITS passed together with ASan, UBSan and leak detection. Coverage includes tiny and partial blocks, expansion, invalid sizes and options, FITS ranges, disabled features and deliberate decode corruption in each backend. Verified pkg-config and fallback discovery, required-mode failure with Blosc2 hidden, a tests-off build and absence of benchmark discovery in the default build.
+
+### PWFS example 1 plot with optimized Rice
+
+The original figure divided timings by a fixed 0.191171 seconds. To compare the new implementation fairly, remeasure all 17 plotted cases and add optimized Rice in one Release build. Preserve the legacy plot and results. The [new Gnuplot file](../../../benchmarks/plots/pwfs1_rice.gp) reads the [six encode times and median for each case](../../../benchmarks/plots/pwfs1_rice.csv) and locates the stock Rice row by name. The full log-scale view and the detail view both use that median as 1×. Fractions use unrounded payload and raw byte counts.
+
+The 2026-12-24 measurements used the full pwfs1 cube, the benchmark framework at `2dfd8d2` and the [Rice experiment](2026-12-24-rice.md) in the working tree. Built both targets from `experiments/rice` with GCC 15.2, C11 Release, OpenMP, LZ4 1.8.3, zlib 1.3.1, Zstd 1.5.7 and Blosc2 2.23.0. Each case had one verified warm-up and six measured iterations. Single-worker runs used logical CPU 2 on the i9-12900HK. The original parallel worker count was unknown. Use four workers on CPUs 2, 4, 6 and 8 for the three parallel bitpack cases. The figure retains the original subset, omitting parallel bytepack and renibble.
+
+The paired experiment verified identical 8,089,500-byte Rice streams. Stock and optimized Rice medians were 51.093 ms and 15.564 ms. The 3.28× speedup is the ratio of those medians. All 108 measured round trips passed with the same input fingerprint and size. Checked the XRIF fractions against the original results, recomputed the medians, and inspected the rendered figure. See the [rebuild commands](../../../benchmarks/README.md#camera-comparison-plots).
+
+### PWFS2 and science comparisons
+
+The historical PWFS2 and science runs cover different subsets of XRIF. For a direct comparison, measure the same 18 cases as the PWFS1 plot on the full 120 × 120 × 30,000 and 1024 × 1024 × 512 cubes. Use the same Release binaries, one warm-up per invocation and six measured iterations per case. Normalize each figure to the median of its own paired stock Rice encodes. Keep the earlier PWFS1 data unchanged.
+
+The [shared layout](../../../benchmarks/plots/rice_comparison.gp) uses per-cube dimensions, input fingerprint and axis limits. It checks the case list, input identity, payload fractions, stock Rice reference and plotted bounds. The PWFS1 PNG rendered identically after moving the common code into this file. Smaller symbols separate nearby PWFS2 Zstd and zlib cases in the detail panel.
+
+XRIF and the paired Rice experiment ran in sequence using CPU 2 for serial cases and CPUs 2, 4, 6 and 8 for parallel bitpack. Single-worker Blosc2 level 9 runs started concurrently on separate physical cores, CPU 10 for PWFS2 and CPU 0 for science. The runs share memory bandwidth and the processor power budget. Use these results for within-cube comparisons and allow for system load when comparing absolute times with earlier runs.
+
+The original sessions ended at 20 minutes. We discarded the incomplete science Blosc2 and zlib bitpack runs and reran both zlib bitpack cases with the original settings. For science Blosc2, we split the measurements into two concurrent batches of three encodes, one on CPU 0 and one on CPU 10, each with a warm-up. Use the median of all six individual times. The laptop was on battery during the final batches. Power state was not logged per trial, so repeat on AC with a fixed power profile for controlled timing comparisons.
+
+The paired experiment verified byte-for-byte identical Rice streams on both cubes. Speedup is the stock median divided by the optimized median.
+
+| Full cube | Stock Rice | Optimized Rice | Speedup | Payload bytes |
+|---|---:|---:|---:|---:|
+| [PWFS2](../../../benchmarks/plots/pwfs2_rice.csv) | 3314.408 ms | 991.760 ms | 3.34× | 404,633,760 |
+| [Science](../../../benchmarks/plots/science_rice.csv) | 3879.470 ms | 1113.547 ms | 3.48× | 550,890,846 |
+
+All 216 measured round trips passed. We checked fingerprints, observed worker counts, payload lengths and codec settings against the runner output. Serial and four-worker bitpack produced equal lengths for every codec on each cube. We recomputed the plotted medians and fractions, checked the PDF tables and inspected both figures. Reversing the CSV rows left each rendering unchanged. The plots rejected missing or duplicate Rice cases, a mismatched input fingerprint and unequal Rice payload lengths.
 
 ### Post-merge reference checks
 

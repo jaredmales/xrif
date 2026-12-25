@@ -77,6 +77,29 @@ Both comparisons use one worker and fixed settings. Omit `--codec`, `--differenc
 | `rice` | `rice_stream` | Vendored CFITSIO 4.8.0 Rice coding with adjacent-pixel differencing and blocks of 32 samples. One stream spans the selection, including its initial pixel, block selectors and final padding bits. |
 | `blosc2` | `blosc2_context` | One reusable encoder and decoder pair. Zstd level 9, byte shuffle, two-byte elements and automatic block size. The payload includes the complete Blosc2 chunk and its header. The CSV reports the Blosc2 version. |
 
+## Camera comparison plots
+
+Each plot uses the same 18 cases as the updated PWFS1 comparison. The three XRIF codecs each have a serial control, three serial packed cases and a four-worker bitpack case. The other three cases are Blosc2, stock Rice and [optimized Rice](../experiments/rice/README.md). This extends the original PWFS2 and science case sets above.
+
+| Full cube | Figure | Measurements | Gnuplot entry point |
+|---|---|---|---|
+| PWFS1 | [PNG](plots/pwfs1_rice.png) | [CSV](plots/pwfs1_rice.csv) | [pwfs1_rice.gp](plots/pwfs1_rice.gp) |
+| PWFS2 | [PNG](plots/pwfs2_rice.png) | [CSV](plots/pwfs2_rice.csv) | [pwfs2_rice.gp](plots/pwfs2_rice.gp) |
+| Science | [PNG](plots/science_rice.png) | [CSV](plots/science_rice.csv) | [science_rice.gp](plots/science_rice.gp) |
+
+Each horizontal coordinate is the median of six encode times divided by the stock Rice median for that cube. The vertical coordinate is payload bytes divided by raw bytes. Lower is better on both axes. The lower panel expands the packed XRIF and Rice results. Its limits vary by cube.
+
+The [measurement notes](../agents/plans/2026-12/2026-12-23-benchmark-framework.md#pwfs2-and-science-comparisons) cover concurrent runs, battery power and the two batches used for science Blosc2.
+
+The [shared Gnuplot layout](plots/rice_comparison.gp) reads the measurements directly. To rebuild the PDFs and PNGs from the repository root with Gnuplot and Poppler, run
+
+```sh
+cd benchmarks/plots
+for plot in pwfs1_rice pwfs2_rice science_rice; do
+    gnuplot "$plot.gp" && pdftoppm -singlefile -scale-to 2400 -png "$plot.pdf" "$plot"
+done
+```
+
 ## Case options
 
 Use `--help` or `--list` on its own. For a benchmark run, supply each option at most once, with its value as a separate argument. Dimensions must fit the host, memory and codec limits.

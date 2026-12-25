@@ -111,24 +111,32 @@ Both comparisons use one worker and fixed settings. Omit `--codec`, `--differenc
 
 ## Camera comparison plots
 
-Each plot shows **24 cases** on a full INT16 camera cube. For each of LZ4, Zstd and zlib, XRIF runs a one-worker control without transforms and PREVIOUS with bytepack, renibble and bitpack at both one and four workers. Blosc2, stock Rice and [optimized Rice](../experiments/rice/README.md) each use one worker.
+### Fixed predictors with Rice as the reference
 
-| Full cube | Figure | Measurements | Gnuplot entry point |
+The PREVIOUS and PIXELL figures use the same full INT16 cubes and the same stock Rice reference. PREVIOUS predicts later frames from the preceding frame. PIXELL predicts within each image, from the left or from above at a row start.
+
+Each Rice comparison shows **30 cases**. LZ4, Zstd, ordinary zlib and adaptive zlib each have a one-worker control without transforms, plus bytepack, renibble and bitpack at one and four workers with the indicated predictor. Stock Rice and [optimized Rice](../experiments/rice/README.md) each use one worker. The header compares four-worker Bitpack with adaptive and ordinary zlib.
+
+| Full cube | PREVIOUS | PIXELL | Gnuplot entry point |
 |---|---|---|---|
-| PWFS1 | [PNG](plots/pwfs1_rice.png) | [CSV](plots/pwfs1_rice.csv) | [pwfs1_rice.gp](plots/pwfs1_rice.gp) |
-| PWFS2 | [PNG](plots/pwfs2_rice.png) | [CSV](plots/pwfs2_rice.csv) | [pwfs2_rice.gp](plots/pwfs2_rice.gp) |
-| Science | [PNG](plots/science_rice.png) | [CSV](plots/science_rice.csv) | [science_rice.gp](plots/science_rice.gp) |
+| PWFS1 | [PNG](plots/pwfs1_rice.png) · [CSV](plots/pwfs1_rice.csv) | [PNG](plots/pwfs1_rice_pixell.png) · [CSV](plots/pwfs1_rice_pixell.csv) | [pwfs1_rice.gp](plots/pwfs1_rice.gp) |
+| PWFS2 | [PNG](plots/pwfs2_rice.png) · [CSV](plots/pwfs2_rice.csv) | [PNG](plots/pwfs2_rice_pixell.png) · [CSV](plots/pwfs2_rice_pixell.csv) | [pwfs2_rice.gp](plots/pwfs2_rice.gp) |
+| Science | [PNG](plots/science_rice.png) · [CSV](plots/science_rice.csv) | [PNG](plots/science_rice_pixell.png) · [CSV](plots/science_rice_pixell.csv) | [science_rice.gp](plots/science_rice.gp) |
+| Adaptive zlib summary | [PNG](plots/zlib_adaptive.png) | [PNG](plots/zlib_adaptive_pixell.png) | [zlib_adaptive.gp](plots/zlib_adaptive.gp) |
 
-The horizontal axis and the two worker columns give median encode time divided by the stock Rice median for that cube. A value of 0.1× means the method took one tenth as long as stock Rice. The vertical axis and Fraction column give payload bytes divided by raw bytes. Lower is better on both axes. Packed XRIF markers are filled for one worker and open for four. Worker pairs share a fraction because their payload sizes agree. The lower panel expands the packed XRIF and Rice cases. Its limits vary by cube.
+The adaptive zlib summaries compare adaptive and ordinary zlib at matching worker counts. The speedup is ordinary encode time divided by adaptive encode time, so values above 1× are faster. The table gives four-worker times and the percentage change in payload bytes relative to ordinary zlib.
 
-Each CSV row gives a case, input fingerprint and byte counts, followed by the encode median and six individual encode times, then the decode median and six individual decode times. All times are in nanoseconds. The two Rice streams are compared byte for byte. The [AC measurement notes](../agents/plans/2026-12/2026-12-25-ac-camera-benchmarks.md) describe the build, worker affinity, run order and verification.
+In the fixed-predictor Rice comparisons, the horizontal axis and the two worker columns give median encode time divided by the stock Rice median for that cube. A value of 0.1× means the method took one tenth as long as stock Rice. The vertical axis and Fraction column give payload bytes divided by raw bytes. Lower is better on both axes. Packed XRIF markers are filled for one worker and open for four. Worker pairs share a fraction because their payload sizes agree. The lower panel expands the packed XRIF and Rice cases. Its limits vary by cube.
+
+Each CSV row gives a case, input fingerprint and byte counts, followed by the encode median and six individual encode times, then the decode median and six individual decode times. All times are in nanoseconds. The [adaptive measurements](../agents/plans/2026-12/2026-12-25-adaptive-camera-plots.md) extend the [earlier AC suite](../agents/plans/2026-12/2026-12-25-ac-camera-benchmarks.md). The two Rice encoders produced identical streams. The [PIXELL measurements](../agents/plans/2026-12/2026-12-25-pixell-camera-plots.md) rerun every packed case with `--difference pixell` and reuse the four no-transform controls and both Rice references per cube. Both sets omit Blosc2.
 
 The [shared Gnuplot layout](plots/rice_comparison.gp) reads the measurements directly. To rebuild the PDFs and PNGs from the repository root with Gnuplot and Poppler, run
 
 ```sh
 cd benchmarks/plots
-for plot in pwfs1_rice pwfs2_rice science_rice; do
+for plot in pwfs1_rice pwfs2_rice science_rice zlib_adaptive; do
     gnuplot "$plot.gp" && pdftoppm -singlefile -scale-to 2400 -png "$plot.pdf" "$plot"
+    gnuplot -e 'pixell=1' "$plot.gp" && pdftoppm -singlefile -scale-to 2400 -png "$plot"_pixell.pdf "$plot"_pixell
 done
 ```
 

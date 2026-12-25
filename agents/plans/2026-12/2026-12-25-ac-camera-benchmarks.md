@@ -1,5 +1,7 @@
 # Camera benchmarks on AC power
 
+The original 24-case CSVs and plots, including Blosc2, are available at Git revision `ea9bf35`. The [adaptive zlib comparison](2026-12-25-adaptive-camera-plots.md) retains these Rice and XRIF measurements and replaces Blosc2 in the current figures.
+
 ## Purpose
 
 The earlier figures included runs on battery and concurrent jobs. They also predated the fused PREVIOUS bitpack encoder and decoder. Measure the complete matrix on AC with a consistent worker policy, preserve the full source cubes and keep stock Rice as the reference. Replace the three current camera comparisons and leave the historical standalone benchmark files intact.

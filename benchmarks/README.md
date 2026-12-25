@@ -140,6 +140,13 @@ for plot in pwfs1_rice pwfs2_rice science_rice zlib_adaptive; do
 done
 ```
 
+The [PWFS2 bit-plane comparison](plots/pwfs2_bitplanes_pixell.png) shows the size of each PIXELL + BITPACK plane compressed independently with all four codecs. The [CSV](plots/pwfs2_bitplanes_pixell.csv) gives exact byte counts. The [experiment notes](../agents/plans/2026-12/2026-12-25-pwfs2-bitplanes.md) explain padding and the difference from whole-buffer compression. Rebuild from `benchmarks/plots` with
+
+```sh
+gnuplot pwfs2_bitplanes_pixell.gp
+pdftoppm -singlefile -scale-to 2400 -png pwfs2_bitplanes_pixell.pdf pwfs2_bitplanes_pixell
+```
+
 ## Case options
 
 Use `--help` or `--list` on its own. For a benchmark run, supply each option at most once, with its value as a separate argument. Dimensions must fit the host, memory and codec limits.

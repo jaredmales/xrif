@@ -6,8 +6,8 @@ height = 120
 frames = 30000
 fingerprint = "1fc329b160fbbe15"
 overview_min = 0.43
-detail_left = 0.086
-detail_right = 2.15
+detail_left = 0.070
+detail_right = 1.60
 detail_min = 0.445
 detail_max = 0.57
 load "rice_comparison.gp"

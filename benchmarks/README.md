@@ -94,7 +94,7 @@ Both comparisons use one worker and fixed settings. Omit `--codec`, `--differenc
 
 ## Camera comparison plots
 
-Each plot uses the same 18 cases as the updated PWFS1 comparison. The three XRIF codecs each have a serial control, three serial packed cases and a four-worker bitpack case. The other three cases are Blosc2, stock Rice and [optimized Rice](../experiments/rice/README.md). This extends the original PWFS2 and science case sets above.
+Each plot shows **24 cases** on a full INT16 camera cube. For each of LZ4, Zstd and zlib, XRIF runs a one-worker control without transforms and PREVIOUS with bytepack, renibble and bitpack at both one and four workers. Blosc2, stock Rice and [optimized Rice](../experiments/rice/README.md) each use one worker.
 
 | Full cube | Figure | Measurements | Gnuplot entry point |
 |---|---|---|---|
@@ -102,9 +102,9 @@ Each plot uses the same 18 cases as the updated PWFS1 comparison. The three XRIF
 | PWFS2 | [PNG](plots/pwfs2_rice.png) | [CSV](plots/pwfs2_rice.csv) | [pwfs2_rice.gp](plots/pwfs2_rice.gp) |
 | Science | [PNG](plots/science_rice.png) | [CSV](plots/science_rice.csv) | [science_rice.gp](plots/science_rice.gp) |
 
-Each horizontal coordinate is the median of six encode times divided by the stock Rice median for that cube. The vertical coordinate is payload bytes divided by raw bytes. Lower is better on both axes. The lower panel expands the packed XRIF and Rice results. Its limits vary by cube.
+The horizontal axis and the two worker columns give median encode time divided by the stock Rice median for that cube. A value of 0.1× means the method took one tenth as long as stock Rice. The vertical axis and Fraction column give payload bytes divided by raw bytes. Lower is better on both axes. Packed XRIF markers are filled for one worker and open for four. Worker pairs share a fraction because their payload sizes agree. The lower panel expands the packed XRIF and Rice cases. Its limits vary by cube.
 
-The [measurement notes](../agents/plans/2026-12/2026-12-23-benchmark-framework.md#pwfs2-and-science-comparisons) cover concurrent runs, battery power and the two batches used for science Blosc2.
+Each CSV row gives a case, input fingerprint and byte counts, followed by the encode median and six individual encode times, then the decode median and six individual decode times. All times are in nanoseconds. The two Rice streams are compared byte for byte. The [AC measurement notes](../agents/plans/2026-12/2026-12-25-ac-camera-benchmarks.md) describe the build, worker affinity, run order and verification.
 
 The [shared Gnuplot layout](plots/rice_comparison.gp) reads the measurements directly. To rebuild the PDFs and PNGs from the repository root with Gnuplot and Poppler, run
 

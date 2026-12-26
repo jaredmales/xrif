@@ -18,3 +18,10 @@ target_compile_features(xrif_benchmark_test PRIVATE c_std_11)
 target_link_libraries(xrif_benchmark_test PRIVATE xrif_benchmark_common)
 add_test(NAME benchmark_verification COMMAND xrif_benchmark_test)
 set_tests_properties(benchmark_cli benchmark_verification PROPERTIES TIMEOUT 60)
+
+find_package(Python3 3.9 QUIET COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME benchmark_sweep COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/test_sweep.py" "$<TARGET_FILE:xrif_benchmark>")
+    set_tests_properties(benchmark_sweep PROPERTIES TIMEOUT 60)
+endif()

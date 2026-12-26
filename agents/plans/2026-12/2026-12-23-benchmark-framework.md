@@ -1,8 +1,8 @@
 # A common benchmark runner for XRIF
 
-Original review on 2026-12-23 at `ab96ba0` · Updated 2026-12-24 after PR #9 merged into `dev` at `6d7a8a4`
+Original review on 2026-12-23 at `ab96ba0` · Updated 2026-12-25 after the automation and portability follow-up
 
-**Milestones 1 through 3 are implemented.** The [optional C11 runner](../../../benchmarks/README.md) runs one synthetic or FITS case per invocation with XRIF, vendored Rice or optional Blosc2. Synthetic XRIF cases work with bundled LZ4 alone. The [camera comparisons](../../../benchmarks/README.md#camera-comparison-plots) include optimized Rice. Automated case sweeps and cross-build comparisons remain separate work.
+**Milestones 1 through 3 are implemented.** The [optional C11 runner](../../../benchmarks/README.md) runs one synthetic or FITS case per invocation with XRIF, vendored Rice or optional Blosc2. Synthetic XRIF cases work with bundled LZ4 alone. The [camera comparisons](../../../benchmarks/README.md#camera-comparison-plots) compare stock Rice with XRIF method 150. [Automation and validation](2026-12-25-benchmark-automation.md) cover sweeps, paired builds, plot generation, persistent handles, LZ4HC, FastLZ, portability and both historical size discrepancies.
 
 **The parallel correctness prerequisite is complete.** The [packing repair](2026-12-23-parallel-packing.md), [combined encoder](2026-12-24-combined-previous-packing.md) and [decoder improvements](2026-12-24-previous-decode.md) are on `dev`. Use this revision as the new reference. The historical failure counts below explain why the runner must compare every decoded byte, including warm-ups.
 
@@ -15,7 +15,7 @@ The runner uses explicit source lists, excludes the legacy programs and reads lo
 | 1. Synthetic XRIF runner | Opt-in CMake target, one-case CLI, deterministic INT16 input, public XRIF adapter, monotonic timing, byte verification, CSV and CTest coverage. Include bundled LZ4 and expose zlib and Zstd when enabled in XRIF. | A clean build with tests, OpenMP and optional codecs disabled can run the LZ4 control and all three packing methods. A parallel build reproduces the same inputs and validates worker counts. |
 | 2. Camera inputs | Add optional CFITSIO loading, explicit frame ranges and the historical XRIF cases below. Reuse the same adapter, timers and output. | Reproduce the 21 pwfs1 cases, 12 pwfs2 cases and two science cases. Check exact reconstruction, input identity, effective settings and payload lengths. |
 | 3. External comparisons | Add independently selectable Rice and Blosc2 adapters. Document backend-specific settings and byte accounting. | Both adapters pass the same verification loop. Disabling either comparison leaves other cases usable. |
-| Later automation | Drive the CLI from scripts for sweeps, paired revision comparisons and plots. | Consume the stable schema and reject failed or incompatible runs. No automation in the first three milestones. |
+| 4. Automation | Drive the CLI from scripts for sweeps, paired revision comparisons and plots. | Consume the stable schema and reject failed or incompatible runs. Implemented separately from the C runner. |
 
 ### First milestone decisions
 
@@ -31,7 +31,7 @@ The root option adds `benchmarks/` independently of library test discovery. The 
 - Configured a fresh default build and confirmed no benchmark targets or discovery. The minimal Release build ran with tests, OpenMP and optional codecs disabled and one handle. With testing enabled but Check and Subunit discovery disabled, both benchmark tests passed in a strict C11 serial build. A separate source tree without Git metadata, legacy files or camera data built and ran the documented examples. The install step excluded the runner.
 - With OpenMP, zlib and Zstd, all 23 Release CTest entries passed. Both benchmark tests also passed ASan, UBSan and leak detection with one handle. The verification test corrupts a byte during the warm-up and each of two measured samples in separate runs. Every corrupted run failed without publishing rows, and a subsequent valid run succeeded. Checked malformed cases, overflows, worker mismatch, small overlapping bit planes and write failure via `/dev/full`.
 - An independent CSV check covered 84 cases, each with one warm-up and two measured samples. For each input it ran three codecs with serial controls and all three transforms at one and four workers. Inputs were 17 × 13 ramp cubes with two and three frames, a 120 × 120 × 512 ramp and 120 × 120 × 32 noise. All 168 rows had the 32 planned columns, positive byte counts and times, and consistent input fingerprints. Payload sizes matched across repetitions and worker counts. The small LZ4 sizes matched the reference table below.
-- Validation was on little-endian Linux with GCC 15.2. Native Windows timing and big-endian execution remain untested. Synthetic workloads are useful for reproducibility, not camera performance estimates.
+- Validation was on little-endian Linux with GCC 15.2. Subsequent checks covered Wine and emulated big-endian s390x. Native Windows timing is still untested. Synthetic workloads are useful for reproducibility, not camera performance estimates.
 
 ### Milestone 2 implementation and verification
 
@@ -47,7 +47,7 @@ On little-endian Linux with GCC 15.2, CFITSIO 4.6.3, OpenMP, zlib and Zstd, all 
 | pwfs2 | `1fc329b160fbbe15` | 12 | One measured |
 | science | `ac1af64fe7399434` | 2 | One measured |
 
-All nine pwfs1 serial/four-worker pairs had equal payload lengths. The pwfs2 previous/bitpack/Zstd case again produced 442,178,854 bytes, consistent with the review below. The older rounded ratio discrepancy remains unexplained. These checks establish correctness and byte counts only.
+All nine pwfs1 serial/four-worker pairs had equal payload lengths. The pwfs2 previous/bitpack/Zstd case again produced 442,178,854 bytes, consistent with the review below. The [Zstd version comparison](2026-12-25-benchmark-automation.md#historical-ratios) reproduced the older rounded ratio. These checks establish correctness and byte counts only.
 
 All 23 Release CTest entries passed. Strict C11 serial builds with one handle passed both benchmark tests with CFITSIO disabled and with the fallback CFITSIO discovery path under ASan, UBSan and leak detection. Generated fixtures cover signed extremes, unsigned scaling, selected and excluded nulls and overflows, invalid geometry and scaling, truncated reads, incompatible options and frame bounds. Verified automatic discovery with testing off, automatic omission and required-mode failure with CFITSIO hidden, and no benchmark discovery in the default build.
 
@@ -67,11 +67,13 @@ On the full pwfs1 cube, all three cases had the same fingerprint `27e36a9049d344
 | Vendored Rice 4.8.0 | 8,089,500 | 0.548604 | `rice_stream` |
 | Blosc2 2.23.0 shuffle/Zstd | 8,576,657 | 0.581642 | `blosc2_context` |
 
-The historical Blosc2 result of 0.581709 still differs from the reproduced review value. The original library version and settings remain uncertain. A separate probe compared the patched Rice encoder against the original source on 18,432 synthetic inputs of 1 through 1,024 samples and the full pwfs1 cube. Encoded bytes matched and both decoders reconstructed the other encoder's output exactly.
+The historical Blosc2 result of 0.581709 still differs from the reproduced review value. The [follow-up](2026-12-25-benchmark-automation.md#historical-ratios) reproduced both results by changing Zstd versions. A separate probe compared the patched Rice encoder against the original source on 18,432 synthetic inputs of 1 through 1,024 samples and the full pwfs1 cube. Encoded bytes matched and both decoders reconstructed the other encoder's output exactly.
 
 All 23 Release tests passed. Strict C11 serial builds passed the benchmark tests with both comparisons off, Rice alone and Blosc2 alone, each without CFITSIO or optional XRIF codecs. Both comparisons and FITS passed together with ASan, UBSan and leak detection. Coverage includes tiny and partial blocks, expansion, invalid sizes and options, FITS ranges, disabled features and deliberate decode corruption in each backend. Verified pkg-config and fallback discovery, required-mode failure with Blosc2 hidden, a tests-off build and absence of benchmark discovery in the default build.
 
-### PWFS example 1 plot with optimized Rice
+### Historical PWFS example 1 plot with optimized Rice
+
+The following plot notes describe the original runs. The [current figures](2026-12-25-benchmark-automation.md#camera-run) use a shared Rice table and the integrated XRIF codec.
 
 The original figure divided timings by a fixed 0.191171 seconds. To compare the new implementation fairly, remeasure all 17 plotted cases and add optimized Rice in one Release build. Preserve the legacy plot and results. The [new Gnuplot file](../../../benchmarks/plots/pwfs1_rice.gp) reads the [six encode times and median for each case](../../../benchmarks/plots/pwfs1_rice.csv) and locates the stock Rice row by name. The full log-scale view and the detail view both use that median as 1×. Fractions use unrounded payload and raw byte counts.
 
@@ -169,7 +171,7 @@ In the original `src/xrif_reorder_bitpack.c` the parallel pixel loop added into 
 
 **Update after the review.** The [parallel packing fix](2026-12-23-parallel-packing.md) assigns complete groups to workers. The repaired runs matched the old serial payloads on pwfs1. Include both parallel methods on builds with the fix and continue verifying every iteration. Report an invalid bitpack layout as a failed case. Older builds with the races should remain diagnostic only.
 
-## Implementation design and remaining work
+## Original implementation design
 
 ### 1. Opt-in build
 
@@ -183,7 +185,7 @@ endif()
 ```
 
 - The benchmark CMake file lists the runner sources explicitly. The executable and verification test privately link a common C11 target that brings in `xrif::xrif-shared`. Use `<xrif.h>` and the target's generated configuration. Keep the existing CMake 3.12 baseline, C-only project and install/export rules. No benchmark code or dependencies in the library, no automatic runs or data downloads.
-- Use `XRIF_HAVE_ZLIB`, `XRIF_HAVE_ZSTD` and the existing OpenMP configuration. Never infer availability from a declared symbol or parallel flag. Start with LZ4 and the two enabled external XRIF codecs. Add LZ4HC and FastLZ later through the same case table.
+- Use `XRIF_HAVE_ZLIB`, `XRIF_HAVE_ZSTD` and the existing OpenMP configuration. Never infer availability from a declared symbol or parallel flag. Start with LZ4 and the two enabled external XRIF codecs. LZ4HC and FastLZ now use the same case table.
 - Discover CFITSIO and Blosc2 independently and quietly using imported targets, with pkg-config where available. Build the vendored Rice source as a separate translation unit. Both comparisons can use generated data without CFITSIO. Report capabilities at configure time and from `--list`. Fail an explicit unavailable request without substituting another case.
 - Add targeted ignore entries for local data, objects, old executables, results and generated plots. Track the new sources and instructions explicitly. Preserve the existing untracked work. Do not glob sources or require mxlib, Eigen, C++, Python or plotting tools.
 

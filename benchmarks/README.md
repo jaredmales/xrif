@@ -39,6 +39,64 @@ build-bench/benchmarks/xrif_benchmark --pattern noise-v1 --difference none --reo
 
 This control still includes XRIF's public API and buffer copies.
 
+## Automated sweeps
+
+[Run a matrix](sweep.py) with Python 3.9 or newer and the standard library. Run from the repository root. Each command creates a new output directory. A failed case stops the sweep without publishing partial results.
+
+```sh
+runner=build-bench/benchmarks/xrif_benchmark
+python3 benchmarks/sweep.py --runner "$runner" --out benchmarks/results/smoke
+python3 benchmarks/sweep.py --runner "$runner" --against build-base/benchmarks/xrif_benchmark \
+    --matrix cases.json --out benchmarks/results/paired
+OMP_WAIT_POLICY=PASSIVE python3 benchmarks/sweep.py --runner "$runner" --suite auto \
+    --cpus 2,4,6,8 --require-ac --out benchmarks/results/auto
+python3 benchmarks/plot.py --run benchmarks/results/auto --out benchmarks/results/auto-plots
+python3 benchmarks/plot.py --out benchmarks/results/stored-plots
+```
+
+| Suite | Cases per build | Inputs and methods |
+|---|---:|---|
+| `smoke` (default) | 20 | Two small synthetic patterns, three packing methods with LZ4, LZ4HC and FastLZ, plus XRIF Rice. Serial only. |
+| `rice` | 9 | Three full camera cubes, one-worker stock Rice and one- and four-worker XRIF Rice. |
+| `auto` | 33 | Rice suite plus automatic BITPACK with LZ4, Zstd, adaptive zlib and hybrid at both worker counts. |
+| `cameras` | 189 | Auto suite plus PREVIOUS and PIXELL with three packing methods, four codecs and both worker counts, and four shared serial controls per cube. |
+
+Camera suites use the [three local files](../agents/plans/2026-12/2026-12-25-bitpack-auto-benchmarks.md#method) in `benchmarks/data`. Use `--data DIR` to change the directory. They require CFITSIO, stock Rice and OpenMP. The auto and cameras suites also require zlib and Zstd. Check availability with `"$runner" --list`. No suite downloads data.
+
+For a custom matrix, save a file such as `cases.json`. Each input runs every case group. Within a group, the script takes every combination of values. Unspecified fields follow the runner defaults. Input fields use the CLI option names without leading dashes. A `file` selects FITS, with paths relative to the current directory. Specify comparison backends in their own groups with just `backend` and optionally `workers` set to 1.
+
+```json
+{
+  "inputs": {"noise": {"pattern": "noise-v1", "width": 120, "height": 120, "frames": 10}},
+  "cases": [
+    {"codec": ["lz4", "zstd"], "difference": "auto", "reorder": "bitpack", "workers": [1, 4]},
+    {"codec": "rice", "workers": [1, 4]},
+    {"backend": "rice"}
+  ]
+}
+```
+
+Add `"handles": ["single", "persistent"]` to an XRIF group to measure both modes. The default uses a single handle. Persistent mode requires at least two handle slots. One encoder and one decoder retain their own codec state. They use the same pixel and scratch buffers sequentially. The runner passes the compressed length and selected predictor to the decoder outside the timers.
+
+| Option | Behavior |
+|---|---|
+| `--against PATH` | Compare the runner with a separately built baseline. Alternate which build runs first on successive cases. Both must support the requested cases and CSV v1. |
+| `--cpus LIST` | On Linux, pin a case with N workers to the first N CPUs in this ordered list with `taskset`, explicit OpenMP places and close binding. Choose available CPUs on your host. |
+| `--require-ac` | Require a Linux mains supply reporting online. The script samples power and platform profile around cases and every three seconds during long runs. A detected change stops the sweep. |
+| `--warmup N` | Verified warm-ups per case, default 1. |
+| `--repeat N` | Measured round trips per case, default 6. |
+
+The script checks settings, input identity, effective worker counts, iteration numbers, positive durations and verification. Worker counts and handle modes for a given build and method must agree on predictor and payload size. Paired builds must agree on input, settings, timing mode and reported codec version. Compare like build configurations and inspect the runtime libraries, especially Zstd with Blosc2.
+
+| Output | Contents |
+|---|---|
+| `samples.csv` | Every CSV v1 row with dataset, case number and build label prepended. |
+| `summary.csv` | Payload fraction, median nanoseconds, inclusive interquartile range and raw MiB/s at the median for encode, decode and paired round trip. One sample has zero reported spread. |
+| `comparison.csv` | With `--against`, candidate median time divided by baseline median time and percentage change in bytes relative to baseline. |
+| `run.json` | Matrix, commands, timestamps, platform, CPU, affinity, power, OpenMP environment, capabilities and binary hashes. Includes Linux shared library paths and hashes when available through `ldd`, plus compiler and CMake metadata when available beside the binary. Configure with `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` for exact compilation commands on supported generators. |
+
+[Render figures](plot.py) with Gnuplot, Poppler's `pdftoppm` and the Lato and DejaVu Sans fonts. Without `--run`, the script uses the checked-in CSVs. With `--run`, it accepts the complete little-endian camera presets at one warm-up and six repeats, checks the raw samples and recomputes medians. Use `--build baseline` for the other build of a pair. The rice suite produces only `rice.csv`. The auto suite adds three figures. The cameras suite also generates the six fixed-predictor and two adaptive zlib figures. The separate plane experiment is available only from the checked-in data. Review axis limits if Gnuplot flags a point outside a figure.
+
 ## Camera inputs
 
 Check that `--list` shows `inputs=synthetic,fits`. Supply a local FITS path explicitly. For example, to run the full pwfs1 cube and then just frames 32 through 95, use
@@ -241,4 +299,4 @@ Compute the payload fraction as `payload_bytes / raw_bytes`. Lower is smaller an
 
 ## Verification
 
-Configure with both `XRIF_BUILD_BENCHMARKS=ON` and `BUILD_TESTING=ON`, build all targets, then run `ctest -R '^benchmark_' --output-on-failure` from the build directory. These tests need neither Check nor Subunit. They check CLI failures, deterministic input fingerprints, CSV rows, available codecs, worker handling, deliberate reconstruction failures and cleanup. With CFITSIO enabled, the tests generate small FITS files to check frame ranges, scaling, nulls, overflow and truncated data. There are no performance thresholds.
+Configure with both `XRIF_BUILD_BENCHMARKS=ON` and `BUILD_TESTING=ON`, build all targets, then run `ctest -R '^benchmark_' --output-on-failure` from the build directory. These tests need neither Check nor Subunit. They check CLI failures, deterministic input fingerprints, CSV rows, available codecs, worker handling, deliberate reconstruction failures and cleanup. With CFITSIO enabled, the tests generate small FITS files to check frame ranges, scaling, nulls, overflow and truncated data. When Python 3.9 or newer is available, CTest also checks matrix expansion, statistics, invalid data and paired comparisons. There are no performance thresholds.

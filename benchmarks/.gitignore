@@ -9,3 +9,4 @@
 /xrif_benchmark_zlib
 /xrif_benchmark_zstd
 /xrif_benchmark_zstd_mt
+__pycache__/

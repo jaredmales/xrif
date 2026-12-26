@@ -109,7 +109,7 @@ static bool report( FILE                *out,
         write_text( out, BENCH_BUILD_TYPE );
         fputc( ',', out );
         write_text( out, session->m_version );
-        fprintf( out, ",%s,", adapter->m_timing_mode );
+        fprintf( out, ",%s,", cfg->m_persistent ? "persistent_handles" : adapter->m_timing_mode );
         if( cfg->m_file )
             fputs( "fits,,,", out );
         else

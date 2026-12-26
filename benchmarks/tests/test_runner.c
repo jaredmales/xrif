@@ -19,9 +19,10 @@ static bool corrupt( bench_session *session, bench_sample *sample )
 }
 
 /// Reject failed warm-ups and late decode mismatches without publishing earlier samples.
-static bool check_verification( void )
+static bool check_verification( bool persistent )
 {
-    const bench_case cfg    = { .m_codec      = backend->m_codec,
+    const bench_case cfg    = { .m_persistent = persistent,
+                                .m_codec      = backend->m_codec,
                                 .m_difference = backend->m_difference,
                                 .m_reorder    = backend->m_reorder,
                                 .m_pattern    = "ramp-v1",
@@ -63,7 +64,9 @@ int main( void )
     for( size_t i = 0; bench_backends[i]; ++i )
     {
         backend = bench_backends[i];
-        if( !check_verification() )
+        if( !check_verification( false ) )
+            return EXIT_FAILURE;
+        if( XRIF_MAX_HANDLES > 1 && backend == &bench_xrif && !check_verification( true ) )
             return EXIT_FAILURE;
     }
     return EXIT_SUCCESS;

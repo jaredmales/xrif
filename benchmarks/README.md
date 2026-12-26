@@ -123,11 +123,12 @@ build-bench/benchmarks/xrif_benchmark --backend rice --input fits --file "$cube"
 build-bench/benchmarks/xrif_benchmark --backend blosc2 --input fits --file "$cube"
 ```
 
-Both comparisons use one worker and fixed settings. Omit `--codec`, `--difference` and `--reorder`. A disabled backend or an incompatible option fails the case.
+Both comparisons use one worker and fixed settings. Omit `--codec`, `--difference`, `--reorder` and `--handles`. A disabled backend or an incompatible option fails the case.
 
 | Backend | Timing mode | Settings and payload accounting |
 |---|---|---|
 | `xrif` | `single_handle_switch` | One handle switches direction between public calls. The payload excludes the XRIF header and uses the raw buffer for compressed output. |
+| `xrif` | `persistent_handles` | Separate encoder and decoder handles keep their direction and share storage. Payload accounting is identical to single-handle mode. |
 | `rice` | `rice_stream` | Vendored CFITSIO 4.8.0 Rice coding with adjacent-pixel differencing and blocks of 32 samples. One stream spans the selection, including its initial pixel, block selectors and final padding bits. |
 | `blosc2` | `blosc2_context` | One reusable encoder and decoder pair. Zstd level 9, byte shuffle, two-byte elements and automatic block size. The payload includes the complete Blosc2 chunk and its header. The CSV reports the Blosc2 version. |
 
@@ -211,9 +212,10 @@ Use `--help` or `--list` on its own. For a benchmark run, supply each option at 
 | `--height` | `13` | Rows per plane. Positive 32-bit integer. |
 | `--depth` | `1` | Planes per frame. Positive 32-bit integer. |
 | `--frames` | `3` for synthetic, all remaining for FITS | Number of consecutive frames. Positive 32-bit integer. |
-| `--codec` | `lz4` | XRIF only. Choose `lz4` or `rice`, plus `zlib`, `zlib-adaptive` and `zstd` when enabled. `hybrid` requires both libraries and bitpack. Only `zlib-adaptive` opts into adaptive blocks. |
+| `--codec` | `lz4` | XRIF only. Choose `lz4` (acceleration 1), `lz4hc` (level 9), `fastlz` (level 1) or `rice`, plus `zlib`, `zlib-adaptive` and `zstd` when enabled. `hybrid` requires both libraries and bitpack. Only `zlib-adaptive` opts into adaptive blocks. |
 | `--difference` | `previous` | XRIF only. Use `previous`, `pixell` or `auto` for packed cases or `none` with `--reorder none` for the serial control or Rice. Rice defaults to `none`. |
 | `--reorder` | `bytepack` | XRIF only. Choose `bytepack`, `renibble` or `bitpack` with any packed predictor, or `none` with `--difference none`. Rice defaults to `none`. |
+| `--handles` | `single` | XRIF only. Choose `single` for direction switching or `persistent` for a fixed encoder and decoder pair. |
 | `--workers` | `1` | Positive integer. Multiple workers require OpenMP and either XRIF Rice or a transformed XRIF case. |
 | `--warmup` | `1` | Verified iterations excluded from the CSV. Unsigned 32-bit integer, including zero. |
 | `--repeat` | `5` | Measured iterations reported in the CSV. Positive 32-bit integer. |

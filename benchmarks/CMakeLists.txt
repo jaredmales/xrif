@@ -107,7 +107,7 @@ target_compile_definitions(xrif_benchmark_common PUBLIC
 add_executable(xrif_benchmark main.c)
 target_compile_features(xrif_benchmark PRIVATE c_std_11)
 target_link_libraries(xrif_benchmark PRIVATE xrif_benchmark_common)
-message(STATUS "XRIF benchmark: synthetic INT16, FITS=${benchmark_cfitsio}, LZ4, zlib=${XRIF_HAVE_ZLIB}, Zstd=${XRIF_HAVE_ZSTD}, OpenMP=${XRIF_HAVE_OPENMP}")
+message(STATUS "XRIF benchmark: synthetic INT16, FITS=${benchmark_cfitsio}, LZ4, LZ4HC, FastLZ, XRIF Rice, zlib=${XRIF_HAVE_ZLIB}, Zstd=${XRIF_HAVE_ZSTD}, OpenMP=${XRIF_HAVE_OPENMP}")
 
 message(STATUS "XRIF benchmark comparisons: Rice=${XRIF_BENCHMARK_RICE}, Blosc2=${benchmark_blosc2}")
 

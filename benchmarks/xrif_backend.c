@@ -4,6 +4,7 @@
 #include "benchmark.h"
 #include <string.h>
 #include <lz4/lz4.h>
+#include <fastlz/fastlz.h>
 #if XRIF_HAVE_ZLIB
     #include <zlib.h>
 #endif
@@ -25,6 +26,8 @@ typedef struct
 } method;
 
 static const method codecs[] = { { "lz4", XRIF_COMPRESS_LZ4 },
+                                 { "lz4hc", XRIF_COMPRESS_LZ4HC },
+                                 { "fastlz", XRIF_COMPRESS_FASTLZ },
                                  { "rice", XRIF_COMPRESS_RICE },
 #if XRIF_HAVE_ZLIB
                                  { "zlib", XRIF_COMPRESS_ZLIB },
@@ -56,7 +59,8 @@ void bench_list_xrif( void )
     printf( "openmp=%d\ncodecs=", BENCH_OPENMP );
     for( const method *p = codecs; p->m_name; ++p )
         printf( "%s%s", p == codecs ? "" : ",", p->m_name );
-    printf( "\ntransforms=none/none" );
+    puts( XRIF_MAX_HANDLES > 1 ? "\nhandles=single,persistent" : "\nhandles=single" );
+    printf( "transforms=none/none" );
     for( const method *d = predictors; d->m_name; ++d )
         for( const method *p = reorders + 1; p->m_name; ++p )
             printf( ",%s/%s", d->m_name, p->m_name );
@@ -121,6 +125,15 @@ static bool codec_settings( bench_session *s, int codec )
     case XRIF_COMPRESS_RICE:
         s->m_version = "xrif-rice-150";
         return true;
+    case XRIF_COMPRESS_LZ4HC:
+    case XRIF_COMPRESS_FASTLZ:
+    {
+        bool hc      = codec == XRIF_COMPRESS_LZ4HC;
+        int  level   = hc ? xrif_lz4hc_level( s->m_id ) : xrif_fastlz_level( s->m_id );
+        s->m_version = hc ? LZ4_VERSION_STRING : FASTLZ_VERSION_STRING;
+        snprintf( s->m_level, sizeof( s->m_level ), "%d", level );
+        return level == ( hc ? XRIF_LZ4HC_LEVEL_DEFAULT : XRIF_FASTLZ_LEVEL_DEFAULT );
+    }
     case XRIF_COMPRESS_LZ4:
     {
         int acceleration = xrif_lz4_acceleration( s->m_id );
@@ -153,11 +166,31 @@ static bool codec_settings( bench_session *s, int codec )
     }
 }
 
+/// Prepare a decoder once. Calls are sequential, so the decoder can borrow both encoder buffers.
+static bool setup_decoder( const bench_case *cfg, bench_session *s )
+{
+    xrif_t encoder = s->m_id;
+    if( !success( "create decoder", xrif_new( &s->m_decode_id ) ) )
+        return false;
+    xrif_t id = s->m_decode_id;
+    return success(
+               "decoder size",
+               xrif_set_size( id, cfg->m_width, cfg->m_height, cfg->m_depth, cfg->m_frames, XRIF_TYPECODE_INT16 ) ) &&
+           success( "decoder difference", xrif_set_difference_method( id, xrif_difference_method( encoder ) ) ) &&
+           success( "decoder reorder", xrif_set_reorder_method( id, xrif_reorder_method( encoder ) ) ) &&
+           success( "decoder codec", xrif_set_decompress_method( id, xrif_compress_method( encoder ) ) ) &&
+           success( "decoder parallelism", xrif_set_omp_parallel( id, cfg->m_workers > 1 ) ) &&
+           success( "decoder workers", xrif_set_omp_numthreads( id, cfg->m_workers ) ) &&
+           success( "decoder raw", xrif_set_raw( id, s->m_pixels, xrif_raw_buffer_size( encoder ) ) ) &&
+           success( "decoder scratch",
+                    xrif_set_reordered( id, xrif_reordered_buffer( encoder ), xrif_reordered_buffer_size( encoder ) ) );
+}
+
 /// Configure one fully specified XRIF case and verify its effective settings and capacities.
 static bool setup( const bench_case *cfg, bench_session *s )
 {
-    int codec      = lookup( codecs, cfg->m_codec );
-    int reorder    = lookup( reorders, cfg->m_reorder );
+    int codec   = lookup( codecs, cfg->m_codec );
+    int reorder = lookup( reorders, cfg->m_reorder );
     int difference =
         !strcmp( cfg->m_difference, "none" ) ? XRIF_DIFFERENCE_NONE : lookup( predictors, cfg->m_difference );
     s->m_auto = !strcmp( cfg->m_difference, "auto" );
@@ -233,7 +266,7 @@ static bool setup( const bench_case *cfg, bench_session *s )
         fprintf( stderr, "Missing or undersized XRIF buffers\n" );
         return false;
     }
-    return true;
+    return !cfg->m_persistent || setup_decoder( cfg, s );
 }
 
 /// Time one public operation, excluding direction changes and all verification.
@@ -250,8 +283,10 @@ static bool measure( xrif_t id, const char *name, xrif_error_t ( *operation )( x
 /// Encode, check the XRIF payload and decode into the same raw buffer.
 static bool roundtrip( bench_session *s, bench_sample *sample )
 {
-    xrif_t id = s->m_id;
-    if( !success( "select compression", xrif_set_compress_direction( id, XRIF_DIRECTION_COMPRESS ) ) ||
+    xrif_t id         = s->m_id;
+    bool   persistent = s->m_decode_id != XRIF_NULL_HANDLE;
+    if( ( !persistent &&
+          !success( "select compression", xrif_set_compress_direction( id, XRIF_DIRECTION_COMPRESS ) ) ) ||
         !measure( id,
                   s->m_auto ? "xrif_encode_auto" : "xrif_encode",
                   s->m_auto ? xrif_encode_auto : xrif_encode,
@@ -275,14 +310,25 @@ static bool roundtrip( bench_session *s, bench_sample *sample )
         return false;
     }
     sample->m_payload_bytes = size;
-    return success( "select decompression", xrif_set_compress_direction( id, XRIF_DIRECTION_DECOMPRESS ) ) &&
-           measure( id, "xrif_decode", xrif_decode, &sample->m_decode_ns );
+    if( persistent )
+    {
+        xrif_t decoder = s->m_decode_id;
+        if( !success( "decoder length", xrif_set_compressed_size( decoder, size ) ) ||
+            ( s->m_auto &&
+              !success( "decoder predictor", xrif_set_difference_method( decoder, xrif_difference_method( id ) ) ) ) )
+            return false;
+        id = decoder;
+    }
+    else if( !success( "select decompression", xrif_set_compress_direction( id, XRIF_DIRECTION_DECOMPRESS ) ) )
+        return false;
+    return measure( id, "xrif_decode", xrif_decode, &sample->m_decode_ns );
 }
 
 /// Release the case handle, including partially configured handles.
 static bool release( bench_session *s )
 {
-    return s->m_id == XRIF_NULL_HANDLE || success( "xrif_delete", xrif_delete( s->m_id ) );
+    bool ok = s->m_decode_id == XRIF_NULL_HANDLE || success( "delete decoder", xrif_delete( s->m_decode_id ) );
+    return ( s->m_id == XRIF_NULL_HANDLE || success( "xrif_delete", xrif_delete( s->m_id ) ) ) && ok;
 }
 
 const bench_adapter bench_xrif = {

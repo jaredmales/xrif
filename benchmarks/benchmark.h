@@ -21,6 +21,7 @@ typedef struct
     uint32_t    m_first_frame; ///< Zero-based starting frame in the FITS cube.
     uint32_t    m_seed;
     uint32_t    m_width, m_height, m_depth, m_frames; ///< Zero frames selects the remainder on FITS input.
+    bool        m_persistent;                         ///< Use separate persistent XRIF encoder and decoder handles.
     int         m_workers;
     size_t      m_warmup, m_repeat;
 } bench_case;
@@ -29,18 +30,19 @@ typedef struct
 typedef struct
 {
     const char *m_difference; ///< Selected predictor label for automatic cases, otherwise NULL.
-    size_t   m_payload_bytes;
-    uint64_t m_encode_ns, m_decode_ns;
+    size_t      m_payload_bytes;
+    uint64_t    m_encode_ns, m_decode_ns;
 } bench_sample;
 
 /// Backend state and effective settings for the current case.
 typedef struct
 {
-    bool                     m_auto;     ///< Select the XRIF predictor on each encode.
-    xrif_t                   m_id;       ///< Owned XRIF handle, or XRIF_NULL_HANDLE before creation.
-    char                    *m_pixels;   ///< Writable backend buffer for the original input and decoded output.
-    unsigned char           *m_payload;  ///< Owned compressed buffer for the comparison backends.
-    int                      m_capacity; ///< Writable comparison payload bytes, checked against the codec limit.
+    bool                     m_auto;      ///< Select the XRIF predictor on each encode.
+    xrif_t                   m_id;        ///< Owned XRIF handle, or XRIF_NULL_HANDLE before creation.
+    xrif_t                   m_decode_id; ///< Optional decoder borrowing the encoder buffers.
+    char                    *m_pixels;    ///< Writable backend buffer for the original input and decoded output.
+    unsigned char           *m_payload;   ///< Owned compressed buffer for the comparison backends.
+    int                      m_capacity;  ///< Writable comparison payload bytes, checked against the codec limit.
     struct blosc2_context_s *m_encoder, *m_decoder; ///< Owned Blosc2 contexts, otherwise NULL.
     size_t                   m_bytes;               ///< Uncompressed pixel bytes, excluding any padding.
     int                      m_workers;             ///< Observed team size, or one for serial execution.

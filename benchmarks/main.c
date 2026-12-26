@@ -11,18 +11,18 @@
 /// Describe the accepted arguments and defaults.
 static void usage( FILE *out )
 {
-    fputs(
-        "Usage: xrif_benchmark [--list | --help | options]\n"
-        "  --backend xrif|rice|blosc2\n"
-        "  --input synthetic --pattern ramp-v1|noise-v1 --seed 7919\n"
-        "  --width 17 --height 13 --depth 1 --frames 3\n"
-        "  --input fits --file PATH [--first-frame N] [--frames COUNT] (zero-based, default entire cube)\n"
-        "  XRIF only: --codec lz4|zlib|zlib-adaptive|zstd|hybrid|rice (hybrid requires bitpack, rice uses none/none)\n"
-        "  XRIF only: --difference previous|pixell|auto --reorder bytepack|renibble|bitpack\n"
-        "  XRIF only: --difference none --reorder none   (Rice or serial control)\n"
-        "  --workers 1 --warmup 1 --repeat 5\n"
-        "Use --list to check backend, input, codec and OpenMP availability.\n",
-        out );
+    fputs( "Usage: xrif_benchmark [--list | --help | options]\n"
+           "  --backend xrif|rice|blosc2\n"
+           "  --input synthetic --pattern ramp-v1|noise-v1 --seed 7919\n"
+           "  --width 17 --height 13 --depth 1 --frames 3\n"
+           "  --input fits --file PATH [--first-frame N] [--frames COUNT] (zero-based, default entire cube)\n"
+           "  XRIF only: --codec lz4|lz4hc|fastlz|zlib|zlib-adaptive|zstd|hybrid|rice\n"
+           "  XRIF only: --handles single|persistent (default single, hybrid requires bitpack, Rice uses none/none)\n"
+           "  XRIF only: --difference previous|pixell|auto --reorder bytepack|renibble|bitpack\n"
+           "  XRIF only: --difference none --reorder none   (Rice or serial control)\n"
+           "  --workers 1 --warmup 1 --repeat 5\n"
+           "Use --list to check backend, input, codec and OpenMP availability.\n",
+           out );
 }
 
 /// Parse an unsigned decimal value without signs, whitespace, overflow or trailing characters.
@@ -43,7 +43,7 @@ static bool number( const char *text, uint32_t min, uint32_t max, uint32_t *valu
 static bool parse( int argc, char **argv, bench_case *cfg, const bench_adapter **adapter )
 {
     uint32_t workers = 1, warmup = 1, repeat = 5;
-    bool     fits = false, first_given = false, seed_given = false;
+    bool     fits = false, first_given = false, seed_given = false, handles_given = false;
     *adapter = &bench_xrif;
     *cfg     = (bench_case){ .m_seed = 7919 };
     for( int i = 1; i < argc; i += 2 )
@@ -96,6 +96,12 @@ static bool parse( int argc, char **argv, bench_case *cfg, const bench_adapter *
             cfg->m_pattern = value;
             ok             = !strcmp( value, "ramp-v1" ) || !strcmp( value, "noise-v1" );
         }
+        else if( !strcmp( key, "--handles" ) )
+        {
+            handles_given     = true;
+            cfg->m_persistent = !strcmp( value, "persistent" );
+            ok                = cfg->m_persistent || !strcmp( value, "single" );
+        }
         else if( !strcmp( key, "--codec" ) )
             cfg->m_codec = value;
         else if( !strcmp( key, "--difference" ) )
@@ -132,9 +138,10 @@ static bool parse( int argc, char **argv, bench_case *cfg, const bench_adapter *
             return false;
         }
     }
-    if( *adapter != &bench_xrif && ( cfg->m_codec || cfg->m_difference || cfg->m_reorder || workers != 1 ) )
+    if( *adapter != &bench_xrif &&
+        ( cfg->m_codec || cfg->m_difference || cfg->m_reorder || handles_given || workers != 1 ) )
     {
-        fprintf( stderr, "%s uses fixed codec and transform settings with one worker\n", ( *adapter )->m_name );
+        fprintf( stderr, "%s uses fixed settings with one worker and no XRIF handles\n", ( *adapter )->m_name );
         return false;
     }
     if( !cfg->m_codec )

@@ -138,18 +138,18 @@ Both comparisons use one worker and fixed settings. Omit `--codec`, `--differenc
 
 The [automatic BITPACK comparison](plots/bitpack_auto.png) measures LZ4, Zstd, adaptive zlib and hybrid on each full camera cube with one and four workers. Each timed encode calls `xrif_encode_auto()`. The figure shows the selected predictor, median encode and decode times, and payload size. Compare bar lengths within a cube. Each cube has its own time scale.
 
-The [CSV](plots/bitpack_auto.csv) records the predictor as `auto-previous` or `auto-pixell` and includes all six encode and decode samples per case in nanoseconds. See the [measurement notes](../agents/plans/2026-12/2026-12-25-bitpack-auto-benchmarks.md) for the inputs, settings and checks. To regenerate the figure from the CSV, run the [plot script](plots/bitpack_auto.gp) from `benchmarks/plots`.
+The [CSV](plots/bitpack_auto.csv) records the predictor as `auto-previous` or `auto-pixell` and includes all six encode and decode samples per case in nanoseconds. See the [measurement notes](../agents/plans/2026-12/2026-12-25-benchmark-automation.md) for the inputs, settings and checks. To regenerate the figure from the CSV, run the [plot script](plots/bitpack_auto.gp) from `benchmarks/plots`.
 
 ```sh
 gnuplot bitpack_auto.gp
 pdftoppm -singlefile -scale-to 2400 -png bitpack_auto.pdf bitpack_auto
 ```
 
-The [encode](plots/bitpack_auto_rice_encode.png) and [decode](plots/bitpack_auto_rice_decode.png) plots compare these same cases with stock and optimized Rice on each cube. The horizontal axis and worker columns show **relative time**, the case median divided by the single-worker stock Rice median for that operation. A value of 0.25× means the codec took one quarter of the stock Rice time. Faster results appear farther left and smaller payloads appear lower. The last column reports the percentage change in bytes from the Rice payload.
+The [encode](plots/bitpack_auto_rice_encode.png) and [decode](plots/bitpack_auto_rice_decode.png) plots compare these same cases with stock and XRIF Rice on each cube. The horizontal axis and worker columns show **relative time**, the case median divided by the single-worker stock Rice median for that operation. A value of 0.25× means the codec took one quarter of the stock Rice time. Faster results appear farther left and smaller payloads appear lower. The last column reports the percentage change in bytes from the Rice payload.
 
-The star marks stock Rice at 1×. The filled and open diamonds show optimized Rice with one and four workers, respectively. The four-worker prototype produced the same Rice stream byte for byte. Its decoder uses 30 bytes of restart information per cube held separately from the plotted payload.
+The star marks stock Rice at 1×. The filled and open diamonds show XRIF Rice with one and four workers. Both sizes include the length directory and all independently coded chunks.
 
-The [Rice comparison script](plots/bitpack_auto_rice.gp) and the timing figure share the [automatic measurements](plots/bitpack_auto_data.gp). The script reads the stock Rice row from each original camera CSV below and both optimized worker counts from the [paired experiment](plots/optimized_rice_workers.csv). To regenerate both comparisons in `benchmarks/plots`, run
+The [Rice comparison script](plots/bitpack_auto_rice.gp) and the timing figure share the [automatic measurements](plots/bitpack_auto_data.gp). All Rice figures use the same [nine stock and XRIF measurements](plots/rice.csv). To regenerate both comparisons in `benchmarks/plots`, run
 
 ```sh
 gnuplot bitpack_auto_rice.gp
@@ -162,7 +162,7 @@ done
 
 The PREVIOUS and PIXELL figures use the same full INT16 cubes and the same stock Rice reference. PREVIOUS predicts later frames from the preceding frame. PIXELL predicts within each image, from the left or from above at a row start.
 
-Each Rice comparison shows **30 cases**. LZ4, Zstd, ordinary zlib and adaptive zlib each have a one-worker control without transforms, plus bytepack, renibble and bitpack at one and four workers with the indicated predictor. Stock Rice and [optimized Rice](../experiments/rice/README.md) each use one worker. The header compares four-worker Bitpack with adaptive and ordinary zlib.
+Each Rice comparison shows **31 cases**. LZ4, Zstd, ordinary zlib and adaptive zlib each have a one-worker control without transforms, plus bytepack, renibble and bitpack at one and four workers with the indicated predictor. Stock Rice uses one worker. XRIF Rice uses one and four workers. The header compares four-worker Bitpack with adaptive and ordinary zlib.
 
 | Full cube | PREVIOUS | PIXELL | Gnuplot entry point |
 |---|---|---|---|
@@ -175,7 +175,7 @@ The adaptive zlib summaries compare adaptive and ordinary zlib at matching worke
 
 In the fixed-predictor Rice comparisons, the horizontal axis and the two worker columns give median encode time divided by the stock Rice median for that cube. A value of 0.1× means the method took one tenth as long as stock Rice. The vertical axis and Fraction column give payload bytes divided by raw bytes. Lower is better on both axes. Packed XRIF markers are filled for one worker and open for four. Worker pairs share a fraction because their payload sizes agree. The lower panel expands the packed XRIF and Rice cases. Its limits vary by cube.
 
-Each CSV row gives a case, input fingerprint and byte counts, followed by the encode median and six individual encode times, then the decode median and six individual decode times. All times are in nanoseconds. The [adaptive measurements](../agents/plans/2026-12/2026-12-25-adaptive-camera-plots.md) extend the [earlier AC suite](../agents/plans/2026-12/2026-12-25-ac-camera-benchmarks.md). The two Rice encoders produced identical streams. The [PIXELL measurements](../agents/plans/2026-12/2026-12-25-pixell-camera-plots.md) rerun every packed case with `--difference pixell` and reuse the four no-transform controls and both Rice references per cube. Both sets omit Blosc2.
+Each CSV row gives a case, input fingerprint and byte counts, followed by the encode median and six individual encode times, then the decode median and six individual decode times. All times are in nanoseconds. The [adaptive measurements](../agents/plans/2026-12/2026-12-25-adaptive-camera-plots.md) extend the [earlier AC suite](../agents/plans/2026-12/2026-12-25-ac-camera-benchmarks.md). The [PIXELL measurements](../agents/plans/2026-12/2026-12-25-pixell-camera-plots.md) rerun every packed case with `--difference pixell` and reuse the four no-transform controls per cube. Both sets omit Blosc2. These fixed-predictor measurements predate the new Rice sweep. The automatic BITPACK and Rice measurements were collected together.
 
 The [shared Gnuplot layout](plots/rice_comparison.gp) reads the measurements directly. To rebuild the PDFs and PNGs from the repository root with Gnuplot and Poppler, run
 

@@ -1,5 +1,7 @@
 # BITPACK benchmarks with automatic prediction
 
+The figures and CSVs now show the [new AC sweep with XRIF Rice](2026-12-25-benchmark-automation.md#camera-run). This record describes the original measurements available at `1b22fdf`.
+
 ## Goal
 
 Compare LZ4, Zstd, adaptive zlib and [hybrid](2026-12-25-hybrid-bitpack.md) on the same full camera cubes. Include the cost of [selecting the predictor](2026-12-25-pixell-auto.md) on every encode. Keep the earlier fixed-predictor plots available separately. Exclude Blosc2 and all other codecs, controls and reorder methods.
@@ -48,7 +50,7 @@ Recomputed all 48 medians and checked them against the figure along with every d
 
 ## Time relative to stock Rice
 
-The [encode](../../../benchmarks/plots/bitpack_auto_rice_encode.png) and [decode](../../../benchmarks/plots/bitpack_auto_rice_decode.png) figures use the same 24 automatic cases and the three single-worker stock Rice references from the [earlier AC suite](2026-12-25-ac-camera-benchmarks.md). The star marks stock Rice. The filled and open diamonds use [paired optimized Rice measurements](../../../benchmarks/plots/optimized_rice_workers.csv) at one and four workers so that both timings come from the same experiment. Hybrid uses pentagons. Stock Rice, optimized Rice and XRIF were measured separately, so small differences can reflect clocks and load.
+The [encode](../../../benchmarks/plots/bitpack_auto_rice_encode.png) and [decode](../../../benchmarks/plots/bitpack_auto_rice_decode.png) figures use the same 24 automatic cases and the three single-worker stock Rice references from the [earlier AC suite](2026-12-25-ac-camera-benchmarks.md). The star marks stock Rice. The filled and open diamonds use the paired optimized Rice measurements archived at `1b22fdf:benchmarks/plots/optimized_rice_workers.csv` at one and four workers so that both timings come from the same experiment. Hybrid uses pentagons. Stock Rice, optimized Rice and XRIF were measured separately, so small differences can reflect clocks and load.
 
 The [plot script](../../../benchmarks/plots/bitpack_auto_rice.gp) divides each case median by the stock Rice median separately for encode and decode. As in the fixed-predictor plots, stock Rice is 1× and shorter times appear to the left. The horizontal scale is logarithmic and shared across cameras. Vertical limits vary by camera. The ordinate is payload bytes as a percentage of raw input bytes. The table also gives the percentage change relative to stock Rice. Some adaptive zlib and hybrid points nearly coincide, so the table preserves their separate values.
 

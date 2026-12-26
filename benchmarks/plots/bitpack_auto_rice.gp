@@ -2,37 +2,7 @@
 reset
 set encoding utf8
 load "bitpack_auto_data.gp"
-
-# Keep the original stock reference and use the paired run for both optimized points.
-workers_file = "optimized_rice_workers.csv"
-stats workers_file using 5 nooutput
-if (STATS_records!=6) { exit error "Expected six optimized Rice cases" }
-array rice_encode[9]
-array rice_decode[9]
-array rice_bytes[3]
-do for [c=1:3] {
-    file = cube_name(c)."_rice.csv"
-    base = 3*c-2
-    stats file using (strcol(1) eq "stock-rice" && strcol(2) eq "adjacent" && $3==1 && \
-        strcol(4) eq fp[c] && $5==raw[c] ? (bytes=$6,dec=$14,$7) : 1/0) nooutput
-    if (!exists("STATS_records") || STATS_records!=1 || STATS_min<=0 || dec<=0 || bytes<=0) {
-        exit error "Invalid stock Rice reference in ".file
-    }
-    rice_bytes[c] = bytes
-    rice_encode[base] = STATS_min / 1e6
-    rice_decode[base] = dec / 1e6
-    do for [w=1:2] {
-        team = w==1 ? 1 : 4
-        stats workers_file using (strcol(1) eq cube_name(c) && strcol(2) eq "optimized-rice" && \
-            strcol(3) eq "adjacent" && strcol(4) eq "none" && $5==team && strcol(6) eq fp[c] && \
-            $7==raw[c] ? (bytes=$8,dec=$16,$9) : 1/0) nooutput
-        if (!exists("STATS_records") || STATS_records!=1 || STATS_min<=0 || dec<=0 || bytes!=rice_bytes[c]) {
-            exit error sprintf("Invalid optimized Rice measurement for %s / %d workers",cube_name(c),team)
-        }
-        rice_encode[base+w] = STATS_min / 1e6
-        rice_decode[base+w] = dec / 1e6
-    }
-}
+load "rice_data.gp"
 
 dark = "#182B40"
 muted = "#516579"
@@ -54,7 +24,7 @@ set border 3 lc rgb "#8FA1B2" lw 0.8
 set tics out nomirror scale 0.35 tc rgb muted font "Lato,12"
 set grid xtics ytics back lw 0.5 lc rgb "#DCE3EC"
 set logscale x
-xmin = 0.055
+xmin = 0.050
 xmax = 1.16
 set xrange [xmin:xmax]
 set xtics ("0.06×" 0.06,"0.08×" 0.08,"0.1×" 0.1,"0.15×" 0.15,"0.2×" 0.2,"0.3×" 0.3,"0.5×" 0.5,"0.7×" 0.7,"1×" 1)
@@ -76,7 +46,7 @@ do for [direction=1:2] {
         do for [i=1:11] {
             if (i<=3) {
                 t = encoding ? rice_encode[base+i-1] : rice_decode[base+i-1]
-                bytes = rice_bytes[c]
+                bytes = rice_bytes[base+i-1]
             } else {
                 j = 8*(c-1)+i-3
                 t = encoding ? encode[j] : decode[j]
@@ -110,7 +80,7 @@ do for [direction=1:2] {
         do for [k=1:6] {
             i = k==1 ? 1 : 2*k-2
             y = top-0.044-(k-1)*0.0335
-            title = k==1 ? "Stock Rice" : (k==2 ? "Optimized Rice" : names[k-2])
+            title = k==1 ? "Stock Rice" : (k==2 ? "XRIF Rice" : names[k-2])
             if (k==1) {
                 set label "★" at screen 0.563,y center tc rgb blue font "DejaVu Sans,15" front
             } else {
@@ -133,7 +103,7 @@ do for [direction=1:2] {
         if (c==3) {
             set label operation." time relative to stock Rice (log scale)" at screen 0.299,0.048 center tc rgb dark font "Lato Bold,14"
             set label "Times are relative to stock Rice. The last column shows the change in bytes." at screen 0.557,0.059 tc rgb muted font "Lato,12.5"
-            set label "Four-worker Rice decode uses 30 bytes of restart data outside the payload." at screen 0.557,0.032 tc rgb muted font "Lato,12.5"
+            set label "XRIF Rice includes the chunk directory at both worker counts." at screen 0.557,0.032 tc rgb muted font "Lato,12.5"
         }
         plot for [i=2:11] '+' using (relative_time[i]):(fraction[i]) every ::0::0 with points pt marks[i] ps point_size(i) lw 1.6 lc rgb colors[section(i)]
     }

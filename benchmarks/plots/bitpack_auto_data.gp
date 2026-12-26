@@ -2,11 +2,9 @@
 set datafile separator comma
 set datafile columnheaders
 data = "bitpack_auto.csv"
-cube_name(c) = word("pwfs1 pwfs2 science",c)
+load "camera_data.gp"
 array cameras[3] = ["PWFS1","PWFS2","Science"]
 array names[4] = ["LZ4","Zstd","Adaptive zlib","Hybrid"]
-array fp[3] = ["27e36a9049d3447d","1fc329b160fbbe15","ac1af64fe7399434"]
-array raw[3] = [14745600,864000000,1073741824]
 array predictor[3]
 array payload[12]
 array encode[24]

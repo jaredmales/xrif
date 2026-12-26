@@ -14,7 +14,7 @@ if (spatial && cube eq "pwfs1") {
 raw_bytes = 2 * width * height * frames
 
 # Join measurements by name. Each paired row has one fraction and two timings.
-cases = "stock-rice-adjacent-1 optimized-rice-adjacent-1"
+cases = "stock-rice-adjacent-1 xrif-rice-none-1 xrif-rice-none-4"
 codecs = "lz4 zstd zlib zlib-adaptive"
 do for [codec in codecs] {
     do for [mode in "bytepack-1 bytepack-4 renibble-1 renibble-4 bitpack-1 bitpack-4 none-1"] {
@@ -38,16 +38,26 @@ array colors[4] = [red, violet, orange, teal]
 array sections[4] = ["XRIF/LZ4", "XRIF/Zstd", "XRIF/zlib", "XRIF/adaptive zlib"]
 array methods[4] = ["Bytepack", "Renibble", "Bitpack", "No transforms"]
 array symbols[7] = [5, 4, 7, 6, 9, 8, 2]
-# Two Rice references followed by seven measurements per XRIF codec.
-control(g) = 2+7*g
-group(i) = int((i-3)/7)+1
-mode(i) = (i-3)%7+1
-paired(i) = i>2 && mode(i)<7
-four(i) = paired(i) && mode(i)%2==0
+# Three Rice cases followed by seven measurements per XRIF codec.
+control(g) = 3+7*g
+group(i) = int((i-4)/7)+1
+mode(i) = (i-4)%7+1
+paired(i) = i==2 || i==3 || (i>3 && mode(i)<7)
+four(i) = i==3 || (i>3 && paired(i) && mode(i)%2==0)
 key(s,m,w) = sprintf("%s-%s-%d",s,m,w)
 stats data using (strcol(4) eq fingerprint && $5 == raw_bytes ? 1 : 0) nooutput
-if (STATS_records != N || STATS_min != 1) { exit error sprintf("Expected %d cases on the %s cube",N,cube) }
-do for [i=1:N] {
+if (STATS_records != N-3 || STATS_min != 1) { exit error sprintf("Expected %d cases on the %s cube",N-3,cube) }
+load "camera_data.gp"
+load "rice_data.gp"
+c = cube eq "pwfs1" ? 1 : (cube eq "pwfs2" ? 2 : 3)
+if (cube ne cube_name(c) || raw_bytes != raw[c] || fingerprint ne fp[c]) { exit error "Wrong Rice input" }
+do for [i=1:3] {
+    j = 3*(c-1)+i
+    time_ns[i] = rice_encode[j]*1e6
+    fraction[i] = 1.0*rice_bytes[j]/raw_bytes
+    ink[i] = blue
+}
+do for [i=4:N] {
     ratio = -1
     stats data using (key(strcol(1),strcol(2),$3) eq word(cases,i) ? (ratio = $6/$5, $7) : 1/0) nooutput
     if (!exists("STATS_records") || STATS_records != 1 || STATS_min <= 0 || ratio <= 0) {
@@ -55,25 +65,20 @@ do for [i=1:N] {
     }
     time_ns[i] = STATS_min
     fraction[i] = ratio
-    if (i>2) {
-        if (four(i) && fraction[i]!=fraction[i-1]) { exit error "Worker payload sizes differ for ".word(cases,i) }
-        label[i] = methods[int((mode(i)-1)/2)+1]
-        marker[i] = symbols[mode(i)]
-        ink[i] = colors[group(i)]
-    }
+    if (four(i) && fraction[i]!=fraction[i-1]) { exit error "Worker payload sizes differ for ".word(cases,i) }
+    label[i] = methods[int((mode(i)-1)/2)+1]
+    marker[i] = symbols[mode(i)]
+    ink[i] = colors[group(i)]
 }
 label[1] = "Stock Rice"
-label[2] = "Optimized Rice"
-marker[1] = 12
+label[2] = "XRIF Rice"
 marker[2] = 13
-ink[1] = blue
-ink[2] = blue
+marker[3] = 12
 t0 = time_ns[1]
 # Compare four-worker Bitpack in the two zlib series.
 ordinary = time_ns[control(3)-1]
 adaptive = time_ns[control(4)-1]
-if (fraction[1] != fraction[2]) { exit error "Rice payload sizes differ" }
-in_detail(i) = i<=2 || paired(i)
+in_detail(i) = i<=3 || paired(i)
 
 # Avoid silently clipping a measured point if the input table changes.
 do for [i=1:N] {
@@ -118,12 +123,16 @@ set arrow 2 from screen left,0.818 to screen fy,0.818 nohead lc rgb "#BCCAD7"
 k = 0
 do for [i=1:N] {
     if (!four(i)) {
-        section = (i<=2 ? 0 : group(i))
+        section = (i<=3 ? 0 : group(i))
         row = 0.790 - k*0.029 - section*0.045
-        if (i>2 && mode(i)==1) {
+        if (i>3 && mode(i)==1) {
             set label (100+i) sections[section] at screen left,row+0.033 tc rgb ink[i] font "Lato Bold,14"
         }
-        set label (200+i) "" at screen left+0.007,row point pt marker[i] ps 1.1 lc rgb ink[i] front
+        if (i==1) {
+            set label (200+i) "★" at screen left+0.007,row center tc rgb blue font "DejaVu Sans,15" front
+        } else {
+            set label (200+i) "" at screen left+0.007,row point pt marker[i] ps 1.1 lc rgb ink[i] front
+        }
         set label (300+i) label[i] at screen left+0.021,row tc rgb dark font "Lato,13.5"
         set label (400+i) sprintf("%.3f×",time_ns[i]/t0) at screen serial,row right tc rgb dark font "Lato,13.5"
         if (paired(i)) {
@@ -136,7 +145,7 @@ do for [i=1:N] {
     }
 }
 set label 9 (spatial ? "Packed XRIF uses PIXELL spatial differences." : "Packed XRIF uses previous-frame differences.") at screen left,0.083 tc rgb muted font "Lato,12.5"
-set label 16 "Packed cases use filled marks for 1 worker, open for 4." at screen left,0.058 tc rgb muted font "Lato,12.5"
+set label 16 "Filled marks show 1 worker, open marks show 4." at screen left,0.058 tc rgb muted font "Lato,12.5"
 set label 17 "Times are relative to stock Rice. Lower is better." at screen left,0.033 tc rgb muted font "Lato,12.5"
 
 # Overview and expanded view of packed methods. Stock Rice defines 1×.
@@ -144,6 +153,7 @@ set tmargin at screen 0.800
 set bmargin at screen 0.510
 set label 10 sprintf("All %d cases",N) at screen 0.078,0.839 font "Lato Bold,17" tc rgb dark
 set arrow 3 from first 1, graph 0 to first 1, graph 1 nohead dt (5,4) lc rgb blue lw 1.2 back
+set arrow 4 from first time_ns[2]/t0,fraction[2] to first time_ns[3]/t0,fraction[3] nohead lw 1.2 lc rgb blue back
 set xrange [0.05:3.5]
 set yrange [overview_min:1.06]
 set ytics 0.1
@@ -156,7 +166,8 @@ if (cube eq "pwfs1") {
     set label 15 "Zstd" at first time_ns[control(2)]/t0*1.08, fraction[control(2)] tc rgb muted font "Lato,12.5"
 }
 set label 14 "Both zlib controls" at first time_ns[control(3)]/t0, fraction[control(3)]+0.047 center tc rgb muted font "Lato,12.5"
-plot for [i=N:1:-1] '+' using (time_ns[i]/t0):(fraction[i]) every ::0::0 with points pt marker[i] ps (i<=2 ? 1.2 : four(i) ? 1.0 : 0.68) lw 1.2 lc rgb ink[i]
+set label "★" at first 1,fraction[1] center tc rgb blue font "DejaVu Sans,18" front
+plot for [i=N:2:-1] '+' using (time_ns[i]/t0):(fraction[i]) every ::0::0 with points pt marker[i] ps (i<=3 ? 1.2 : four(i) ? 1.0 : 0.68) lw 1.2 lc rgb ink[i]
 
 unset label
 unset arrow 1
@@ -170,12 +181,8 @@ set ytics 0.02
 set xtics ("0.1×" 0.1,"0.15×" 0.15,"0.2×" 0.2,"0.3×" 0.3,"0.5×" 0.5,"0.7×" 0.7,"1×" 1,"1.5×" 1.5,"2×" 2)
 if (detail_left <= 0.07) { set xtics add ("0.08×" 0.08) }
 set xlabel "Encode time relative to stock Rice (log scale)" tc rgb dark offset 0,-0.3
-set arrow 4 from first time_ns[2]/t0,fraction[2] to first 1,fraction[1] nohead lw 1.2 lc rgb blue back
-# Leave room below Rice for the two adaptive Bitpack points on the science cube.
-rice_label_y = fraction[1] - (spatial && cube eq "science" ? 0.020 : 0.014)
-set label 21 sprintf("Optimized Rice  ·  %.3f×",time_ns[2]/t0) at first time_ns[2]/t0*0.98,rice_label_y right tc rgb blue font "Lato Bold,13"
-set label 22 "Stock Rice" at first 0.965,rice_label_y right tc rgb blue font "Lato Bold,13"
-size(i) = (i<=2 ? 1.5 : (four(i) ? 1.22 : 0.82)*(cube eq "pwfs2" && i>control(2) ? 0.62 : 1))
-plot for [i=N:1:-1] '+' using (time_ns[i]/t0):(in_detail(i) ? fraction[i] : 1/0) every ::0::0 with points pt marker[i] ps size(i) lw 1.4 lc rgb ink[i]
+size(i) = (i<=3 ? 1.5 : (four(i) ? 1.22 : 0.82)*(cube eq "pwfs2" && i>control(2) ? 0.62 : 1))
+set label "★" at first 1,fraction[1] center tc rgb blue font "DejaVu Sans,18" front
+plot for [i=N:2:-1] '+' using (time_ns[i]/t0):(in_detail(i) ? fraction[i] : 1/0) every ::0::0 with points pt marker[i] ps size(i) lw 1.4 lc rgb ink[i]
 unset multiplot
 set output

@@ -136,19 +136,20 @@ xrif_error_t xrif_reorder_bitpack_sint16( xrif_context handle )
         size_t count = npix - first < 16 ? npix - first : 16;
         for( size_t bit = 0; bit < count; ++bit )
         {
-            int                  value   = raw[first + bit];
-            int                  sign    = value < 0;
-            uint16_t             encoded = 2 * value * ( 1 - 2 * sign ) + sign;
-            const unsigned char *octets  = (const unsigned char *)&encoded;
-            size_t               low     = octets[0] * 16 * 8 + bit * 8;
+            int      value   = raw[first + bit];
+            int      sign    = value < 0;
+            uint16_t encoded = 2 * value * ( 1 - 2 * sign ) + sign;
+            // The sign belongs to plane zero regardless of the native byte order.
+            unsigned upper = encoded >> 8;
+            size_t   low   = ( encoded & 255u ) * 16 * 8 + bit * 8;
             for( size_t b = 0; b < 8; ++b )
                 packed[word + b * stride] |= bit_to_position[low + b];
 
             // The high byte is often zero. Visit only its set bits.
-            if( octets[1] == 0 )
+            if( upper == 0 )
                 continue;
-            size_t               high = octets[1] * 16 * 8 + bit * 8;
-            const unsigned char *bits = &set_bits[octets[1] * 9];
+            size_t               high = upper * 16 * 8 + bit * 8;
+            const unsigned char *bits = &set_bits[upper * 9];
             for( size_t i = 1; i <= bits[0]; ++i )
             {
                 size_t b = bits[i];

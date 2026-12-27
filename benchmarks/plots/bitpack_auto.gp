@@ -8,7 +8,7 @@ muted = "#516579"
 line = "#C9D5DF"
 blue = "#4264AC"
 teal = "#008568"
-set term pdfcairo size 14.5in,9.5in font "Lato,14" noenhanced
+set term pdfcairo size 14.5in,11in font "Lato,14" noenhanced
 set output "bitpack_auto.pdf"
 unset key
 unset border
@@ -37,9 +37,9 @@ do for [c=1:3] {
     set label cameras[c] at screen 0.046,top tc rgb dark font "Lato Bold,15"
     set label (predictor[c] eq "auto-pixell" ? "PIXELL" : "PREVIOUS") at screen 0.171,top tc rgb dark font "Lato Bold,13"
     set label bytes_label(raw[c])." raw bytes" at screen 0.956,top right tc rgb muted font "Lato,13"
-    do for [m=1:4] {
-        row = 4*(c-1)+m
-        y = top-0.046*m
+    do for [m=1:methods] {
+        row = methods*(c-1)+m
+        y = top-0.038*m
         set label names[m] at screen 0.046,y tc rgb dark font "Lato,14"
         set label bytes_label(payload[row]) at screen 0.895,y right tc rgb dark
         set label sprintf("%.2f%%",100.*payload[row]/raw[c]) at screen 0.963,y right tc rgb muted
@@ -50,7 +50,7 @@ do for [c=1:3] {
             do for [k=1:2] {
                 left = k==1 ? 0.171 : 0.482
                 value = k==1 ? encode[i] : decode[i]
-                right = left + 0.149*value/longest[c]
+                right = left + 0.149*value/(k==1 ? longest_encode[c] : longest_decode[c])
                 set object rect from screen left,bar-0.0045 to screen right,bar+0.0045 fc rgb ink fs solid noborder
                 set label sprintf("%.2f",value) at screen left+0.154+0.067*w,y right tc rgb ink font "Lato,13.5"
             }
@@ -58,7 +58,7 @@ do for [c=1:3] {
     }
 }
 set arrow from screen 0.038,0.075 to screen 0.963,0.075 nohead lc rgb line
-set label "Bar lengths share a linear time scale within each cube. Shorter is faster." at screen 0.038,0.038 tc rgb muted font "Lato,12.5"
+set label "Each cube has separate linear scales for encode and decode. Shorter is faster." at screen 0.038,0.038 tc rgb muted font "Lato,12.5"
 set label "Payload sizes agree at both worker counts." at screen 0.963,0.038 right tc rgb muted font "Lato,12.5"
 plot NaN
 set output

@@ -4,22 +4,26 @@ set datafile columnheaders
 data = "bitpack_auto.csv"
 load "camera_data.gp"
 array cameras[3] = ["PWFS1","PWFS2","Science"]
-array names[4] = ["LZ4","Zstd","Adaptive zlib","Hybrid"]
+codecs = "lz4 lz4hc zstd zlib-adaptive hybrid"
+methods = words(codecs)
+array names[methods] = ["LZ4","LZ4HC","Zstd","Adaptive zlib","Hybrid"]
 array predictor[3]
-array payload[12]
-array encode[24]
-array decode[24]
-array longest[3]
+array payload[3*methods]
+array encode[6*methods]
+array decode[6*methods]
+array longest_encode[3]
+array longest_decode[3]
 
 # Join by camera, codec and team size. Plot one size and one predictor only when they agree.
 stats data using 5 nooutput
-if (STATS_records != 24) { exit error "Expected 24 BITPACK cases" }
+if (STATS_records != 6*methods) { exit error sprintf("Expected %d BITPACK cases",6*methods) }
 do for [c=1:3] {
     cam = cube_name(c)
-    longest[c] = 0
-    do for [m=1:4] {
-        codec = word("lz4 zstd zlib-adaptive hybrid",m)
-        row = 4*(c-1)+m
+    longest_encode[c] = 0
+    longest_decode[c] = 0
+    do for [m=1:methods] {
+        codec = word(codecs,m)
+        row = methods*(c-1)+m
         do for [w=1:2] {
             i = 2*(row-1)+w
             team = w==1 ? 1 : 4
@@ -34,8 +38,8 @@ do for [c=1:3] {
             if (payload[row]!=bytes) { exit error "Different payload sizes across workers" }
             encode[i] = STATS_min / 1e6
             decode[i] = dec / 1e6
-            if (longest[c]<encode[i]) { longest[c]=encode[i] }
-            if (longest[c]<decode[i]) { longest[c]=decode[i] }
+            if (longest_encode[c]<encode[i]) { longest_encode[c]=encode[i] }
+            if (longest_decode[c]<decode[i]) { longest_decode[c]=decode[i] }
         }
     }
 }

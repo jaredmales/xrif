@@ -33,7 +33,7 @@ IDENTITY = FIELDS[5:15] + ["raw_bytes"]
 SETTINGS = ["codec_version", "timing_mode"] + FIELDS[15:26]
 VARIABLE = {"iteration", "encode_ns", "decode_ns"}
 FIXED = ["lz4", "zstd", "zlib", "zlib-adaptive"]
-AUTO = ["lz4", "zstd", "zlib-adaptive", "hybrid"]
+AUTO = ["lz4", "lz4hc", "zstd", "zlib-adaptive", "hybrid"]
 
 
 def require(condition, message):

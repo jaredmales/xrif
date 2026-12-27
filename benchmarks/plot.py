@@ -44,11 +44,13 @@ def convert(run, build, target):
         for row in reader:
             if row["build"] == build:
                 groups[int(row["case"])].append(row)
-    suites = {9: "rice", 33: "auto", 189: "cameras"}
-    require(len(groups) in suites, "Expected a complete rice, auto or cameras sweep")
-    suite = suites[len(groups)]
-    # Reconstruct the preset without needing the original FITS files on this machine.
-    expected = sweep.expand(sweep.preset(suite, Path(".")))
+    # Derive counts from the presets without needing the original FITS files on this machine.
+    for suite in ("rice", "auto", "cameras"):
+        expected = list(sweep.expand(sweep.preset(suite, Path("."))))
+        if len(groups) == len(expected):
+            break
+    else:
+        raise ValueError("Expected a complete rice, auto or cameras sweep")
     tables = defaultdict(list)
     payloads = {}
     builds = set()

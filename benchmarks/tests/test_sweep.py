@@ -17,8 +17,13 @@ RUNNER = sys.argv.pop(1)
 
 class SweepTest(unittest.TestCase):
     def test_presets(self):
-        for name, count in (("smoke", 20), ("rice", 9), ("auto", 33), ("cameras", 189)):
-            self.assertEqual(len(list(sweep.expand(sweep.preset(name, Path("."))))), count)
+        for name, count in (("smoke", 20), ("rice", 9), ("auto", 39), ("cameras", 195)):
+            cases = list(sweep.expand(sweep.preset(name, Path("."))))
+            self.assertEqual(len(cases), count)
+            if name in ("auto", "cameras"):
+                hc = [(cube, case["difference"], case["reorder"], case["workers"])
+                      for cube, case in cases if case.get("codec") == "lz4hc"]
+                self.assertCountEqual(hc, [(cube, "auto", "bitpack", w) for cube in sweep.CAMERAS for w in (1, 4)])
         with self.assertRaises(ValueError):
             list(sweep.expand({"inputs": {"a": {}}, "cases": [{}, {"codec": "lz4"}]}))
 

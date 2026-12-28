@@ -63,7 +63,7 @@ Older headers without these flags restore fixed selection, ordinary zlib and a l
 
 MEAN stores one residual per input sample followed by a spatially differenced reference image. The frame count excludes this reference. The decoder reconstructs it from the payload without computing a mean. A single image has no reference.
 
-Codec identifiers and header layouts are independent of build-time codec availability. LZ4/LZ4HC, FastLZ and Rice are bundled. zlib and Zstandard are optional. The generated `xrif_config.h` reports support through `XRIF_HAVE_ZLIB` and `XRIF_HAVE_ZSTD`. Header parsing can read metadata for a disabled codec, but selecting that codec or processing its payload returns `XRIF_ERROR_NOTIMPL`; compression-bound queries return zero. Do not substitute a different codec for the identifier stored in a file.
+Codec identifiers and header layouts are independent of build-time codec availability. LZ4/LZ4HC, FastLZ and Rice are bundled. zlib, Zstandard and XZ are optional. The generated `xrif_config.h` reports support through `XRIF_HAVE_ZLIB`, `XRIF_HAVE_ZSTD` and `XRIF_HAVE_XZ`. Header parsing can read metadata for a disabled codec, but selecting that codec or processing its payload returns `XRIF_ERROR_NOTIMPL`; compression-bound queries return zero. Do not substitute a different codec for the identifier stored in a file.
 
 ## Type and method identifiers
 

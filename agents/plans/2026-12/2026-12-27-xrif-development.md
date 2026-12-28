@@ -95,3 +95,15 @@ The Zstandard setter reported level 4 after an injected native error even though
 The new failure/retry test reached the known unaligned word accesses in the bundled FastLZ encoder. Make a separate, targeted vendor fix. Read words via byte copies, copy precisely the requested literal count and widen the high byte before shifting it on the portable path. The previous portable short-run loop copied eight times the requested length. The new offset-buffer regression exposed a further four-byte read with only three source bytes left after a final match. Skip the unused hash update at that terminal position in both compression levels.
 
 The original and corrected native library produced identical bytes on 4,040 cases at levels 1 and 2, covering lengths 16–511 and selected larger boundaries through 131,072, constant, random, repeating and four-symbol inputs. The portable branch also round-tripped the matrix on this machine. All 50 FastLZ checks and all 31 fault, API, contract and XZ checks passed under ASan and UBSan without disabling alignment checks. Leak detection was disabled under the sandbox. The bundled code retains its own formatting.
+
+## XZ camera check
+
+Run one verified encode/decode per codec on each spatial-experiment prefix. Check the input fingerprints across codecs. Sizes exclude XRIF headers. XZ, Zstandard and LZ4 use MEAN-100 and BITPACK. XRIF Rice uses its own internal predictor. Timing was omitted because coverage and Release tests were running concurrently.
+
+| Cube | Frames | Raw bytes | XZ | Zstandard | LZ4 | XRIF Rice |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| PWFS1 | 100 | 2,880,000 | 1,451,932 | 1,523,005 | 1,540,472 | 1,579,954 |
+| PWFS2 | 100 | 2,880,000 | 1,311,884 | 1,389,967 | 1,420,602 | 1,345,254 |
+| Science | 8 | 16,777,216 | 8,833,396 | 9,276,063 | 9,391,668 | 8,608,947 |
+
+Preset 1 XZ saved 4.7–5.6% against Zstandard on these prefixes. Rice remained smaller on science. Added the availability switch and Paeth selectors to the usage guides.

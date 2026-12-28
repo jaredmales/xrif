@@ -94,9 +94,13 @@ XRIF stores the rounded, PIXELL-differenced reference after the residuals. The h
 
 `xrif_encode_auto()` considers MEAN alongside PREVIOUS and PIXELL for BITPACK with at least 16 frames and sufficient storage. `xrif_allocate()` reserves the extra space when supported. For borrowed or individually allocated buffers, size them with MEAN configured to enable all three choices. Smaller buffers retain the two-way selection if they fit the original methods. See the [camera comparisons and format notes](agents/plans/2026-12/2026-12-27-native-mean.md).
 
+## Paeth prediction
+
+Select `XRIF_DIFFERENCE_PAETH` to predict each integer image independently from its left, upper and upper-left neighbors. Select `XRIF_DIFFERENCE_MEAN_PAETH` to use Paeth only on the stored MEAN reference. For one image, the latter uses Paeth directly. The ordinary MEAN default keeps PIXELL. See the [predictor definitions](doc/header-format.md#paeth-prediction).
+
 ## Wider integers
 
-Signed and unsigned 32- and 64-bit series support PREVIOUS, FIRST, PIXEL0, PIXELL, MEAN and AUTO with BYTEPACK, RENIBBLE and BITPACK. The initial predictor remains PREVIOUS for these widths. Select MEAN explicitly for a sampled reference. Rice and hybrid require 16-bit integers. See the [packing layout](doc/header-format.md#type-and-method-identifiers).
+Signed and unsigned 32- and 64-bit series support PREVIOUS, FIRST, PIXEL0, PIXELL, PAETH, MEAN and AUTO with BYTEPACK, RENIBBLE and BITPACK. The initial predictor remains PREVIOUS for these widths. Select MEAN explicitly for a sampled reference. Rice and hybrid require 16-bit integers. See the [packing layout](doc/header-format.md#type-and-method-identifiers).
 
 ## Timestamp sequences
 

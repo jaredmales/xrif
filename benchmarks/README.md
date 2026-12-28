@@ -18,6 +18,7 @@ With CMake 3.12, create and enter `build-bench` first and configure with `cmake 
 | CMake option | Default | Purpose |
 |---|---|---|
 | `XRIF_BUILD_BENCHMARKS` | `OFF` | Set to `ON` to build the runner. |
+| `XRIF_ENABLE_XZ` | `AUTO` | Enable the XRIF XZ backend and `--codec xz` when liblzma is found. Use `ON` to require it or `OFF` to skip it. |
 | `XRIF_BENCHMARK_CFITSIO` | `AUTO` | Enable FITS input when CFITSIO is found. Use `ON` to require it or `OFF` to skip discovery. Applies only to benchmarks. |
 | `XRIF_BENCHMARK_RICE` | `ON` | Build the [vendored Rice codec](cfitsio/README.md). Set to `OFF` to omit the stock reference. XRIF chunked Rice remains available. |
 | `XRIF_BENCHMARK_JXL` | `AUTO` | Enable lossless JPEG XL when libjxl is detected. Use `ON` to require the encoder and decoder or `OFF` to skip discovery. |

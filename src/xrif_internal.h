@@ -352,6 +352,9 @@ xrif_error_t xrif_mean_transform( xrif_context handle, int inverse, int packed )
 
 /// Choose PREVIOUS, PIXELL or MEAN for validated integer raw data using plane and frame sizes in samples.
 int xrif_choose_predictor( xrif_context handle, size_t plane, size_t frame );
+/// Apply or undo second differences on columns of normalized timestamps.
+xrif_error_t xrif_timespec_transform( xrif_context handle, int inverse );
+
 /// Pack or unpack signed and unsigned 32-bit and 64-bit integers in independent groups.
 xrif_error_t xrif_wide_pack( xrif_context handle, int method, int inverse );
 

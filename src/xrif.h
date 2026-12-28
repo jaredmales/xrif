@@ -199,6 +199,15 @@ typedef uint32_t xrif_dimension_t;
   */
 #define XRIF_DIFFERENCE_PIXELL (310)
 
+/// Predict changes in intervals between timestamp records.
+/** Use UINT64 records with height and depth one and one frame per record. Each record
+ * contains an optional leading counter followed by one or more seconds/nanoseconds
+ * pairs. Set width to twice the number of timestamps plus one if a counter is present.
+ * Nanoseconds must be in [0, 1000000000). Invalid nanoseconds return XRIF_ERROR_BADARG.
+ * \ingroup diff_methods
+ */
+#define XRIF_DIFFERENCE_TIMESPEC ( 400 )
+
 /// Default to MEAN for signed and unsigned 16-bit integers.
 /** New handles retain PREVIOUS for wider integers. Passing this alias explicitly selects MEAN for them.
  * Select XRIF_DIFFERENCE_PREVIOUS explicitly for readers without MEAN support.
@@ -622,6 +631,32 @@ xrif_error_t xrif_delete( xrif_t handle /**< [in] Live ID. Passed by value. */ )
 xrif_error_t xrif_set_difference_method( xrif_t handle,        ///< [in/out] the xrif handle to be configured
                                          int difference_method ///< [in] the new difference method
                                        );
+
+/// Copy a vector of timestamps into one column of the raw records.
+/** Set up and allocate the UINT64 geometry described by \ref XRIF_DIFFERENCE_TIMESPEC first.
+ * The caller retains the non-overlapping input. Other columns and counters stay unchanged.
+ * \returns \ref XRIF_NOERROR on success. Failure leaves the destination unchanged.
+ * \returns \ref XRIF_ERROR_INVALID_HANDLE or \ref XRIF_ERROR_BUSY for an inaccessible ID.
+ * \returns \ref XRIF_ERROR_NULLPTR for a null vector or \ref XRIF_ERROR_BADARG for invalid timestamps.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE for a bad shape, column or count, or \ref XRIF_ERROR_INVALID_TYPE for other types.
+ * \returns \ref XRIF_ERROR_NOT_SETUP or \ref XRIF_ERROR_INSUFFICIENT_SIZE for missing or short storage.
+ * \ingroup xrif_init_fine
+ */
+xrif_error_t xrif_set_timespecs( xrif_t   handle /**< [in/out] Allocated record handle. */,
+                                 uint32_t column /**< [in] Zero-based timestamp column, excluding the counter. */,
+                                 const struct timespec *values /**< [in] Non-null array of count timestamps. */,
+                                 size_t count /**< [in] Number of timestamps, equal to the frame count. */ );
+
+/// Copy one column of decoded records to a vector of timestamps.
+/** The caller owns the non-overlapping output. Use after decoding or populating raw records.
+ * \returns \ref XRIF_NOERROR on success or the errors of \ref xrif_set_timespecs.
+ * A value outside the host time range returns \ref XRIF_ERROR_BADARG. Failure leaves output unchanged.
+ * \ingroup access
+ */
+xrif_error_t xrif_get_timespecs( xrif_t   handle /**< [in] Allocated record handle. */,
+                                 uint32_t column /**< [in] Zero-based timestamp column, excluding the counter. */,
+                                 struct timespec *values /**< [out] Non-null array of count timestamps. */,
+                                 size_t           count /**< [in] Number of timestamps, equal to the frame count. */ );
 
 /// Set the number of frames used to estimate the temporal mean.
 /** Zero uses every frame. Otherwise use at most this many evenly spaced frames,

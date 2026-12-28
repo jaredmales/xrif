@@ -438,6 +438,7 @@ xrif_error_t xrif_impl_set_difference_method( xrif_context handle, int differenc
     case XRIF_DIFFERENCE_FIRST:
     case XRIF_DIFFERENCE_PIXEL0:
     case XRIF_DIFFERENCE_PIXELL:
+    case XRIF_DIFFERENCE_TIMESPEC:
         handle->m_default_difference = fixed_method;
         handle->m_difference_method  = difference_method;
         break;
@@ -1600,6 +1601,8 @@ xrif_error_t xrif_impl_difference( xrif_context handle )
         return xrif_impl_difference_pixel0( handle );
     case XRIF_DIFFERENCE_PIXELL:
         return xrif_impl_difference_pixelL( handle );
+    case XRIF_DIFFERENCE_TIMESPEC:
+        return xrif_timespec_transform( handle, 0 );
     default:
         return XRIF_ERROR_NOTIMPL;
     }
@@ -1635,6 +1638,8 @@ xrif_error_t xrif_impl_undifference( xrif_context handle )
         return xrif_impl_undifference_pixel0( handle );
     case XRIF_DIFFERENCE_PIXELL:
         return xrif_impl_undifference_pixelL( handle );
+    case XRIF_DIFFERENCE_TIMESPEC:
+        return xrif_timespec_transform( handle, 1 );
     default:
         return XRIF_ERROR_NOTIMPL;
     }

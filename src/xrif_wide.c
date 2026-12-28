@@ -39,6 +39,14 @@ static inline uint64_t fold( uint64_t value, size_t bits )
     return ( ( value << 1 ) ^ ( 0 - ( value >> ( bits - 1 ) ) ) ) & mask;
 }
 
+/// Pack each timing field as one sequence so that timestamp jitter stays separate from counters.
+static inline size_t sample_index( xrif_context h, size_t i )
+{
+    if( h->m_difference_method != XRIF_DIFFERENCE_TIMESPEC )
+        return i;
+    return ( i % h->m_frames ) * h->m_width * h->m_height * h->m_depth + i / h->m_frames;
+}
+
 xrif_error_t xrif_wide_pack( xrif_context h, int method, int inverse )
 {
     xrif_geometry g;
@@ -77,7 +85,7 @@ xrif_error_t xrif_wide_pack( xrif_context h, int method, int inverse )
         size_t   count    = n - start < group ? n - start : group;
         if( !inverse )
             for( size_t j = 0; j < count; ++j )
-                lanes[j] = fold( load_sample( raw, width, start + j ), bits );
+                lanes[j] = fold( load_sample( raw, width, sample_index( h, start + j ) ), bits );
         for( size_t shift = 0, plane = 0; shift < bits; shift += field, ++plane )
         {
             unsigned char *p = packed + plane * stride + k;
@@ -96,7 +104,7 @@ xrif_error_t xrif_wide_pack( xrif_context h, int method, int inverse )
         }
         if( inverse )
             for( size_t j = 0; j < count; ++j )
-                save_sample( raw, width, start + j, ( lanes[j] >> 1 ) ^ ( 0 - ( lanes[j] & 1 ) ) );
+                save_sample( raw, width, sample_index( h, start + j ), ( lanes[j] >> 1 ) ^ ( 0 - ( lanes[j] & 1 ) ) );
     }
     return XRIF_NOERROR;
 }

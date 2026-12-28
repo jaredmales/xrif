@@ -71,6 +71,12 @@ XRIF stores the rounded, PIXELL-differenced reference after the residuals. The h
 
 Signed and unsigned 32- and 64-bit series support PREVIOUS, FIRST, PIXEL0, PIXELL, MEAN and AUTO with BYTEPACK, RENIBBLE and BITPACK. The initial predictor remains PREVIOUS for these widths. Select MEAN explicitly for a sampled reference. Rice and hybrid require 16-bit integers. See the [packing layout](doc/header-format.md#type-and-method-identifiers).
 
+## Timestamp sequences
+
+For N timestamps, set dimensions to `2 × 1 × 1 × N` with `XRIF_TYPECODE_UINT64`. Configure `XRIF_DIFFERENCE_TIMESPEC`, BYTEPACK and LZ4, then allocate. Call `xrif_set_timespecs(id, 0, input, N)` before encoding and `xrif_get_timespecs(id, 0, output, N)` after decoding. The arrays contain native `struct timespec` values. XRIF stores fixed-width seconds and nanoseconds independently of struct padding.
+
+For MagAO-X records use width five. Put the counter at raw word `5*i` for record i and pass acquisition and write timestamps as columns 0 and 1. See [timestamp records](doc/header-format.md#timestamp-records) for additional columns, carry handling and interval prediction. Use fixed encoding to retain this predictor.
+
 ## Optional benchmarks
 
 Configure with `-DXRIF_BUILD_BENCHMARKS=ON` to build the [benchmark runner](benchmarks/README.md).

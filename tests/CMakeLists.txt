@@ -19,6 +19,7 @@ set(xrif_tests
     xrif_test_packed_parallel
     xrif_test_mean
     xrif_test_wide
+    xrif_test_timespec
     xrif_test_zlib_adaptive
     xrif_test_hybrid
     xrif_test_rice

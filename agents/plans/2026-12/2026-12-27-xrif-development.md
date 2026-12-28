@@ -19,3 +19,11 @@ Use unsigned arithmetic for all wide legacy differences. Calculate exact signed 
 Verify signed and unsigned extremes, carries between halves, odd plane lengths, depth, serial and parallel operation, all predictors and packing choices, header-based decoding and small-buffer rejection under sanitizers.
 
 All 12 selected Release suites passed. The wide and MEAN suites also passed under ASan and UBSan with optional codecs disabled.
+
+## Timestamp records
+
+Use method 400 with one UINT64 frame per record, optional leading counter and any number of adjacent seconds and nanoseconds pairs. Column accessors convert native timespec vectors without serializing host padding. Validate the entire column before copying. Predict interval changes with base-billion carries and modular seconds. Center fractional residuals and pack columns consecutively so counter and clock jitter stay separate. This is an XRIF facility. MagAO-X integration remains separate.
+
+A first implementation left negative jitter close to a billion and interleaved the fields. On 100,000 synthetic 1 kHz records it expanded the five-word BYTEPACK/LZ4 result from 755,831 bytes with PREVIOUS to 1,192,415. Centering the residuals and grouping columns reduced that to 415,947 bytes (10.4% of raw). A standalone clock used 206,391 bytes versus 318,811 for PREVIOUS. Inputs used a counter from zero, epoch 1700000000, clocks separated by 30 µs, and 0–2047 ns jitter per clock from the top 11 bits of a 32-bit LCG seeded at 1 (1664525, 1013904223). These are synthetic measurements.
+
+Release and ASan/UBSan tests passed for clock reversals, counter wrap, carries, malformed records, output preservation, header restoration and compression of uniform sequences. C11/C++17 static and shared probes passed with BITPACK and LZ4. Verified both accessors in Doxygen.

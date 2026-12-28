@@ -91,6 +91,15 @@ For 32- and 64-bit packing, preserve frame zero verbatim for FIRST and PREVIOUS0
 | 210 | MEAN with a stored spatially differenced reference |
 | 300 | PIXEL0: preceding-pixel differencing |
 | 310 | PIXELL: row/column differencing |
+| 400 | TIMESPEC: changes in timestamp intervals |
+
+### Timestamp records
+
+Method 400 uses UINT64 with height and depth one. Each frame holds one record. An odd width indicates a leading modulo-2⁶⁴ counter. Remaining words are pairs of two’s-complement seconds and normalized nanoseconds in [0, 10⁹). Width two represents a timestamp vector. Width five represents a frame counter and acquisition and write timestamps.
+
+Leave record zero intact. Subtract the previous record from each subsequent record, then subtract the previous interval from each interval after the first. Use modulo-2⁶⁴ seconds with base-10⁹ carry and borrow. In records after zero, move fractional parts of at least 500,000,000 ns into [−500,000,000, 500,000,000) by incrementing the seconds field and subtracting a billion nanoseconds. When packing, visit all frames of one field before the next field. NONE keeps record order. Reverse these steps for decoding.
+
+### Reordering
 
 | Reorder value | Meaning |
 | --- | --- |

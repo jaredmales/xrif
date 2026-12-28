@@ -10,6 +10,9 @@
 #else
     #include <pthread.h>
     #include <sched.h>
+    #include <setjmp.h>
+    #include <stdlib.h>
+    #include <errno.h>
 #endif
 
 /// \cond
@@ -59,7 +62,21 @@ static xrif_error_t destroy( xrif_context handle )
 #define test_after_invalidation( id ) pause_worker()
 #define xrif_impl_new construct
 #define xrif_impl_delete destroy
+#ifndef _WIN32
+// Force an unusable mutex without corrupting a real pthread object. Observe the fatal
+// path in this test translation unit only, before a registry entry can be touched.
+static jmp_buf fatal;
+static int     broken_lock;
+    #define pthread_mutex_lock( ptr ) ( broken_lock ? EINVAL : pthread_mutex_lock( ptr ) )
+    #define pthread_mutex_unlock( ptr ) ( broken_lock ? EINVAL : pthread_mutex_unlock( ptr ) )
+    #define abort() ( broken_lock ? longjmp( fatal, 1 ) : abort() )
+#endif
 #include "../src/xrif_registry.c"
+#ifndef _WIN32
+    #undef abort
+    #undef pthread_mutex_unlock
+    #undef pthread_mutex_lock
+#endif
 #undef xrif_impl_delete
 #undef xrif_impl_new
 #undef test_after_admission
@@ -369,6 +386,27 @@ START_TEST( registry_limits )
 }
 END_TEST
 
+#ifndef _WIN32
+/// registry_lock_failure
+/** Verify that registry access cannot continue after a mutex operation fails.
+ * \ingroup xrif_test_registry
+ */
+START_TEST( registry_lock_failure )
+{
+    broken_lock = 1;
+    if( setjmp( fatal ) == 0 )
+    {
+        if( _i )
+            lock_registry();
+        else
+            unlock_registry();
+        ck_abort_msg( "Registry continued with an unusable lock" );
+    }
+    broken_lock = 0;
+}
+END_TEST
+#endif
+
 /// Run the registry contract against the configured capacity.
 int main( void )
 {
@@ -380,6 +418,9 @@ int main( void )
     tcase_add_loop_test( tc, registry_writers, 0, 3 );
     tcase_add_loop_test( tc, registry_delete, 0, 2 );
     tcase_add_test( tc, registry_limits );
+#ifndef _WIN32
+    tcase_add_loop_test( tc, registry_lock_failure, 0, 2 );
+#endif
     suite_add_tcase( suite, tc );
     SRunner *runner = srunner_create( suite );
     srunner_run_all( runner, CK_NORMAL );

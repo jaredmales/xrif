@@ -13,7 +13,7 @@ To-dos as of 2026-12-27:
    - add other relevant codecs they used for comparison as benchmarks
 [x] add xz as a backend, and also include xz in the benchmarks
    - may need to check if install needed.
-[] check test coverage
+[x] check test coverage
    - goal is 100% function and line coverage
    - implement additional tests as needed
 [x] switch test doxygen documentation to the method used in mxlib and MagAO-X

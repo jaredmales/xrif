@@ -7,9 +7,20 @@
 #include <check.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef XRIF_NO_OMP
+    #include <omp.h>
+#endif
 
 /// \cond
 #ifndef __DOXY_ONLY__
+static int fail_reference;
+    #define xrif_reference_transform( h, inverse )                                                                     \
+        ( fail_reference ? XRIF_ERROR_FAILURE : xrif_reference_transform( h, inverse ) )
+    #include "../src/xrif_difference_mean.c"
+    #define fold wide_fold
+    #include "../src/xrif_wide.c"
+    #undef fold
+    #undef xrif_reference_transform
 // Substitute only calls inside the test's copies of the adapters. Each suite runs with real XRIF storage.
 static int fail_compress, fail_alloc;
     #define LZ4_compress_fast( ... ) ( fail_compress ? 0 : LZ4_compress_fast( __VA_ARGS__ ) )
@@ -56,7 +67,9 @@ static int fail_end, fail_bound, fail_init, fail_reset;
         #include "../src/xrif_compress_zlib.c"
         #include "../src/xrif_zlib_adaptive.c"
         #if XRIF_HAVE_ZSTD
+            #define ZSTD_decompress( ... ) ( fail_compress ? SIZE_MAX : ZSTD_decompress( __VA_ARGS__ ) )
             #include "../src/xrif_compress_hybrid.c"
+            #undef ZSTD_decompress
         #endif
         #undef deflateEnd
         #undef inflateEnd
@@ -237,6 +250,159 @@ START_TEST( adaptive_fallback )
 END_TEST
 #endif
 
+/// reference_failure
+/** Reject short MEAN buffers and stop before applying residuals if the reference fails to decode.
+ * \ingroup xrif_test_codec_failures
+ */
+START_TEST( reference_failure )
+{
+#ifdef __DOXY_ONLY__
+    xrif_undifference_mean();
+#endif
+    xrif_context h;
+    ck_assert_int_eq( xrif_impl_new( &h ), 0 );
+    ck_assert_int_eq( xrif_impl_set_size( h, 4, 1, 1, 2, _i ? XRIF_TYPECODE_UINT64 : XRIF_TYPECODE_UINT16 ), 0 );
+    ck_assert_int_eq( xrif_impl_configure( h, XRIF_DIFFERENCE_MEAN, XRIF_REORDER_BITPACK, XRIF_COMPRESS_NONE ), 0 );
+    ck_assert_int_eq( xrif_impl_difference_mean( h ), XRIF_ERROR_NOT_SETUP );
+    ck_assert_int_eq( xrif_wide_pack( h, XRIF_REORDER_BITPACK, 0 ), XRIF_ERROR_NOT_SETUP );
+    ck_assert_int_eq( xrif_impl_allocate( h ), 0 );
+    if( !_i )
+        ck_assert_int_eq( xrif_wide_pack( h, XRIF_REORDER_BITPACK, 0 ), XRIF_ERROR_INVALID_TYPE );
+    size_t capacity      = h->m_raw_buffer_size;
+    h->m_raw_buffer_size = h->m_raw_size;
+    ck_assert_int_eq( xrif_impl_undifference_mean( h ), XRIF_ERROR_INSUFFICIENT_SIZE );
+    ck_assert_int_eq( xrif_impl_reorder_bitpack( h ), XRIF_ERROR_INSUFFICIENT_SIZE );
+    h->m_raw_buffer_size = capacity;
+    unsigned char original[8 * sizeof( uint64_t )], residuals[12 * sizeof( uint64_t )];
+    for( size_t i = 0; i < sizeof( original ); ++i )
+        original[i] = (unsigned char)( i * 23 );
+    memcpy( h->m_raw_buffer, original, h->m_raw_size );
+    ck_assert_int_eq( xrif_impl_difference_mean( h ), 0 );
+    ck_assert_int_eq( xrif_impl_reorder_bitpack( h ), 0 );
+    memset( h->m_raw_buffer, 0, capacity );
+    ck_assert_int_eq( xrif_impl_unreorder_bitpack( h ), 0 );
+    size_t stored = 12 * h->m_data_size;
+    memcpy( residuals, h->m_raw_buffer, stored );
+    fail_reference = 1;
+    ck_assert_int_eq( xrif_impl_undifference_mean( h ), XRIF_ERROR_FAILURE );
+    fail_reference = 0;
+    ck_assert_mem_eq( h->m_raw_buffer, residuals, stored );
+    ck_assert_int_eq( xrif_impl_undifference_mean( h ), 0 );
+    ck_assert_mem_eq( h->m_raw_buffer, original, h->m_raw_size );
+    ck_assert_int_eq( xrif_impl_delete( h ), 0 );
+}
+END_TEST
+
+/// invalid_extents
+/** Check geometry failures before data access and reject an invalid tiny FastLZ level.
+ * \ingroup xrif_test_codec_failures
+ */
+START_TEST( invalid_extents )
+{
+    xrif_context  h;
+    xrif_geometry g;
+    ck_assert_int_eq( xrif_impl_new( &h ), 0 );
+    ck_assert_uint_eq( xrif_impl_min_compressed_size_fastlz( h ), 0 );
+    ck_assert_uint_eq( xrif_impl_min_compressed_size_zstd( h ), 0 );
+    ck_assert_int_eq( xrif_impl_set_size( h, 2, 1, 1, 1, XRIF_TYPECODE_UINT16 ), 0 );
+    ck_assert_int_eq( xrif_impl_configure( h, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, XRIF_COMPRESS_FASTLZ ), 0 );
+    ck_assert_int_eq( xrif_impl_allocate( h ), 0 );
+    h->m_fastlz_level = 3;
+    ck_assert_int_eq( xrif_impl_compress( h ), XRIF_ERROR_INVALIDCONFIG );
+    ck_assert_int_eq( xrif_validate_reorder( h, &g, 0, 999 ), XRIF_ERROR_INVALID_SIZE );
+    h->m_type_code = 99;
+    ck_assert_int_eq( xrif_geometry_get( h, &g ), XRIF_ERROR_INVALID_TYPE );
+    ck_assert_int_eq( xrif_impl_reset( h ), 0 );
+
+    // Exercise extent calculations only. No memory proportional to the shapes is allocated.
+#if SIZE_MAX == UINT64_MAX
+    const uint32_t width = 1u << 31, height = 1u << 30;
+#else
+    const uint32_t width = 1u << 15, height = 1u << 14;
+#endif
+    ck_assert_int_eq( xrif_impl_set_size( h, width, height, 1, 3, XRIF_TYPECODE_UINT16 ), 0 );
+    ck_assert_int_eq( xrif_impl_configure( h, XRIF_DIFFERENCE_MEAN, XRIF_REORDER_BITPACK, XRIF_COMPRESS_NONE ), 0 );
+    ck_assert_uint_eq( xrif_impl_min_reordered_size( h ), 0 );
+#if XRIF_HAVE_ZLIB && XRIF_HAVE_ZSTD
+    ck_assert_uint_eq( xrif_hybrid_bound( h ), 0 );
+#endif
+    // A byte cube can fit when the requested 16-plane padded representation cannot.
+    ck_assert_int_eq( xrif_geometry_make( &g, width + ( width - 1 ), 1, 1, width + ( width - 1 ), XRIF_TYPECODE_UINT8 ),
+                      0 );
+    ck_assert_uint_eq( xrif_reordered_bytes( &g, g.m_storage_frames - 1, XRIF_REORDER_BITPACK ), 0 );
+#if XRIF_HAVE_ZSTD
+    // The native bound exceeds PTRDIFF_MAX. Supply metadata only and intercept any backend call.
+    ck_assert_int_eq( xrif_impl_set_size( h, width, height, 1, 2, XRIF_TYPECODE_UINT16 ), 0 );
+    ck_assert_int_eq( xrif_impl_configure( h, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, XRIF_COMPRESS_ZSTD ), 0 );
+    char raw, reordered;
+    h->m_raw_buffer       = &raw;
+    h->m_reordered_buffer = &reordered;
+    h->m_raw_buffer_size = h->m_reordered_buffer_size = SIZE_MAX;
+    fail_compress                                     = 1;
+    ck_assert_int_eq( xrif_impl_compress_zstd( h ), XRIF_ERROR_INVALID_SIZE );
+    fail_compress = 0;
+#endif
+    ck_assert_int_eq( xrif_impl_delete( h ), 0 );
+}
+END_TEST
+
+/// rice_surplus
+/** Reject surplus bytes both inside and beyond the maximum chunk extent.
+ * \ingroup xrif_test_codec_failures
+ */
+START_TEST( rice_surplus )
+{
+    xrif_t id;
+    ck_assert_int_eq( xrif_new( &id ), 0 );
+    ck_assert_int_eq( xrif_set_size( id, 32, 1, 1, 1, XRIF_TYPECODE_UINT16 ), 0 );
+    ck_assert_int_eq( xrif_configure( id, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, XRIF_COMPRESS_RICE ), 0 );
+    ck_assert_int_eq( xrif_set_compress_on_raw( id, 0 ), 0 );
+    ck_assert_int_eq( xrif_allocate_raw( id ), 0 );
+    char payload[128] = { 0 };
+    ck_assert_int_eq( xrif_set_compressed( id, payload, sizeof( payload ) ), 0 );
+    memset( xrif_raw_buffer( id ), 0, 64 );
+    ck_assert_int_eq( xrif_encode( id ), 0 );
+    ck_assert_int_eq( xrif_set_compressed_size( id, xrif_compressed_size( id ) + 1 ), 0 );
+    ck_assert_int_eq( xrif_decode( id ), XRIF_ERROR_INVALID_SIZE );
+    ck_assert_int_eq( xrif_set_compressed_size( id, sizeof( payload ) ), 0 );
+    ck_assert_int_eq( xrif_decode( id ), XRIF_ERROR_INVALID_SIZE );
+    ck_assert_int_eq( xrif_delete( id ), 0 );
+}
+END_TEST
+
+#if XRIF_HAVE_ZLIB && XRIF_HAVE_ZSTD
+/// hybrid_failure
+/** Cap the worker team at the plane count and propagate errors from a valid Zstandard frame.
+ * \ingroup xrif_test_codec_failures
+ */
+START_TEST( hybrid_failure )
+{
+    xrif_context h;
+    ck_assert_int_eq( xrif_impl_new( &h ), 0 );
+    ck_assert_int_eq( xrif_hybrid_transfer( h, 0 ), XRIF_ERROR_NOT_SETUP );
+    ck_assert_int_eq( xrif_impl_set_size( h, 256, 16, 1, 1, XRIF_TYPECODE_UINT16 ), 0 );
+    ck_assert_int_eq( xrif_impl_configure( h, XRIF_DIFFERENCE_NONE, XRIF_REORDER_BITPACK, XRIF_COMPRESS_HYBRID ), 0 );
+    ck_assert_int_eq( xrif_impl_allocate( h ), 0 );
+    memset( h->m_raw_buffer, 0, h->m_raw_size );
+    #ifndef XRIF_NO_OMP
+    int saved = omp_get_max_threads();
+    omp_set_num_threads( 17 );
+    h->m_omp_parallel = 1;
+    #endif
+    ck_assert_int_eq( xrif_impl_encode( h ), 0 );
+    #ifndef XRIF_NO_OMP
+    omp_set_num_threads( saved );
+    #endif
+    ck_assert_int_eq( xrif_impl_set_compress_direction( h, XRIF_DIRECTION_DECOMPRESS ), 0 );
+    fail_compress = 1;
+    ck_assert_int_eq( xrif_impl_decode( h ), XRIF_ERROR_LIBERR );
+    fail_compress = 0;
+    ck_assert_int_eq( xrif_impl_decode( h ), 0 );
+    ck_assert_int_eq( xrif_impl_delete( h ), 0 );
+}
+END_TEST
+#endif
+
 /// Run failure and recovery tests independently of external codec availability.
 int main( void )
 {
@@ -244,6 +410,12 @@ int main( void )
     TCase *tests = tcase_create( "failures" );
     tcase_add_loop_test( tests, failed_payload, 0, 4 + XRIF_HAVE_ZSTD );
     tcase_add_test( tests, rice_workspace );
+    tcase_add_test( tests, rice_surplus );
+    tcase_add_test( tests, invalid_extents );
+    tcase_add_loop_test( tests, reference_failure, 0, 2 );
+#if XRIF_HAVE_ZLIB && XRIF_HAVE_ZSTD
+    tcase_add_test( tests, hybrid_failure );
+#endif
 #if XRIF_HAVE_ZSTD
     tcase_add_loop_test( tests, zstd_failures, 0, 2 );
 #endif

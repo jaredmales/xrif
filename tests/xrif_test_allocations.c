@@ -426,6 +426,26 @@ START_TEST( setter_lifetimes )
 }
 END_TEST
 
+/// mean_capacity_fallback
+/** Keep the original BITPACK allocation when an extra reference would exceed LZ4's input limit.
+ * Stop at the first allocation to avoid reserving gigabytes.
+ * \ingroup xrif_test_allocations
+ */
+START_TEST( mean_capacity_fallback )
+{
+    xrif_context h;
+    ck_assert_int_eq( xrif_impl_new( &h ), 0 );
+    ck_assert_int_eq( xrif_impl_set_size( h, 61000000, 1, 1, 16, XRIF_TYPECODE_UINT16 ), 0 );
+    ck_assert_int_eq( xrif_impl_configure( h, XRIF_DIFFERENCE_PREVIOUS, XRIF_REORDER_BITPACK, XRIF_COMPRESS_LZ4 ), 0 );
+    ck_assert_uint_gt( xrif_impl_min_compressed_size( h ), 0 );
+    arm_failure( 1 );
+    ck_assert_int_eq( xrif_impl_allocate( h ), XRIF_ERROR_MALLOC );
+    assert_failure_reached( 1 );
+    ck_assert_int_eq( h->m_difference_method, XRIF_DIFFERENCE_PREVIOUS );
+    ck_assert_int_eq( xrif_impl_delete( h ), 0 );
+}
+END_TEST
+
 /// validation_preflight
 /**
  * Unconfigured geometry and unsupported method/codec bounds reject before allocation or release.
@@ -493,6 +513,7 @@ int main( void )
     TCase *tests = tcase_create( "ownership" );
     tcase_add_checked_fixture( tests, allocation_setup, allocation_teardown );
     tcase_add_test( tests, constructor_failure );
+    tcase_add_test( tests, mean_capacity_fallback );
     tcase_add_loop_test( tests, individual_failures, 0, 27 );
     tcase_add_loop_test( tests, aggregate_failures, 0, 45 );
     tcase_add_loop_test( tests, setter_lifetimes, 0, 6 );

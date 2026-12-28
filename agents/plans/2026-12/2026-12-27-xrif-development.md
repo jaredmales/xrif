@@ -117,3 +117,17 @@ The integrated coverage target with one randomized trial passed all 33 suites an
 Consume a group of 32 unary zero bits only when all 32 are available. Use one check for the terminating bit, including a partial final group. Preserve the quotient limit and on-wire representation. Exercise insufficient encoder space, missing block tags, truncated literal and remainder data and an out-of-range quotient alongside the existing long-prefix checks.
 
 The API and Rice suites passed in the full Release build, with optional backends and OpenMP disabled, and under ASan and UBSan.
+
+## Allocation, registry and codec boundaries
+
+Exercise the allocation fallback when the cube fits LZ4 and a MEAN reference would exceed the input limit. Intercept allocation so no large buffers are needed. Verify the fatal POSIX mutex paths in an isolated registry copy with simulated failures. Add checks for short buffers, size overflow, invalid FastLZ levels, surplus Rice bytes, hybrid worker limits and recovery after a Zstandard plane error.
+
+The first capture reached all 4,341 lines but missed one of 699 function records. The fault-injection build names its private copy of the wide folding helper differently to avoid a symbol collision. Feed the reference failure test actual packed 16-bit and 64-bit MEAN residuals. Confirm that a failed decode leaves both the reference and residuals unchanged, then retry and compare every original byte.
+
+## Final validation
+
+GCC 15 and LCOV reported **699/699 functions and 4,341/4,341 lines** across 31 project source files, including 179/179 functions and 371/371 lines in the C++17 header. The clean coverage build passed all 33 suites with OpenMP, zlib, Zstandard, XZ and C++ tests enabled. Reproduce with `OMP_NUM_THREADS=4 CFLAGS=-DXRIF_TEST_TRIALS=1 cmake --build <build-dir> --target coverage` after configuring those dependencies. This uses one randomized trial per geometry. The counts cover instrumented project sources for this configuration, including test-local copies. They exclude bundled libraries, generated tables and benchmarks. They do not measure branch coverage.
+
+All 37 Release tests passed with normal repetition counts. Nine targeted suites passed with OpenMP and all three external codecs disabled. The installed C11 and C++17 consumers passed with shared and static libraries. Targeted ASan and UBSan runs passed for registry, allocation, codec failure, API, Rice, MEAN, wide integer, timestamp and both C++ linkage suites. Leak detection was disabled. Verified the generated groups for 270 C and two C++ cases and all 173 C++ links. The 15 existing Doxygen configuration and layout warnings remain.
+
+Keep MagAO-X migration and floating-point transforms for separate work. The fixed predictors remain benchmark options. Revisit them with optimized implementations if their size benefit warrants it.

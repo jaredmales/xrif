@@ -167,6 +167,8 @@ def validate_rows(rows, options):
                 f"Unexpected settings or unverified sample {i}")
         if row["frames"] == "1" and (diff == "mean" or re.fullmatch(r"mean-[0-9]+", diff)):
             diff = "pixell"
+        if row["frames"] == "1" and diff == "mean-paeth":
+            diff = "paeth"
         require(row["difference"] in (("auto-previous", "auto-pixell", "auto-mean") if diff == "auto" else (diff,)),
                 "Incorrect predictor")
         require(all(row[k] == rows[0][k] for k in FIELDS if k not in VARIABLE), "Inconsistent samples")

@@ -141,13 +141,12 @@ xrif_error_t xrif_wide_mean( xrif_context h, int inverse )
         return rv;
     if( h->m_raw_buffer_size < g.m_raw_bytes )
         return XRIF_ERROR_INSUFFICIENT_SIZE;
-    xrif_handle ref         = *h;
-    ref.m_frames            = 1;
-    ref.m_difference_method = XRIF_DIFFERENCE_PIXELL;
+    xrif_handle ref = *h;
+    ref.m_frames    = 1;
     ref.m_raw_buffer += h->m_raw_size;
     ref.m_raw_size = ref.m_raw_buffer_size = g.m_frame_bytes;
     ref.m_own_raw                          = 0;
-    if( inverse && ( rv = xrif_impl_undifference_pixelL( &ref ) ) )
+    if( inverse && ( rv = xrif_reference_transform( &ref, 1 ) ) )
         return rv;
     size_t frame = g.m_frame_pixels, width = g.m_element_bytes;
 #ifndef XRIF_NO_OMP
@@ -164,7 +163,7 @@ xrif_error_t xrif_wide_mean( xrif_context h, int inverse )
             save_sample( h->m_raw_buffer, width, j, inverse ? value + mean : value - mean );
         }
     }
-    return inverse ? XRIF_NOERROR : xrif_impl_difference_pixelL( &ref );
+    return inverse ? XRIF_NOERROR : xrif_reference_transform( &ref, 0 );
 }
 
 /// Count varying bits in a group of neighboring residuals.

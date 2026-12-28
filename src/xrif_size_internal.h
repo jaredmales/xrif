@@ -117,10 +117,17 @@ static inline int xrif_mean_candidate( xrif_context handle )
              xrif_wide_integer( handle ) );
 }
 
+/// Both mean variants use exactly one additional frame for a series.
+static inline int xrif_uses_mean( xrif_context handle )
+{
+    return handle->m_difference_method == XRIF_DIFFERENCE_MEAN ||
+           handle->m_difference_method == XRIF_DIFFERENCE_MEAN_PAETH;
+}
+
 /// Include the stored reference in the working extent, leaving public dimensions unchanged.
 static inline xrif_error_t xrif_expand_mean( xrif_context handle, xrif_geometry *geometry )
 {
-    if( handle->m_difference_method != XRIF_DIFFERENCE_MEAN || handle->m_frames == 1 )
+    if( !xrif_uses_mean( handle ) || handle->m_frames == 1 )
         return XRIF_NOERROR;
     if( handle->m_type_code != XRIF_TYPECODE_INT16 && handle->m_type_code != XRIF_TYPECODE_UINT16 &&
         !xrif_wide_integer( handle ) )

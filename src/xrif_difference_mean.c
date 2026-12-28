@@ -30,10 +30,10 @@ xrif_error_t xrif_mean_transform( xrif_context handle, int inverse, int packed )
 {
     if( !handle )
         return XRIF_ERROR_NULLPTR;
-    if( handle->m_difference_method != XRIF_DIFFERENCE_MEAN )
+    if( !xrif_uses_mean( handle ) )
         return XRIF_ERROR_INVALIDCONFIG;
     if( handle->m_frames == 1 )
-        return inverse ? xrif_impl_undifference_pixelL( handle ) : xrif_impl_difference_pixelL( handle );
+        return xrif_reference_transform( handle, inverse );
 
     if( xrif_wide_integer( handle ) )
         return xrif_wide_mean( handle, inverse );
@@ -57,7 +57,6 @@ xrif_error_t xrif_mean_transform( xrif_context handle, int inverse, int packed )
     // A local view borrows just the last frame. No registry slot or codec ownership is transferred.
     xrif_handle ref         = *handle;
     ref.m_frames            = 1;
-    ref.m_difference_method = XRIF_DIFFERENCE_PIXELL;
     ref.m_raw_buffer += handle->m_raw_size;
     ref.m_raw_buffer_size = ref.m_raw_size = geometry.m_frame_bytes;
     ref.m_own_raw                          = 0;
@@ -82,7 +81,7 @@ xrif_error_t xrif_mean_transform( xrif_context handle, int inverse, int packed )
 
     if( inverse )
     {
-        rv = xrif_impl_undifference_pixelL( &ref );
+        rv = xrif_reference_transform( &ref, 1 );
         if( rv )
             return rv;
         if( packed )
@@ -96,7 +95,7 @@ xrif_error_t xrif_mean_transform( xrif_context handle, int inverse, int packed )
     mean_tiles( series, frames, workers, false, selected );
     if( !packed )
         apply_reference( series.m_raw, frame, frames, handle->m_omp_parallel, 0 );
-    rv = xrif_impl_difference_pixelL( &ref );
+    rv = xrif_reference_transform( &ref, 0 );
     if( !rv && packed )
         mean_range( series, frame * frames, 0, frame, false );
     return rv;

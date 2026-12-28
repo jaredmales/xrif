@@ -40,6 +40,8 @@ static const method codecs[] = { { "lz4", XRIF_COMPRESS_LZ4 },
 static const method predictors[] = { { "mean", XRIF_DIFFERENCE_MEAN },
                                      { "previous", XRIF_DIFFERENCE_PREVIOUS },
                                      { "pixell", XRIF_DIFFERENCE_PIXELL },
+                                     { "paeth", XRIF_DIFFERENCE_PAETH },
+                                     { "mean-paeth", XRIF_DIFFERENCE_MEAN_PAETH },
                                      { "auto", XRIF_DIFFERENCE_PREVIOUS },
                                      { NULL, 0 } };
 
@@ -201,7 +203,7 @@ static bool setup( const bench_case *cfg, bench_session *s )
     int difference =
         mean || !strcmp( cfg->m_difference, "none" ) ? XRIF_DIFFERENCE_NONE : lookup( predictors, cfg->m_difference );
     if( native )
-        difference = XRIF_DIFFERENCE_MEAN;
+        difference = !strcmp( cfg->m_difference, "mean-paeth" ) ? XRIF_DIFFERENCE_MEAN_PAETH : XRIF_DIFFERENCE_MEAN;
     s->m_auto = !strcmp( cfg->m_difference, "auto" );
     if( !codec )
     {
@@ -318,6 +320,8 @@ static bool roundtrip( bench_session *s, bench_sample *sample )
         !measure( s, id, false, &sample->m_encode_ns ) )
         return false;
     int selected = xrif_difference_method( id );
+    if( s->m_mean == BENCH_MEAN_NATIVE && selected == XRIF_DIFFERENCE_PAETH )
+        sample->m_difference = "paeth";
     if( s->m_mean == BENCH_MEAN_NATIVE && selected == XRIF_DIFFERENCE_PIXELL )
         sample->m_difference = "pixell";
     if( s->m_auto )
@@ -343,7 +347,7 @@ static bool roundtrip( bench_session *s, bench_sample *sample )
         return false;
     }
     sample->m_payload_bytes = size;
-    if( s->m_mean_id != XRIF_NULL_HANDLE || selected == XRIF_DIFFERENCE_MEAN )
+    if( s->m_mean_id != XRIF_NULL_HANDLE || selected == XRIF_DIFFERENCE_MEAN || selected == XRIF_DIFFERENCE_MEAN_PAETH )
     {
         // Invalidate the stored reference outside the payload even when the stream has expanded.
         size_t first = size > s->m_bytes ? size : s->m_bytes;

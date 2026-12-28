@@ -56,7 +56,7 @@ Unused option bytes are zero. Write the header after encoding and before changin
 | 1 | AUTO selected the concrete method at bytes 30–31. Query with `xrif_auto_selected` and repeat selection with `xrif_encode_auto`. |
 | 2 | Adaptive zlib requested. The decoder still uses ordinary inflate. |
 | 4 | Bytes 36–39 hold the MEAN limit. Zero uses all frames. Other values use the smaller of the limit and frame count. |
-| 8 | MEAN requested for one image. The concrete predictor is PIXELL. |
+| 8 | MEAN requested for one image. The concrete predictor is PIXELL or PAETH. |
 
 Older headers without these flags restore fixed selection, ordinary zlib and a limit of 100. Ignore unknown flag bits. Runtime settings such as thread count, compression direction and buffer ownership stay local.
 
@@ -88,10 +88,16 @@ For 32- and 64-bit packing, preserve frame zero verbatim for FIRST and PREVIOUS0
 | 100 | PREVIOUS0: previous-frame reference, first frame left unchanged (deprecated) |
 | 101 | PREVIOUS: previous-frame reference with first-frame pixelL differencing |
 | 200 | FIRST: first-frame reference |
-| 210 | MEAN with a stored spatially differenced reference |
+| 210 | MEAN with a stored PIXELL reference |
+| 211 | MEAN with a stored PAETH reference |
 | 300 | PIXEL0: preceding-pixel differencing |
 | 310 | PIXELL: row/column differencing |
+| 320 | PAETH within each integer plane |
 | 400 | TIMESPEC: changes in timestamp intervals |
+
+### Paeth prediction
+
+Predict each pixel using whichever of left, above and upper left is closest to left + above − upper left in the declared sample domain, resolving ties in that order. Use zero at the origin and the only available neighbor along either edge. Residuals wrap modulo the sample width. Reset at each depth plane and frame. Method 211 uses this rule only on the mean image. Distinct method IDs prevent readers limited to method 210 from interpreting Paeth residuals as PIXELL.
 
 ### Timestamp records
 

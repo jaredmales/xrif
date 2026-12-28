@@ -352,6 +352,12 @@ xrif_error_t xrif_mean_transform( xrif_context handle, int inverse, int packed )
 
 /// Choose PREVIOUS, PIXELL or MEAN for validated integer raw data using plane and frame sizes in samples.
 int xrif_choose_predictor( xrif_context handle, size_t plane, size_t frame );
+/// Predict or reconstruct each integer plane independently with Paeth.
+xrif_error_t xrif_paeth_transform( xrif_context handle, int inverse );
+
+/// Apply the spatial predictor selected by the MEAN variant to a single-frame view.
+xrif_error_t xrif_reference_transform( xrif_context handle, int inverse );
+
 /// Apply or undo second differences on columns of normalized timestamps.
 xrif_error_t xrif_timespec_transform( xrif_context handle, int inverse );
 

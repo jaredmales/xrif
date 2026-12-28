@@ -154,12 +154,14 @@ START_TEST( roundtrip )
                             XRIF_COMPRESS_LZ4,
                             XRIF_COMPRESS_LZ4,
                             XRIF_COMPRESS_LZ4 };
-    int       k = _i / 2, on_raw = _i % 2;
+    int       k = ( _i % 12 ) / 2, on_raw = _i % 2;
     uint32_t  width  = k == 1 ? 9 : ( k == 5 ? 13 : 4104 );
     uint32_t  depth  = k == 1 ? 1 : 2;
     uint32_t  frames = k == 1 ? 8 : 23;
     xrif_t    id =
         cube( width, depth, frames, k % 2 ? XRIF_TYPECODE_UINT16 : XRIF_TYPECODE_INT16, reorder[k], codec[k], on_raw );
+    int method = _i >= 12 ? XRIF_DIFFERENCE_MEAN_PAETH : XRIF_DIFFERENCE_MEAN;
+    ck_assert_int_eq( xrif_set_difference_method( id, method ), XRIF_NOERROR );
     size_t    bytes = (size_t)width * depth * frames * 2;
     uint16_t *input = malloc( bytes );
     ck_assert_ptr_nonnull( input );
@@ -181,7 +183,7 @@ START_TEST( roundtrip )
     ck_assert_int_eq( xrif_new( &id ), XRIF_NOERROR );
     uint32_t length;
     ck_assert_int_eq( xrif_read_header_sized( id, &length, header, sizeof( header ) ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_difference_method( id ), XRIF_DIFFERENCE_MEAN );
+    ck_assert_int_eq( xrif_difference_method( id ), method );
     ck_assert_uint_eq( xrif_frames( id ), frames );
     ck_assert_uint_eq( xrif_mean_size( id ), 3 );
     ck_assert_int_eq( xrif_set_compress_on_raw( id, on_raw ), XRIF_NOERROR );
@@ -290,6 +292,33 @@ START_TEST( metadata )
 }
 END_TEST
 
+/// \test Check \ref XRIF_DIFFERENCE_PAETH against an independent signed 16-bit calculation.
+START_TEST( paeth )
+{
+    int16_t input[] = { -10, 20, 10, -32768, 5, -10, -30, 32767, 8, 3, 2, 1 };
+    xrif_t  id      = cube( 4, 1, 1, XRIF_TYPECODE_INT16, XRIF_REORDER_BITPACK, XRIF_COMPRESS_LZ4, 1 );
+    ck_assert_int_eq( xrif_set_size( id, 4, 3, 1, 1, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_set_difference_method( id, XRIF_DIFFERENCE_MEAN_PAETH ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_difference_method( id ), XRIF_DIFFERENCE_PAETH );
+    ck_assert_int_eq( xrif_allocate( id ), XRIF_NOERROR );
+    uint16_t *raw = (uint16_t *)xrif_raw_buffer( id );
+    memcpy( raw, input, sizeof input );
+    ck_assert_int_eq( xrif_difference( id ), XRIF_NOERROR );
+    for( int i = 0; i < 12; ++i )
+    {
+        int a = i % 4 ? input[i - 1] : 0, b = i >= 4 ? input[i - 4] : 0;
+        int c      = i >= 4 && i % 4 ? input[i - 5] : 0;
+        int target = a + b - c;
+        int l = abs( target - a ), u = abs( target - b ), d = abs( target - c );
+        int pred = l <= u && l <= d ? a : u <= d ? b : c;
+        ck_assert_uint_eq( raw[i], (uint16_t)( input[i] - pred ) );
+    }
+    ck_assert_int_eq( xrif_undifference( id ), XRIF_NOERROR );
+    ck_assert_int_eq( memcmp( raw, input, sizeof input ), 0 );
+    ck_assert_int_eq( xrif_delete( id ), XRIF_NOERROR );
+}
+END_TEST
+
 /// Run the MEAN regression suite.
 int main( void )
 {
@@ -302,8 +331,9 @@ int main( void )
     tcase_add_test( tests, previous );
     tcase_add_test( tests, reference );
     tcase_add_loop_test( tests, limits, 0, 2 );
-    tcase_add_loop_test( tests, roundtrip, 0, 12 );
+    tcase_add_loop_test( tests, roundtrip, 0, 24 );
     tcase_add_test( tests, single );
+    tcase_add_test( tests, paeth );
     tcase_add_test( tests, automatic );
     tcase_add_test( tests, metadata );
     suite_add_tcase( suite, tests );

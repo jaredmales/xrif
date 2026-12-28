@@ -181,6 +181,13 @@ typedef uint32_t xrif_dimension_t;
  */
 #define XRIF_DIFFERENCE_MEAN (210)
 
+/// Temporal mean differencing with a Paeth-predicted reference.
+/** Uses the same sample settings and layout as \ref XRIF_DIFFERENCE_MEAN.
+ * A single image uses \ref XRIF_DIFFERENCE_PAETH directly.
+ * \ingroup diff_methods
+ */
+#define XRIF_DIFFERENCE_MEAN_PAETH ( 211 )
+
 /// Default maximum number of frames averaged by MEAN.
 /** \ingroup diff_methods */
 #define XRIF_MEAN_SIZE_DEFAULT (100)
@@ -198,6 +205,14 @@ typedef uint32_t xrif_dimension_t;
   * \ingroup diff_methods
   */
 #define XRIF_DIFFERENCE_PIXELL (310)
+
+/// Paeth differencing within each integer image plane.
+/** Use the closest of left, above and upper left to left + above − upper left.
+ * Break ties in that order. Use left on the first row, above on the first column
+ * and zero at the origin. Signed samples use signed distances.
+ * \ingroup diff_methods
+ */
+#define XRIF_DIFFERENCE_PAETH ( 320 )
 
 /// Predict changes in intervals between timestamp records.
 /** Use UINT64 records with height and depth one and one frame per record. Each record
@@ -1327,12 +1342,12 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
  * frame (width * height * depth * element_size). Products and padding must fit both
  * uint64_t and size_t. Cached xrif_raw_size() and xrif_data_size() must agree with this geometry.
  *
- * For multi-frame \ref XRIF_DIFFERENCE_MEAN, use R + F in place of R and frames + 1
+ * For multi-frame MEAN or MEAN_PAETH, use R + F in place of R and frames + 1
  * in place of frames in this table. The extra frame stores the mean with PIXELL differences.
  * MEAN enlarges the BITPACK extent if necessary to fit all complete words in the 16 planes.
  * Public dimensions, raw size and performance ratios always count just the original samples.
- * A single frame uses PIXELL without extra storage. \ref xrif_difference_method and the
- * header report PIXELL for that shape. Resizing preserves the configured MEAN method.
+ * A single frame uses PIXELL or PAETH without extra storage. \ref xrif_difference_method and the
+ * header report the spatial predictor for that shape. Resizing preserves the configured MEAN method.
  *
  * | Operation | Required raw capacity | Required reordered capacity |
  * | --- | --- | --- |
@@ -1574,9 +1589,9 @@ xrif_error_t xrif_difference_previous0( xrif_t handle /**< [in/out] the xrif han
 xrif_error_t xrif_difference_previous( xrif_t handle /**< [in/out] the xrif handle */ );
 
 /// Perform mean differencing for signed or unsigned 16-, 32- or 64-bit integers.
-/** Requires \ref XRIF_DIFFERENCE_MEAN. Replace the original frames in place with
- * residuals modulo the sample range and append the PIXELL-differenced mean. A single frame
- * uses PIXELL directly. See \ref xrif_transform_buffers for working capacity.
+/** Requires \ref XRIF_DIFFERENCE_MEAN or \ref XRIF_DIFFERENCE_MEAN_PAETH. Replace the original frames in place with
+ * residuals modulo the sample range and append the spatially differenced mean. A single frame
+ * uses the selected spatial method directly. See \ref xrif_transform_buffers for working capacity.
  *
  * \returns \ref XRIF_NOERROR on success.
  * \returns \ref XRIF_ERROR_INVALID_HANDLE or \ref XRIF_ERROR_BUSY for an inaccessible handle.
@@ -1727,7 +1742,7 @@ xrif_error_t xrif_undifference_previous( xrif_t handle /**< [in/out] the xrif ha
 
 /// Undo mean differencing for signed or unsigned 16-, 32- or 64-bit integers.
 /** Restore the appended reference before adding it to every residual in place.
- * A single frame uses inverse PIXELL. The encoder's sample limit is unnecessary.
+ * A single frame uses the inverse spatial predictor. The encoder's sample limit is unnecessary.
  * \see xrif_difference_mean for buffer requirements.
  * \returns \ref XRIF_NOERROR on success or the same errors as \ref xrif_difference_mean.
  * \ingroup xrif_diff

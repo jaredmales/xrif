@@ -50,7 +50,7 @@ bench_mean_mode bench_mean_method( const char *name, uint32_t *limit )
 {
     if( limit )
         *limit = 0;
-    if( !strcmp( name, "mean" ) )
+    if( !strcmp( name, "mean" ) || !strcmp( name, "mean-paeth" ) )
     {
         if( limit )
             *limit = XRIF_MEAN_SIZE_DEFAULT;

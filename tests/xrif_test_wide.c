@@ -20,6 +20,8 @@ START_TEST( wide_series )
                                XRIF_DIFFERENCE_PIXELL,
                                XRIF_DIFFERENCE_NONE,
                                XRIF_DIFFERENCE_MEAN,
+                               XRIF_DIFFERENCE_MEAN_PAETH,
+                               XRIF_DIFFERENCE_PAETH,
                                0 };
     const int pack[]       = {
         XRIF_REORDER_NONE, XRIF_REORDER_BYTEPACK, XRIF_REORDER_BYTEPACK_RENIBBLE, XRIF_REORDER_BITPACK };
@@ -34,7 +36,7 @@ START_TEST( wide_series )
     }
     memset( input, 255, 16 );
     memset( input + 16, 0, 16 );
-    for( int k = 0; k < 8; ++k )
+    for( int k = 0; k < 10; ++k )
         for( int j = 0; j < 4; ++j )
         {
             ck_assert_int_eq( xrif_reset( id ), XRIF_NOERROR );

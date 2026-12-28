@@ -139,6 +139,8 @@ done
 
 <a id="experimental-mean-image"></a>
 
+Use `--difference paeth` for two-dimensional Paeth prediction or `--difference mean-paeth` to apply it only to the MEAN-100 reference. Both use the [integer Paeth rule](../doc/header-format.md#paeth-prediction). Specify `--reorder bitpack` for direct comparisons with PIXELL and MEAN.
+
 ### Mean image
 
 The runner and sweep default to `--difference mean`, the native XRIF predictor with a 100-frame limit, except for Rice and external backends. Specify `mean-N` to change the limit, for example `mean-17` or `mean-0` for the full stack. Shorter stacks use every frame. A single image uses PIXELL and reports `pixell`. The runner defaults to BITPACK for all MEAN modes. To match the library defaults exactly, use `--reorder bytepack`.
@@ -328,7 +330,7 @@ Use `--help` or `--list` on its own. For a benchmark run, supply each option at 
 | `--depth` | `1` | Planes per frame. Positive 32-bit integer. |
 | `--frames` | `3` for synthetic, all remaining for FITS | Number of consecutive frames. Positive 32-bit integer. |
 | `--codec` | `lz4` | XRIF only. Choose `lz4` (acceleration 1), `lz4hc` (level 9), `fastlz` (level 1) or `rice`, plus `zlib`, `zlib-adaptive` and `zstd` when enabled. `hybrid` requires both libraries and bitpack. Only `zlib-adaptive` opts into adaptive blocks. |
-| `--difference` | `mean` | XRIF only. Use [`mean` or `mean-N`](#mean-image), `previous`, `pixell` or `auto` for packed cases, experimental mean controls for BITPACK or `none` with `--reorder none` for the serial control or Rice. Rice defaults to `none`. |
+| `--difference` | `mean` | XRIF only. Use [`mean` or `mean-N`](#mean-image), `previous`, `pixell`, `paeth`, `mean-paeth` or `auto` for packed cases, experimental mean controls for BITPACK or `none` with `--reorder none` for the serial control or Rice. Rice defaults to `none`. |
 | `--reorder` | `bitpack` for MEAN, otherwise `bytepack` | XRIF only. Choose `bytepack`, `renibble` or `bitpack` with native MEAN, PREVIOUS, PIXELL or AUTO, or `none` with `--difference none`. Rice defaults to `none`. |
 | `--handles` | `single` | XRIF only. Choose `single` for direction switching or `persistent` for a fixed encoder and decoder pair. |
 | `--workers` | `1` | Positive integer. Multiple workers require OpenMP and XRIF Rice, a transformed XRIF case or independent JPEG XL planes. |

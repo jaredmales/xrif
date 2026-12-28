@@ -15,6 +15,7 @@ set(libsrc xrif.c
            xrif_bitpack_predict.c
            xrif_difference_mean.c
            xrif_wide.c
+           xrif_paeth.c
            xrif_timespec.c
            xrif_compress_lz4.c 
            xrif_compress_lz4hc.c 

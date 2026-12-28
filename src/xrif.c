@@ -438,6 +438,8 @@ xrif_error_t xrif_impl_set_difference_method( xrif_context handle, int differenc
     case XRIF_DIFFERENCE_FIRST:
     case XRIF_DIFFERENCE_PIXEL0:
     case XRIF_DIFFERENCE_PIXELL:
+    case XRIF_DIFFERENCE_PAETH:
+    case XRIF_DIFFERENCE_MEAN_PAETH:
     case XRIF_DIFFERENCE_TIMESPEC:
         handle->m_default_difference = fixed_method;
         handle->m_difference_method  = difference_method;
@@ -982,8 +984,9 @@ xrif_int_t xrif_impl_difference_method( xrif_context handle )
       return XRIF_ERROR_NULLPTR;
    }
 
-   return handle->m_difference_method == XRIF_DIFFERENCE_MEAN && handle->m_frames == 1 ? XRIF_DIFFERENCE_PIXELL
-                                                                                       : handle->m_difference_method;
+   if( handle->m_difference_method == XRIF_DIFFERENCE_MEAN_PAETH && handle->m_frames == 1 )
+       return XRIF_DIFFERENCE_PAETH;
+   return xrif_uses_mean( handle ) && handle->m_frames == 1 ? XRIF_DIFFERENCE_PIXELL : handle->m_difference_method;
 }
 
 xrif_int_t xrif_impl_reorder_method( xrif_context handle )
@@ -1159,13 +1162,12 @@ xrif_error_t xrif_impl_write_header_sized( char *header, size_t capacity, xrif_c
     unsigned flags = handle->m_auto_selected ? header_auto : 0;
     if( handle->m_zlib_adaptive )
         flags |= header_adaptive;
-    if( handle->m_difference_method == XRIF_DIFFERENCE_MEAN || handle->m_auto_selected ||
-        handle->m_mean_size != XRIF_MEAN_SIZE_DEFAULT )
+    if( xrif_uses_mean( handle ) || handle->m_auto_selected || handle->m_mean_size != XRIF_MEAN_SIZE_DEFAULT )
     {
         flags |= header_mean_limit;
         xrif_header_put( header, 36, 4, handle->m_mean_size );
     }
-    if( handle->m_difference_method == XRIF_DIFFERENCE_MEAN && handle->m_frames == 1 )
+    if( xrif_uses_mean( handle ) && handle->m_frames == 1 )
         flags |= header_single_mean;
     xrif_header_put( header, 52, 1, flags );
     xrif_header_put( header, 40, 8, handle->m_compressed_size );
@@ -1234,9 +1236,11 @@ xrif_impl_read_header_sized( xrif_context handle, uint32_t *header_size, const c
         flags & header_mean_limit ? (uint32_t)xrif_header_get( header, 36, 4, 0 ) : XRIF_MEAN_SIZE_DEFAULT;
     if( flags & header_single_mean )
     {
-        if( parsed.m_frames != 1 || parsed.m_difference_method != XRIF_DIFFERENCE_PIXELL )
+        if( parsed.m_frames != 1 || ( parsed.m_difference_method != XRIF_DIFFERENCE_PIXELL &&
+                                      parsed.m_difference_method != XRIF_DIFFERENCE_PAETH ) )
             return XRIF_ERROR_BADHEADER;
-        parsed.m_difference_method = XRIF_DIFFERENCE_MEAN;
+        parsed.m_difference_method =
+            parsed.m_difference_method == XRIF_DIFFERENCE_PAETH ? XRIF_DIFFERENCE_MEAN_PAETH : XRIF_DIFFERENCE_MEAN;
     }
     size_t options = legacy ? 40 : 48;
     if( parsed.m_compress_method == XRIF_COMPRESS_LZ4 )
@@ -1290,7 +1294,7 @@ static int combined_bitpack( xrif_context handle )
 {
     const uint16_t one = 1;
     return handle->m_reorder_method == XRIF_REORDER_BITPACK && *(const unsigned char *)&one &&
-           ( ( integer_16( handle ) && handle->m_difference_method == XRIF_DIFFERENCE_MEAN && handle->m_frames > 1 &&
+           ( ( integer_16( handle ) && xrif_uses_mean( handle ) && handle->m_frames > 1 &&
                ( handle->m_raw_size / handle->m_frames ) % 16 == 0 ) ||
              previous_16( handle ) ||
              ( integer_16( handle ) && ( handle->m_difference_method == XRIF_DIFFERENCE_PIXELL ||
@@ -1365,7 +1369,7 @@ static xrif_error_t encode( xrif_context handle, int automatic )
        {
            // Charge the combined operation to reorder, with no separate difference interval.
            handle->m_ts_reorder_start = handle->m_ts_difference_start;
-           if( handle->m_difference_method == XRIF_DIFFERENCE_MEAN )
+           if( xrif_uses_mean( handle ) )
                rv = xrif_mean_transform( handle, 0, 1 );
            else if( handle->m_reorder_method == XRIF_REORDER_BITPACK )
                rv = xrif_bitpack_predict( handle, 0 );
@@ -1529,7 +1533,7 @@ xrif_error_t xrif_impl_decode( xrif_context handle )
        record_time( &handle->m_ts_unreorder_start );
 
        const int combined = combined_bitpack( handle );
-       if( combined && handle->m_difference_method == XRIF_DIFFERENCE_MEAN )
+       if( combined && xrif_uses_mean( handle ) )
            rv = xrif_mean_transform( handle, 1, 1 );
        else
            rv = combined ? xrif_bitpack_predict( handle, 1 ) : xrif_impl_unreorder( handle );
@@ -1593,6 +1597,9 @@ xrif_error_t xrif_impl_difference( xrif_context handle )
     case 0: // Historical default in older streams.
     case XRIF_DIFFERENCE_PREVIOUS:
         return xrif_impl_difference_previous( handle );
+    case XRIF_DIFFERENCE_PAETH:
+        return xrif_paeth_transform( handle, 0 );
+    case XRIF_DIFFERENCE_MEAN_PAETH:
     case XRIF_DIFFERENCE_MEAN:
         return xrif_impl_difference_mean( handle );
     case XRIF_DIFFERENCE_FIRST:
@@ -1630,6 +1637,9 @@ xrif_error_t xrif_impl_undifference( xrif_context handle )
     case 0: // Historical default in older streams.
     case XRIF_DIFFERENCE_PREVIOUS:
         return xrif_impl_undifference_previous( handle );
+    case XRIF_DIFFERENCE_PAETH:
+        return xrif_paeth_transform( handle, 1 );
+    case XRIF_DIFFERENCE_MEAN_PAETH:
     case XRIF_DIFFERENCE_MEAN:
         return xrif_impl_undifference_mean( handle );
     case XRIF_DIFFERENCE_FIRST:
@@ -2166,6 +2176,12 @@ XRIF_EXPORT const char *xrif_difference_method_string( int diff_method )
          return "first";
       case XRIF_DIFFERENCE_MEAN:
          return "mean";
+      case XRIF_DIFFERENCE_PAETH:
+          return "paeth";
+      case XRIF_DIFFERENCE_MEAN_PAETH:
+          return "mean-paeth";
+      case XRIF_DIFFERENCE_TIMESPEC:
+          return "timespec";
       case XRIF_DIFFERENCE_PREVIOUS:
          return "previous";
       case XRIF_DIFFERENCE_PIXELL:

@@ -253,6 +253,14 @@ size_t xrif_rice_bound( xrif_context handle );
  */
 xrif_error_t xrif_rice_transfer( xrif_context handle, int decoding, int full );
 
+#if XRIF_HAVE_XZ
+/// Return the XZ output capacity in bytes, or zero for an invalid size.
+size_t xrif_xz_bound( xrif_context handle );
+
+/// Transfer a single XZ stream with exclusive access to the configured buffers.
+xrif_error_t xrif_xz_transfer( xrif_context handle, int decoding );
+#endif
+
 /// Return the maximum hybrid payload size, or zero for unavailable codecs or an incompatible layout.
 size_t xrif_hybrid_bound( xrif_context handle );
 

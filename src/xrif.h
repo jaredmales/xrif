@@ -322,7 +322,11 @@ typedef uint32_t xrif_dimension_t;
  */
 #define XRIF_COMPRESS_RICE (150)
 
-
+/// Compress reordered bytes as one XZ stream using liblzma preset 1 and CRC64.
+/** Requires XRIF_HAVE_XZ. See \ref xrif_header_formats for the stream constraints.
+ * \ingroup compress_methods
+ */
+#define XRIF_COMPRESS_XZ ( 160 )
 
 /// The minimum possible acceleration value
 /** \ingroup lz4_config
@@ -707,7 +711,7 @@ xrif_error_t xrif_set_reorder_method( xrif_t handle,     ///< [in/out] the xrif 
                                     );
 
 /// Set the compression method and direction, preparing any required native context.
-/** Valid methods are NONE, DEFAULT/LZ4, LZ4HC, FASTLZ, ZLIB, ZSTD, HYBRID and RICE. Valid directions
+/** Valid methods are NONE, DEFAULT/LZ4, LZ4HC, FASTLZ, ZLIB, ZSTD, XZ, HYBRID and RICE. Valid directions
   * are XRIF_DIRECTION_COMPRESS and XRIF_DIRECTION_DECOMPRESS.
   * Arguments and build availability are checked before changing the handle. Replacement
   * contexts are initialized before releasing existing contexts; initialization failure
@@ -1945,12 +1949,12 @@ xrif_error_t xrif_unreorder_bitpack( xrif_t handle /**< [in/out] the xrif handle
 //==========================================================
 
 /** \page xrif_optional_codecs Optional external codecs
-  * LZ4, LZ4HC, FastLZ and RICE are bundled and always available. zlib and Zstandard are
-  * independently optional. The installed xrif_config.h defines XRIF_HAVE_ZLIB and
-  * XRIF_HAVE_ZSTD as 0 or 1 for the library build. Use its matching header/library pair.
-  * CMake's XRIF_ENABLE_ZLIB and XRIF_ENABLE_ZSTD settings accept AUTO (enable when found),
+  * LZ4, LZ4HC, FastLZ and RICE are bundled and always available. zlib, Zstandard and XZ are
+  * independently optional. The installed xrif_config.h defines XRIF_HAVE_ZLIB,
+  * XRIF_HAVE_ZSTD and XRIF_HAVE_XZ as 0 or 1 for the library build. Use its matching header/library pair.
+  * CMake's XRIF_ENABLE_ZLIB, XRIF_ENABLE_ZSTD and XRIF_ENABLE_XZ settings accept AUTO (enable when found),
   * ON (require headers and library), or OFF. AUTO is the default.
-  * \ref XRIF_COMPRESS_HYBRID requires both libraries and 16-bit integer BITPACK.
+  * \ref XRIF_COMPRESS_HYBRID requires zlib, Zstandard and 16-bit integer BITPACK.
   * Its bound is zero for incompatible layouts or unavailable libraries.
   *
   * Disabled backends retain their method identifiers and exported functions.

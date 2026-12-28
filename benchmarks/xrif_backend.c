@@ -3,6 +3,9 @@
  */
 #include "benchmark.h"
 #include <string.h>
+#if XRIF_HAVE_XZ
+    #include <lzma.h>
+#endif
 #include <lz4/lz4.h>
 #include <fastlz/fastlz.h>
 #if XRIF_HAVE_ZLIB
@@ -23,6 +26,9 @@ static const method codecs[] = { { "lz4", XRIF_COMPRESS_LZ4 },
                                  { "lz4hc", XRIF_COMPRESS_LZ4HC },
                                  { "fastlz", XRIF_COMPRESS_FASTLZ },
                                  { "rice", XRIF_COMPRESS_RICE },
+#if XRIF_HAVE_XZ
+                                 { "xz", XRIF_COMPRESS_XZ },
+#endif
 #if XRIF_HAVE_ZLIB
                                  { "zlib", XRIF_COMPRESS_ZLIB },
 #endif
@@ -100,6 +106,12 @@ static bool codec_settings( bench_session *s, int codec )
         s->m_version = s->m_versions;
         return n > 0 && (size_t)n < sizeof( s->m_versions );
     }
+#endif
+#if XRIF_HAVE_XZ
+    case XRIF_COMPRESS_XZ:
+        s->m_version = lzma_version_string();
+        snprintf( s->m_level, sizeof( s->m_level ), "1" );
+        return true;
 #endif
     case XRIF_COMPRESS_RICE:
         s->m_version = "xrif-rice-150";

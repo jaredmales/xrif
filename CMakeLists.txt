@@ -21,7 +21,7 @@ if(XRIF_BUILD_COVERAGE)
 endif()
 
 # AUTO preserves available codecs without making external development packages mandatory.
-foreach(codec ZLIB ZSTD)
+foreach(codec ZLIB ZSTD XZ)
     set(XRIF_ENABLE_${codec} AUTO CACHE STRING "Build ${codec} support: AUTO, ON, or OFF")
     set_property(CACHE XRIF_ENABLE_${codec} PROPERTY STRINGS AUTO ON OFF)
     if(NOT XRIF_ENABLE_${codec} MATCHES "^(AUTO|ON|OFF)$")

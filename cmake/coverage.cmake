@@ -14,7 +14,7 @@ find_program(XRIF_GCOV_EXECUTABLE NAMES "gcov-${_xrif_gcc_major}" gcov)
 
 if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND NOT CMAKE_CROSSCOMPILING
         AND XRIF_LCOV_EXECUTABLE AND XRIF_GENHTML_EXECUTABLE AND XRIF_GCOV_EXECUTABLE)
-    foreach(codec ZLIB ZSTD)
+    foreach(codec ZLIB ZSTD XZ)
         if(XRIF_HAVE_${codec})
             set(XRIF_COVERAGE_${codec} ON)
         else()

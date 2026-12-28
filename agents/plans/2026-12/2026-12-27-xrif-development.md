@@ -51,3 +51,9 @@ Test the [published fixed windows](https://doi.org/10.1088/1538-3873/ae54ca) sep
 Use the authors’ unmodified CLI (revision 294d117) and train 76 weights on a disjoint PWFS1 plane. Add JPEG-LS, reversible JPEG 2000 and bzip2. Run each outside the in-memory timing harness with the same samples and separate subprocess timing fields. Reject out-of-bounds inputs, absent outputs and byte mismatches. Preserve shared model and input hashes. Training and weights transmission are excluded.
 
 All 36 measured trials and 12 warmups passed. Astronomy used 15,692 / 12,851 / 989,423 bytes on PWFS1 / PWFS2 / science. JPEG-LS used 15,619 / 13,623 / 1,021,292. This is a single-plane smoke comparison with a locally trained model. A broader training corpus and HCOMPRESS would be useful follow-ups.
+
+## Optional XZ backend
+
+liblzma is installed locally. Use method 160 with the same AUTO/ON/OFF discovery and installed-package behavior as the other external codecs. Choose preset 1 to favor encoding throughput and use a CRC64 stream. Limit decoder workspace to 64 MiB and reject corrupt data, truncation, trailing bytes or an incorrect output size. No new handle state is needed. Benchmarks expose `--codec xz` for single cases and custom sweep matrices, keeping historical presets stable.
+
+Seven enabled Release tests and two disabled tests passed, including CLI and header-based round trips in both buffer modes. The XZ tests passed with ASan and UBSan. C11 and C++17 static/shared probes round-tripped an XZ stream. Verified the method in the generated Doxygen compression group.

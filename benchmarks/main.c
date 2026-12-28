@@ -16,7 +16,7 @@ static void usage( FILE *out )
            "  --input synthetic --pattern ramp-v1|noise-v1 --seed 7919\n"
            "  --width 17 --height 13 --depth 1 --frames 3\n"
            "  --input fits --file PATH [--first-frame N] [--frames COUNT] (zero-based, default entire cube)\n"
-           "  XRIF only: --codec lz4|lz4hc|fastlz|zlib|zlib-adaptive|zstd|hybrid|rice\n"
+           "  XRIF only: --codec lz4|lz4hc|fastlz|zlib|zlib-adaptive|zstd|xz|hybrid|rice\n"
            "  XRIF only: --handles single|persistent (default single, hybrid requires bitpack, Rice uses none/none)\n"
            "  XRIF only: --difference mean|mean-N|mean-paeth|previous|pixell|paeth|auto --reorder "
            "bytepack|renibble|bitpack\n"

@@ -11,7 +11,7 @@ To-dos as of 2026-12-27:
 [x] test the 2x2 and 9x9 fixed predictors of: https://doi.org/10.1088/1538-3873/ae54ca / https://github.com/xavifeme00/Astronomy-Compressor?utm_source=chatgpt.com.  I think these are also mainly alternatives to PIXELL
 [x] add the https://doi.org/10.1088/1538-3873/ae54ca codec as a benchmark
    - add other relevant codecs they used for comparison as benchmarks
-[] add xz as a backend, and also include xz in the benchmarks
+[x] add xz as a backend, and also include xz in the benchmarks
    - may need to check if install needed.
 [] check test coverage
    - goal is 100% function and line coverage

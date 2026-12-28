@@ -329,7 +329,7 @@ Use `--help` or `--list` on its own. For a benchmark run, supply each option at 
 | `--height` | `13` | Rows per plane. Positive 32-bit integer. |
 | `--depth` | `1` | Planes per frame. Positive 32-bit integer. |
 | `--frames` | `3` for synthetic, all remaining for FITS | Number of consecutive frames. Positive 32-bit integer. |
-| `--codec` | `lz4` | XRIF only. Choose `lz4` (acceleration 1), `lz4hc` (level 9), `fastlz` (level 1) or `rice`, plus `zlib`, `zlib-adaptive` and `zstd` when enabled. `hybrid` requires both libraries and bitpack. Only `zlib-adaptive` opts into adaptive blocks. |
+| `--codec` | `lz4` | XRIF only. Choose `lz4` (acceleration 1), `lz4hc` (level 9), `fastlz` (level 1) or `rice`, plus `zlib`, `zlib-adaptive`, `zstd` and `xz` (liblzma preset 1) when enabled. `hybrid` requires zlib, Zstandard and bitpack. Only `zlib-adaptive` opts into adaptive blocks. |
 | `--difference` | `mean` | XRIF only. Use [`mean` or `mean-N`](#mean-image), `previous`, `pixell`, `paeth`, `mean-paeth` or `auto` for packed cases, experimental mean controls for BITPACK or `none` with `--reorder none` for the serial control or Rice. Rice defaults to `none`. |
 | `--reorder` | `bitpack` for MEAN, otherwise `bytepack` | XRIF only. Choose `bytepack`, `renibble` or `bitpack` with native MEAN, PREVIOUS, PIXELL or AUTO, or `none` with `--difference none`. Rice defaults to `none`. |
 | `--handles` | `single` | XRIF only. Choose `single` for direction switching or `persistent` for a fixed encoder and decoder pair. |

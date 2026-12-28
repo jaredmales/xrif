@@ -46,6 +46,7 @@ Offsets here are relative to the beginning of the codec options area: byte 40 in
 | zlib (130) | 1 | `uint8_t` | Compression strategy |
 | HYBRID (140) | — | — | Fixed BITPACK plane mapping, all option bytes unused |
 | RICE (150) | — | — | Independent 65,536-sample chunks, all option bytes unused |
+| XZ (160) | — | — | One XZ stream, preset 1 and CRC64, all option bytes unused |
 
 Unused option bytes are zero. Write the header after encoding and before changing the settings.
 
@@ -156,6 +157,7 @@ Uncompressed bytes are `width × height × depth × frames × xrif_typesize(type
 - **FastLZ:** signed `int` input/output limits apply, including the worst-case output bound. For inputs below the bundled API's documented 16-byte minimum, XRIF writes the same literal-run encoding directly, preserving tiny-image support without calling the backend on an unsupported length. Output capacity is at least 66 bytes and at least input plus 5% rounded upward.
 - **zlib:** XRIF uses a single zlib stream. The ordinary encoder and decoder use windows of at most `UINT_MAX` bytes and maintain wide totals between calls. The optional adaptive encoder assembles byte-aligned DEFLATE fragments under one zlib header and one Adler-32 trailer. Version 1 records the adaptive preference. Worker count remains local. The serialized level and strategy still describe the configured zlib compressor. The bound query must fit `uLong`, `size_t`, and the checked 64-bit bound arithmetic. On ordinary 64-bit Linux this permits streams larger than 4 GiB.
 - **Zstandard:** uses its native `size_t` interface and checked `ZSTD_compressBound` result. Backend size/object limits still apply; data calls reject extents exceeding `PTRDIFF_MAX`.
+- **XZ (160)** encodes the entire reordered buffer. Reserve `lzma_stream_buffer_bound` bytes for output. Decoders require exactly one complete stream consuming all input and reproducing the expected reordered byte count. The liblzma decoder memory limit is 64 MiB.
 - **Rice (150)** requires a compressed bound of 2 × N + ceil(N / 64) + 6 × C bytes within PTRDIFF_MAX. Only per-chunk lengths use the codec's signed `int` interface. The reordered buffer reserves the same bound for scratch. Full encode/decode with separate compressed storage can omit this buffer. Staged compression and decompression require it and operate on the first 2 × N pixel bytes. For more than 64 chunks the codec allocates a temporary table of C + 1 offsets of type `size_t`.
 - **NONE:** uses the checked representation size without a codec-imposed 32-bit limit.
 

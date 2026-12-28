@@ -524,6 +524,10 @@ xrif_error_t xrif_impl_set_compress_method_direction( xrif_context handle,
         if( handle->m_reorder_method != XRIF_REORDER_BITPACK )
             return XRIF_ERROR_INVALIDCONFIG;
         break;
+    case XRIF_COMPRESS_XZ:
+        if( !XRIF_HAVE_XZ )
+            return XRIF_ERROR_NOTIMPL;
+        break;
     case XRIF_COMPRESS_ZSTD:
         if( !XRIF_HAVE_ZSTD )
             return XRIF_ERROR_NOTIMPL;
@@ -672,6 +676,10 @@ size_t xrif_impl_min_compressed_size( xrif_context handle )
    {
        return xrif_impl_min_compressed_size_zlib( handle );
    }
+#if XRIF_HAVE_XZ
+   else if( handle->m_compress_method == XRIF_COMPRESS_XZ )
+       return xrif_xz_bound( handle );
+#endif
    else if(handle->m_compress_method == XRIF_COMPRESS_ZSTD)
    {
        return xrif_impl_min_compressed_size_zstd( handle );
@@ -1787,6 +1795,10 @@ xrif_error_t xrif_impl_compress( xrif_context handle )
           return xrif_impl_compress_zstd( handle );
       case XRIF_COMPRESS_HYBRID:
           return xrif_hybrid_transfer( handle, 0 );
+#if XRIF_HAVE_XZ
+      case XRIF_COMPRESS_XZ:
+          return xrif_xz_transfer( handle, 0 );
+#endif
       case XRIF_COMPRESS_RICE:
           return xrif_rice_transfer( handle, 0, 0 );
       default:
@@ -1825,6 +1837,10 @@ xrif_error_t xrif_impl_decompress( xrif_context handle )
           return xrif_impl_decompress_zstd( handle );
       case XRIF_COMPRESS_HYBRID:
           return xrif_hybrid_transfer( handle, 1 );
+#if XRIF_HAVE_XZ
+      case XRIF_COMPRESS_XZ:
+          return xrif_xz_transfer( handle, 1 );
+#endif
       case XRIF_COMPRESS_RICE:
           return xrif_rice_transfer( handle, 1, 0 );
       default:
@@ -2218,6 +2234,8 @@ XRIF_EXPORT const char *xrif_compress_method_string( int compress_method )
          return "LZ4";
       case XRIF_COMPRESS_RICE:
          return "Rice";
+      case XRIF_COMPRESS_XZ:
+          return "XZ";
       default:
          return "unknown";
    }

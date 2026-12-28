@@ -2267,20 +2267,19 @@ xrif_error_t xrif_setup_zstd(xrif_t handle );
   */
 xrif_error_t xrif_shutdown_zstd(xrif_t handle );
 
-/// Set the zstd compression level
-/** The zstd compression level can be any value from ZSTD_minCLevel() (currently -131072) to ZSTD_maxCLevel() (currently 22). 
-  * The lower the number the faster but with lower compression.  Setting 0 is equivalent to ZSTD_CLEVEL_DEFAULT (currently 3).
-  * Note that the xrif default, XRIF_ZSTD_LEVEL_DEFAULT, is 1. 
-  * 
-  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
-  * \returns \ref XRIF_ERROR_BADARG if `zstd_lev` is out of range.  Will set value to 1.
-  * \returns \ref XRIF_NOERROR on success.
-  * 
-  * \ingroup compress_zstd
-  */
-xrif_error_t xrif_set_zstd_level( xrif_t handle,   ///< [in/out] the xrif handle to be configured
-                                  int32_t zstd_lev ///< [in] new zstd level
-                                );
+/// Set the Zstandard compression level.
+/** Clamp the requested level to the native range. Zero selects ZSTD_CLEVEL_DEFAULT.
+ * A new XRIF handle uses \ref XRIF_ZSTD_LEVEL_DEFAULT.
+ *
+ * \returns \ref XRIF_NOERROR on success, including clamped levels.
+ * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or \ref XRIF_ERROR_BUSY on conflict.
+ * \returns \ref XRIF_ERROR_NOTIMPL when Zstandard is disabled.
+ * \returns \ref XRIF_ERROR_LIBERR if the native context rejects the level. The stored level is unchanged.
+ *
+ * \ingroup compress_zstd
+ */
+xrif_error_t xrif_set_zstd_level( xrif_t  handle /**< [in/out] Live handle. */,
+                                  int32_t zstd_lev /**< [in] Requested level. */ );
 
 /// Get the zstd compression context structure of the configured handle.
 /** This returns the current pointer to the zstd compression context structure.

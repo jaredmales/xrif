@@ -83,3 +83,9 @@ Use standalone CTest with Release-active checks and C++17 type traits for owners
 ## Follow-up coverage work
 
 The first combined capture rejected stale counters because the source changed during the run. Rebuild from a stable tree for the final measurement. Remove 21 duplicate null checks reached only after successful shared validation. Check the same null inputs directly through private dispatch. Use the native object representation for the two bytepack bytes and leave the dedicated 16-bit Paeth loop as the only 16-bit implementation. Add coverage for missing payloads, malformed headers and clock residuals, unsupported packing and wide AUTO selecting MEAN with an unlimited setting. Six Release suites and four ASan/UBSan suites passed, including actual 1/2/4-thread transform checks.
+
+## Codec fault injection
+
+Test XRIF’s error propagation by building test-local adapters with selected native calls failing while retaining real allocation and cleanup. Verify ordinary retries after LZ4, LZ4HC, FastLZ, Zstandard and Rice errors. Cover large Rice directory allocation, live Zstandard parameters, zlib cleanup and replacement, exact decompressed lengths and adaptive fallback.
+
+The Zstandard setter reported level 4 after an injected native error even though the live context retained −1. Publish the new setting only after acceptance. Document actual clamping and failure behavior. Five targeted suites passed with the external codecs enabled and five with them disabled. Verified C11/C++17 consumers and refreshed the setter documentation. The new successful FastLZ retry reproduced the existing bundled encoder’s alignment diagnostic in UBSan. Track the fix separately.

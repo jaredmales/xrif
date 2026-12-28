@@ -3,6 +3,7 @@ set(xrif_tests
     xrif_test_init
     xrif_test_api
     xrif_test_contracts
+    xrif_test_codec_failures
     xrif_test_registry
     xrif_test_increment
     xrif_test_whitenoise

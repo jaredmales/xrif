@@ -100,8 +100,9 @@ xrif_error_t xrif_impl_set_zstd_level( xrif_context handle,  // [in/out] the xri
    
    if(zstd_lev < ZSTD_minCLevel())
    {
-      XRIF_ERROR_PRINT("xrif_set_zstd_level", "FastLZ level can't be < ZSTD_minCLevel().  Setting to ZSTD_minCLevel().");
-      zstd_lev = ZSTD_minCLevel();
+       XRIF_ERROR_PRINT( "xrif_set_zstd_level",
+                         "Zstandard level cannot be below ZSTD_minCLevel().  Setting to ZSTD_minCLevel()." );
+       zstd_lev = ZSTD_minCLevel();
    }
    
    if(zstd_lev > ZSTD_maxCLevel()) 
@@ -112,18 +113,17 @@ xrif_error_t xrif_impl_set_zstd_level( xrif_context handle,  // [in/out] the xri
    
    if(zstd_lev == 0) zstd_lev = ZSTD_CLEVEL_DEFAULT;
 
-   handle->m_zstd_level = zstd_lev;
-
    if(handle->m_zstd_cctx != NULL)
    {
-      size_t zrv = ZSTD_CCtx_setParameter(handle->m_zstd_cctx, ZSTD_c_compressionLevel, handle->m_zstd_level);
-      if(ZSTD_isError(zrv) != 0)
-      {
-         XRIF_ERROR_PRINT("xrif_set_zstd_level", "error from zstd::ZSTD_CCtx_setParameter setting level.");
-         return XRIF_ERROR_LIBERR;// - ZSTD_getErrorCode(zrv); not yet available
-      }
+       size_t zrv = ZSTD_CCtx_setParameter( handle->m_zstd_cctx, ZSTD_c_compressionLevel, zstd_lev );
+       if( ZSTD_isError( zrv ) != 0 )
+       {
+           XRIF_ERROR_PRINT( "xrif_set_zstd_level", "error from zstd::ZSTD_CCtx_setParameter setting level." );
+           return XRIF_ERROR_LIBERR; // - ZSTD_getErrorCode(zrv); not yet available
+       }
    }
 
+   handle->m_zstd_level = zstd_lev;
    return XRIF_NOERROR;
 }
 

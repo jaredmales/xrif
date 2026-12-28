@@ -117,3 +117,7 @@
 /** \defgroup xrif_test_cpp C++17 interface
  * \ingroup xrif_tests
  */
+
+/** \defgroup xrif_test_codec_failures Codec failure handling
+ * \ingroup xrif_tests
+ */

@@ -107,3 +107,7 @@ Run one verified encode/decode per codec on each spatial-experiment prefix. Chec
 | Science | 8 | 16,777,216 | 8,833,396 | 9,276,063 | 9,391,668 | 8,608,947 |
 
 Preset 1 XZ saved 4.7–5.6% against Zstandard on these prefixes. Rice remained smaller on science. Added the availability switch and Paeth selectors to the usage guides.
+
+## C++ link verification
+
+The integrated coverage target with one randomized trial passed all 33 suites and measured 698/698 functions and 4,311/4,343 lines, including 179 functions and 371 lines in the C++ header. All 37 full Release suites passed. A stricter link check found six C++ method references resolving to same-named groups instead of functions. Disambiguate them with the C signature. Keep the included operation list out of Doxygen's ownership case to avoid attaching that test to the included file. Verified all 173 return links against their HTML anchors, all 263 C cases and both C++ cases, plus shared and static C++ tests.

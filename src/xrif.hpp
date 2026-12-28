@@ -625,8 +625,8 @@ class xrif
     /** \name Reordering
      * @{
      */
-    /// \copybrief xrif_reorder
-    /** \returns As documented by \ref xrif_reorder. */
+    /// \copybrief xrif_reorder(xrif_t)
+    /** \returns As documented by \ref xrif_reorder(xrif_t). */
     xrif_error_t reorder() noexcept
     {
         return xrif_reorder( m_id );
@@ -639,29 +639,29 @@ class xrif
         return xrif_unreorder( m_id );
     }
 
-    /// \copybrief xrif_reorder_none
-    /** \returns As documented by \ref xrif_reorder_none. */
+    /// \copybrief xrif_reorder_none(xrif_t)
+    /** \returns As documented by \ref xrif_reorder_none(xrif_t). */
     xrif_error_t reorder_none() noexcept
     {
         return xrif_reorder_none( m_id );
     }
 
-    /// \copybrief xrif_reorder_bytepack
-    /** \returns As documented by \ref xrif_reorder_bytepack. */
+    /// \copybrief xrif_reorder_bytepack(xrif_t)
+    /** \returns As documented by \ref xrif_reorder_bytepack(xrif_t). */
     xrif_error_t reorder_bytepack() noexcept
     {
         return xrif_reorder_bytepack( m_id );
     }
 
-    /// \copybrief xrif_reorder_bytepack_renibble
-    /** \returns As documented by \ref xrif_reorder_bytepack_renibble. */
+    /// \copybrief xrif_reorder_bytepack_renibble(xrif_t)
+    /** \returns As documented by \ref xrif_reorder_bytepack_renibble(xrif_t). */
     xrif_error_t reorder_bytepack_renibble() noexcept
     {
         return xrif_reorder_bytepack_renibble( m_id );
     }
 
-    /// \copybrief xrif_reorder_bitpack
-    /** \returns As documented by \ref xrif_reorder_bitpack. */
+    /// \copybrief xrif_reorder_bitpack(xrif_t)
+    /** \returns As documented by \ref xrif_reorder_bitpack(xrif_t). */
     xrif_error_t reorder_bitpack() noexcept
     {
         return xrif_reorder_bitpack( m_id );
@@ -700,8 +700,8 @@ class xrif
     /** \name Compression
      * @{
      */
-    /// \copybrief xrif_compress
-    /** \returns As documented by \ref xrif_compress. */
+    /// \copybrief xrif_compress(xrif_t)
+    /** \returns As documented by \ref xrif_compress(xrif_t). */
     xrif_error_t compress() noexcept
     {
         return xrif_compress( m_id );

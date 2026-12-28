@@ -61,10 +61,12 @@ bool cpp_ownership()
     xrif active( std::move( image ) );
     VERIFY( active.width() == 11 && image.status() == XRIF_ERROR_INVALID_HANDLE );
     // Every operation must exist and preserve the C API's invalid-handle result.
-#define XRIF_OPERATION( type, name, access, failure, params, args )                                                    \
-    VERIFY( check_empty( image, &xrif::name, &xrif_##name ) );
-#include "xrif_operations.h"
-#undef XRIF_OPERATION
+#ifndef __DOXY_ONLY__
+    #define XRIF_OPERATION( type, name, access, failure, params, args )                                                \
+        VERIFY( check_empty( image, &xrif::name, &xrif_##name ) );
+    #include "xrif_operations.h"
+    #undef XRIF_OPERATION
+#endif
     image = std::move( active );
     VERIFY( image.width() == 11 && active.status() == XRIF_ERROR_INVALID_HANDLE );
     xrif *alias = &image;

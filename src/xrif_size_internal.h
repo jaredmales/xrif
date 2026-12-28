@@ -12,6 +12,7 @@
 /// Derived counts in pixels and bytes, all representable by both uint64_t and size_t.
 typedef struct
 {
+    size_t m_storage_frames; ///< Includes the reference only in the expanded transform geometry.
     size_t m_element_bytes;
     size_t m_plane_pixels;
     size_t m_frame_pixels;
@@ -60,7 +61,8 @@ static inline xrif_error_t xrif_geometry_make( xrif_geometry   *geometry,
     {
         return XRIF_ERROR_INVALID_SIZE;
     }
-    geometry->m_element_bytes = xrif_typesize( type );
+    geometry->m_storage_frames = frames;
+    geometry->m_element_bytes  = xrif_typesize( type );
     if( geometry->m_element_bytes == 0 )
     {
         return XRIF_ERROR_INVALID_TYPE;
@@ -100,6 +102,27 @@ static inline xrif_error_t xrif_geometry_get( xrif_context handle, xrif_geometry
     return XRIF_NOERROR;
 }
 
+/// Shorter stacks usually spend more bytes on the reference than they save in residuals.
+static inline int xrif_mean_candidate( xrif_context handle )
+{
+    return handle->m_frames >= 16 && handle->m_reorder_method == XRIF_REORDER_BITPACK &&
+           ( handle->m_type_code == XRIF_TYPECODE_INT16 || handle->m_type_code == XRIF_TYPECODE_UINT16 );
+}
+
+/// Include the stored reference in the working extent, leaving public dimensions unchanged.
+static inline xrif_error_t xrif_expand_mean( xrif_context handle, xrif_geometry *geometry )
+{
+    if( handle->m_difference_method != XRIF_DIFFERENCE_MEAN || handle->m_frames == 1 )
+        return XRIF_NOERROR;
+    if( handle->m_type_code != XRIF_TYPECODE_INT16 && handle->m_type_code != XRIF_TYPECODE_UINT16 )
+        return XRIF_ERROR_INVALID_TYPE;
+    if( !xrif_size_add( geometry->m_storage_frames, 1, &geometry->m_storage_frames ) ||
+        !xrif_size_add( geometry->m_total_pixels, geometry->m_frame_pixels, &geometry->m_total_pixels ) ||
+        !xrif_size_add( geometry->m_raw_bytes, geometry->m_frame_bytes, &geometry->m_raw_bytes ) )
+        return XRIF_ERROR_INVALID_SIZE;
+    return XRIF_NOERROR;
+}
+
 /// Compute a particular reorder method's extent independently of the configured method.
 /// Return zero for missing geometry, an unknown method or overflow.
 static inline size_t xrif_reordered_bytes( const xrif_geometry *geometry, size_t frames, int method )
@@ -120,8 +143,17 @@ static inline size_t xrif_reordered_bytes( const xrif_geometry *geometry, size_t
         {
             frame_bytes = 16;
         }
-        if( xrif_size_add( frames, 1, &padded_frames ) && xrif_size_multiply( frame_bytes, padded_frames, &bytes ) )
+        if( xrif_size_add( geometry->m_storage_frames, 1, &padded_frames ) &&
+            xrif_size_multiply( frame_bytes, padded_frames, &bytes ) )
         {
+            // The existing padding can leave a partial word on tiny frames. Only the new
+            // MEAN format can enlarge that extent without changing historical layouts.
+            if( method == XRIF_REORDER_BITPACK && geometry->m_storage_frames != frames )
+            {
+                size_t words = geometry->m_total_pixels / 16 + ( geometry->m_total_pixels % 16 != 0 );
+                if( bytes / 32 < words && !xrif_size_multiply( words, 32, &bytes ) )
+                    return 0;
+            }
             return bytes;
         }
     }
@@ -156,6 +188,11 @@ xrif_validate_reorder( xrif_context handle, xrif_geometry *geometry, size_t elem
     {
         return rv;
     }
+    rv = xrif_expand_mean( handle, geometry );
+    if( rv != XRIF_NOERROR )
+        return rv;
+    if( handle->m_raw_buffer_size < geometry->m_raw_bytes )
+        return XRIF_ERROR_INSUFFICIENT_SIZE;
     size_t bytes = xrif_reordered_bytes( geometry, handle->m_frames, method );
     if( bytes == 0 )
     {

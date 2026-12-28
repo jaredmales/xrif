@@ -173,6 +173,18 @@ typedef uint32_t xrif_dimension_t;
   */
 #define XRIF_DIFFERENCE_FIRST (200)
 
+/// Temporal mean differencing for INT16 and UINT16 cubes.
+/** Store one residual per input pixel followed by the PIXELL-differenced reference.
+ * The header retains the original dimensions. Single frames use PIXELL directly.
+ * \see xrif_set_mean_size
+ * \ingroup diff_methods
+ */
+#define XRIF_DIFFERENCE_MEAN (210)
+
+/// Default maximum number of frames averaged by MEAN.
+/** \ingroup diff_methods */
+#define XRIF_MEAN_SIZE_DEFAULT (100)
+
 /// Pixel differencing, where the previous pixel is used as the reference, ignoring image structure.
 /** Each width-by-height plane is a separate vector; its first pixel is unchanged.
   * The scan crosses row boundaries but never depth/frame boundaries. OpenMP work is
@@ -187,12 +199,12 @@ typedef uint32_t xrif_dimension_t;
   */
 #define XRIF_DIFFERENCE_PIXELL (310)
 
-/// Default differencing, identical to PREVIOUS
-/** \ingroup diff_methods
-  */
-#define XRIF_DIFFERENCE_DEFAULT (101)
-
-
+/// Default to MEAN for signed and unsigned 16-bit integers.
+/** Single 16-bit images use PIXELL. Other sample types retain PREVIOUS.
+ * Select XRIF_DIFFERENCE_PREVIOUS explicitly for readers without MEAN support.
+ * \ingroup diff_methods
+ */
+#define XRIF_DIFFERENCE_DEFAULT XRIF_DIFFERENCE_MEAN
 
 /// No reordering
 /** \ingroup reorder_methods
@@ -509,6 +521,8 @@ typedef uint64_t xrif_t;
 /** \test Private initialization checks cover \ref tests_initialize_handle_noerror "default values"
  * and \ref tests_initialize_handle_nullptr "missing storage".
  *
+ * \test Check default predictor selection in \ref mean_defaults.
+ * New handles use \ref XRIF_DIFFERENCE_DEFAULT with a limit of \ref XRIF_MEAN_SIZE_DEFAULT frames.
  * No startup call is required. Do not overwrite the only copy of a live ID.
  * \returns XRIF_NOERROR on success, XRIF_ERROR_NULLPTR for a null output pointer,
  * XRIF_ERROR_HANDLE_LIMIT if all slots are in use or XRIF_ERROR_MALLOC on allocation failure.
@@ -522,6 +536,7 @@ xrif_error_t xrif_new( xrif_t *handle_ptr /**< [out] Writable ID storage. Set to
   * due to method limits, insufficient capacity, or allocation failure. All products must fit
   * both uint64_t and size_t. Failure preserves metadata and storage; success does not resize
   * existing buffers, whose capacities are checked again before processing.
+  * The default predictor follows the new sample type and frame count. See \ref XRIF_DIFFERENCE_DEFAULT.
   *
   * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_INVALID_SIZE if an axis is zero or a pixel/byte product exceeds UINT64_MAX or SIZE_MAX.
@@ -554,13 +569,17 @@ xrif_error_t xrif_set_size( xrif_t handle,      ///< [in/out] the xrif handle to
   * \ingroup xrif_init
   */
 xrif_error_t xrif_configure( xrif_t handle,            ///< [in/out] the xrif handle to be configured
-                             int    difference_method, ///< [in] the new reorder method
+                             int    difference_method, ///< [in] the new difference method
                              int    reorder_method,    ///< [in] the new reorder method
                              int    compress_method    ///< [in] the new compress method
 );
 
 /// Allocate all memory buffers according to the configuration specified in the handle.
 /** You must call xrif_set_size and xrif_configure prior to calling this function.
+  * For BITPACK with at least 16 INT16 or UINT16 frames, this reserves room for automatic
+  * MEAN selection when the codec supports the expanded extent. The individual allocation
+  * calls and size queries use the configured method. Configure MEAN before sizing borrowed
+  * buffers to reserve room for all three automatic choices.
   * All required bounds are validated before any allocation. A later malloc failure can leave
   * some buffers replaced, but ownership remains valid and the handle can be reset/deleted.
   * \returns \ref XRIF_ERROR_INVALID_SIZE for overflow or an unsupported method extent
@@ -590,7 +609,9 @@ xrif_error_t xrif_reset( xrif_t handle /**< [in/out] Live ID. */ );
 xrif_error_t xrif_delete( xrif_t handle /**< [in] Live ID. Passed by value. */ );
 
 /// Set the difference method.
-/** Sets the difference_method member of handle.
+/** XRIF_DIFFERENCE_MEAN and XRIF_DIFFERENCE_DEFAULT are aliases. Both select
+  * MEAN for 16-bit integers and PREVIOUS for other sample types, including after
+  * a change of geometry. A single 16-bit image uses PIXELL.
   * 
   * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_BADARG if `difference_method` is not a valid difference method. Will set method to XRIF_DIFFERENCE_DEFAULT.
@@ -599,8 +620,28 @@ xrif_error_t xrif_delete( xrif_t handle /**< [in] Live ID. Passed by value. */ )
   * \ingroup xrif_init_fine
   */
 xrif_error_t xrif_set_difference_method( xrif_t handle,        ///< [in/out] the xrif handle to be configured
-                                         int difference_method ///< [in] the new reorder method
+                                         int difference_method ///< [in] the new difference method
                                        );
+
+/// Set the number of frames used to estimate the temporal mean.
+/** Zero uses every frame. Otherwise use at most this many evenly spaced frames,
+ * taking the center of each equal interval. Shorter stacks use every frame.
+ * Average each pixel independently, rounding ties away from zero. The initial
+ * limit is \ref XRIF_MEAN_SIZE_DEFAULT. This encoder setting is independent of
+ * buffer sizes and is not serialized. Decoders recover the reference from the payload.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or \ref XRIF_ERROR_BUSY on conflict.
+ * \ingroup xrif_init_fine
+ */
+xrif_error_t xrif_set_mean_size( xrif_t           handle /**< [in/out] Initialized handle. */,
+                                 xrif_dimension_t frames /**< [in] Frame limit, or zero for all frames. */ );
+
+/// Get the configured mean frame limit.
+/** \returns The requested limit before clamping, or zero for all frames or an invalid or busy handle.
+ * \ingroup access
+ */
+xrif_dimension_t xrif_mean_size( xrif_t handle /**< [in] Initialized handle. */ );
 
 /// Set the reorder method.
 /** Sets the reorder_method member of handle.
@@ -698,7 +739,8 @@ unsigned char xrif_compress_on_raw( xrif_t handle /**< [in] Handle ID. */ );
 /// Calculate the minimum size of the raw buffer.
 /** Result is based on current configuration of the handle.
   * 
-  * If xrif_compress_on_raw() returns 1, this returns the larger of raw bytes and the valid compression bound.
+  * MEAN needs one additional raw frame for a multi-frame cube, even with separate compressed storage.
+  * If xrif_compress_on_raw() returns 1, this returns the larger of that working extent and the compression bound.
   * An invalid bound returns zero rather than falling back to raw bytes.
   * 
   * \returns the minimum size of the raw buffer for a valid configuration.
@@ -711,6 +753,7 @@ size_t xrif_min_raw_size(xrif_t handle /**< [in] the xrif handle */ );
 /// Calculate the minimum size of the reordered buffer.
 /** Result is based on current configuration of the handle. RICE reserves the complete
   * compressed bound for scratch space, including the chunk directory.
+  * Multi-frame MEAN includes the reference before any reorder padding.
   * 
   * \returns the minimum size of the reordered buffer for a valid configuration.
   * \returns 0 for invalid metadata/configuration, overflow, or an unsupported method size.
@@ -1088,7 +1131,8 @@ xrif_error_t xrif_set_compressed_size( xrif_t handle /**< [in/out] Initialized h
 size_t xrif_compressed_size( xrif_t handle /**< [in] the xrif handle*/);
 
 /// Get the difference method of the configured handle.
-/** This simply returns the current value of difference method.
+/** Returns the effective method for the current sample type and frame count.
+  * A single 16-bit image configured with MEAN reports PIXELL.
   *
   * See \ref xrif_access_rules for invalid or busy IDs.
   * 
@@ -1237,6 +1281,13 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
  * frame (width * height * depth * element_size). Products and padding must fit both
  * uint64_t and size_t. Cached xrif_raw_size() and xrif_data_size() must agree with this geometry.
  *
+ * For multi-frame \ref XRIF_DIFFERENCE_MEAN, use R + F in place of R and frames + 1
+ * in place of frames in this table. The extra frame stores the mean with PIXELL differences.
+ * MEAN enlarges the BITPACK extent if necessary to fit all complete words in the 16 planes.
+ * Public dimensions, raw size and performance ratios always count just the original samples.
+ * A single frame uses PIXELL without extra storage. \ref xrif_difference_method and the
+ * header report PIXELL for that shape. Resizing preserves the configured MEAN method.
+ *
  * | Operation | Required raw capacity | Required reordered capacity |
  * | --- | --- | --- |
  * | Difference / undifference | R | Not used |
@@ -1292,10 +1343,12 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
   * on raw, BYTEPACK and BYTEPACK_RENIBBLE pack differences directly into the reordered
   * buffer. On little-endian hosts BITPACK combines both multi-frame PREVIOUS and
   * single- or multi-frame PIXELL with reordering for 16-bit integers, selecting AVX2 at runtime
-  * when available on supported x86-64 builds. The raw input remains unchanged until compression.
+  * when available on supported x86-64 builds. NONE uses the same packing kernel with zero prediction.
+  * The raw input remains unchanged until compression.
   * Separate compressed storage retains the staged path and its differenced raw pixels.
   * Standalone \ref xrif_difference and \ref xrif_reorder still perform separate operations.
-  * \test Compare the combined and staged paths in \ref combined_previous_packing and \ref combined_pixell_packing.
+  * \test Compare the combined and staged paths in \ref combined_previous_packing,
+  *       \ref combined_pixell_packing and \ref plain_bitpack.
   *
   * If all methods are NONE, compression-on-raw uses the raw buffer directly; separate-buffer
   * mode copies raw bytes to the compressed buffer. Neither shortcut requires reordered storage.
@@ -1326,9 +1379,14 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
 xrif_error_t xrif_encode( xrif_t handle /**< [in/out] the xrif handle */);
 
 /// Select a predictor and encode a signed or unsigned 16-bit image series.
-/** Samples up to four frames after the first and favors the predictor with fewer varying
- * residual bit planes. This estimate targets BITPACK and does not guarantee the smallest payload.
- * Ties favor PREVIOUS. A single frame uses PIXELL. Reordering and compression remain configured.
+/** Compare PREVIOUS and PIXELL by counting varying residual bit planes on sampled pixels.
+ * BITPACK also considers MEAN for at least 16 frames if the supplied buffers have room
+ * for the reference (see \ref xrif_allocate). In that case sample eight times across
+ * the series and charge MEAN for one spatial frame. Selection estimates the reference
+ * from at most 100 frames. Encoding uses the configured \ref xrif_mean_size limit.
+ * Otherwise sample up to four frames after the first. MEAN must win strictly, and
+ * PREVIOUS wins ties with PIXELL. A single frame uses PIXELL. This heuristic does not
+ * guarantee the smallest payload. Reordering and compression remain configured.
  * RICE returns \ref XRIF_ERROR_INVALIDCONFIG because it requires both transforms disabled.
  *
  * Each call selects anew. On success \ref xrif_difference_method reports the selected method
@@ -1357,9 +1415,9 @@ xrif_error_t xrif_encode_auto( xrif_t handle /**< [in/out] Configured handle con
 /// Decode data from the xrif format
 /** Applies decompression, unreordering and undifferencing.
   * On little-endian hosts BITPACK reconstructs INT16 and UINT16 pixels directly while unpacking
-  * with PIXELL or multi-frame PREVIOUS, in either compressed storage mode.
+  * with NONE, PIXELL or multi-frame PREVIOUS, in either compressed storage mode.
   * Standalone \ref xrif_unreorder and \ref xrif_undifference remain separate operations.
-  * \test Check reconstruction in \ref combined_previous_packing and \ref combined_pixell_packing.
+  * \test Check reconstruction in \ref combined_previous_packing, \ref combined_pixell_packing and \ref plain_bitpack.
   * See \ref xrif_decoder_buffers for payload availability, source selection, and codec setup,
   * and \ref xrif_transform_buffers for transform capacities and partial progress on errors.
   * Raw output storage must be present and hold xrif_raw_size() bytes in either source mode.
@@ -1463,6 +1521,23 @@ xrif_error_t xrif_difference_previous0( xrif_t handle /**< [in/out] the xrif han
   * \ingroup xrif_diff_previous
   */
 xrif_error_t xrif_difference_previous( xrif_t handle /**< [in/out] the xrif handle */ );
+
+/// Perform mean differencing for signed or unsigned 16-bit integers.
+/** Requires \ref XRIF_DIFFERENCE_MEAN. Replace the original frames in place with
+ * modulo-65536 residuals and append the PIXELL-differenced mean. A single frame
+ * uses PIXELL directly. See \ref xrif_transform_buffers for working capacity.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_INVALID_HANDLE or \ref XRIF_ERROR_BUSY for an inaccessible handle.
+ * \returns \ref XRIF_ERROR_INVALIDCONFIG if MEAN is not configured.
+ * \returns \ref XRIF_ERROR_NOT_SETUP for missing geometry or raw storage.
+ * \returns \ref XRIF_ERROR_INVALID_TYPE for an unsupported multi-frame type.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE for inconsistent or overflowing geometry.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE for undersized raw storage.
+ * \test Verify sampled references and reconstruction in \ref mean_reference.
+ * \ingroup xrif_diff
+ */
+xrif_error_t xrif_difference_mean( xrif_t handle /**< [in/out] Configured handle with original pixels. */ );
 
 /// Difference the images using the first image as a reference.
 /** This function calls the type specific difference function for the type specified by
@@ -1598,6 +1673,15 @@ xrif_error_t xrif_undifference_previous0( xrif_t handle /**< [in/out] the xrif h
   * \ingroup xrif_diff_previous
   */
 xrif_error_t xrif_undifference_previous( xrif_t handle /**< [in/out] the xrif handle */ );
+
+/// Undo mean differencing for signed or unsigned 16-bit integers.
+/** Restore the appended reference before adding it to every residual in place.
+ * A single frame uses inverse PIXELL. The encoder's sample limit is unnecessary.
+ * \see xrif_difference_mean for buffer requirements.
+ * \returns \ref XRIF_NOERROR on success or the same errors as \ref xrif_difference_mean.
+ * \ingroup xrif_diff
+ */
+xrif_error_t xrif_undifference_mean( xrif_t handle /**< [in/out] Configured handle with differenced pixels. */ );
 
 /// Undifference the images using the first image as a reference.
 /** This function calls the type specific undifference function for the type specified by
@@ -2572,7 +2656,7 @@ double xrif_unreorder_rate( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached undifferencing time in seconds.
 /** \returns The last value saved by \ref xrif_decode, or zero before measurement or for an invalid or busy ID.
- *  Combined BITPACK decoding with PREVIOUS or PIXELL records zero.
+ *  Combined BITPACK decoding with NONE, PREVIOUS or PIXELL records zero.
  *  \see xrif_calc_undifference_time
  *  \ingroup xrif_performance
  */
@@ -2580,7 +2664,7 @@ double xrif_undifference_time( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached undifferencing rate in bytes per second.
 /** \returns The last value saved by \ref xrif_decode, or zero before measurement or for an invalid or busy ID.
- *  Combined BITPACK decoding with PREVIOUS or PIXELL records zero.
+ *  Combined BITPACK decoding with NONE, PREVIOUS or PIXELL records zero.
  *  \see xrif_calc_undifference_rate
  *  \ingroup xrif_performance
  */

@@ -123,6 +123,7 @@ static void check_layout( int method, int difference, int type, size_t width, si
     free( expected );
     free( input );
     ck_assert_int_eq( xrif_delete( id ), XRIF_NOERROR );
+    free( extra );
 }
 /// Use the individual operations with separate output as the serial reference for every intermediate buffer.
 static void check_predictor( int difference, int method, int type, int width, int height, int depth, int frames )
@@ -148,7 +149,7 @@ static void check_predictor( int difference, int method, int type, int width, in
         for( size_t i = 0; i < 65536; ++i )
         {
             uint16_t prev    = difference == XRIF_DIFFERENCE_PREVIOUS ? input[i] : ( i ? input[i + 65535] : 0 );
-            input[i + 65536] = prev + i;
+            input[i + 65536] = difference == XRIF_DIFFERENCE_NONE ? i : prev + i;
         }
     }
     memcpy( xrif_raw_buffer( staged ), input, bytes );
@@ -159,7 +160,7 @@ static void check_predictor( int difference, int method, int type, int width, in
     ck_assert( size > 0 && size <= xrif_compressed_buffer_size( staged ) );
 
     const uint16_t one   = 1;
-    const int      fused = ( frames > 1 || difference == XRIF_DIFFERENCE_PIXELL ) &&
+    const int      fused = ( frames > 1 || difference != XRIF_DIFFERENCE_PREVIOUS ) &&
                       ( method != XRIF_REORDER_BITPACK || *(const unsigned char *)&one );
     for( int on_raw = 0; on_raw <= 1; ++on_raw )
     {
@@ -264,6 +265,19 @@ START_TEST( pixell_packing )
     check_predictor( XRIF_DIFFERENCE_PIXELL, XRIF_REORDER_BITPACK, type, 65, 5, 1, 1 );
     check_predictor( XRIF_DIFFERENCE_PIXELL, XRIF_REORDER_BITPACK, type, 1024, 1, 1, 31 );
     check_predictor( XRIF_DIFFERENCE_PIXELL, XRIF_REORDER_BITPACK, type, 65536, 1, 1, 2 );
+}
+END_TEST
+
+/// \anchor plain_bitpack
+/// \test Compare BITPACK of precomputed residuals in \ref xrif_encode and \ref xrif_decode with the staged path.
+START_TEST( plain_packing )
+{
+    int type = _i ? XRIF_TYPECODE_INT16 : XRIF_TYPECODE_UINT16;
+    check_predictor( XRIF_DIFFERENCE_NONE, XRIF_REORDER_BITPACK, type, 65536, 1, 1, 2 );
+    check_predictor( XRIF_DIFFERENCE_NONE, XRIF_REORDER_BITPACK, type, 1024, 1, 1, 31 );
+    check_predictor( XRIF_DIFFERENCE_NONE, XRIF_REORDER_BITPACK, type, 17, 13, 3, 11 );
+    check_predictor( XRIF_DIFFERENCE_NONE, XRIF_REORDER_BITPACK, type, 65, 5, 1, 1 );
+    check_predictor( XRIF_DIFFERENCE_NONE, XRIF_REORDER_BITPACK, type, 1, 1, 1, 2 );
 }
 END_TEST
 
@@ -532,6 +546,7 @@ int main( void )
     tcase_add_loop_test( tests, previous_packing, 0, 6 );
     tcase_add_loop_test( tests, previous_decode, 0, 2 );
     tcase_add_loop_test( tests, previous_capacity, 0, 3 );
+    tcase_add_loop_test( tests, plain_packing, 0, 2 );
     tcase_add_loop_test( tests, pixell_packing, 0, 2 );
     tcase_add_loop_test( tests, auto_selection, 0, 4 );
     tcase_add_test( tests, auto_inputs );

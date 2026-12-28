@@ -26,6 +26,8 @@ XRIF_OPERATION( xrif_error_t,
 XRIF_UPDATE( allocate )
 XRIF_UPDATE( reset )
 XRIF_SET( set_difference_method, int, difference_method )
+XRIF_SET( set_mean_size, xrif_dimension_t, frames )
+XRIF_GET( xrif_dimension_t, mean_size, 0 )
 XRIF_SET( set_reorder_method, int, reorder_method )
 XRIF_OPERATION( xrif_error_t,
                 set_compress_method_direction,
@@ -115,12 +117,14 @@ XRIF_UPDATE( undifference )
 XRIF_UPDATE( difference_previous0 )
 XRIF_UPDATE( difference_previous )
 XRIF_UPDATE( difference_first )
+XRIF_UPDATE( difference_mean )
 XRIF_UPDATE( difference_pixel0 )
 XRIF_UPDATE( difference_pixelL )
 XRIF_UPDATE( difference_bayer )
 XRIF_UPDATE( undifference_previous0 )
 XRIF_UPDATE( undifference_previous )
 XRIF_UPDATE( undifference_first )
+XRIF_UPDATE( undifference_mean )
 XRIF_UPDATE( undifference_pixel0 )
 XRIF_UPDATE( undifference_pixelL )
 

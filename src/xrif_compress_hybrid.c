@@ -28,6 +28,9 @@ static int hybrid_layout( xrif_context handle, xrif_bitpack_layout *layout, size
     if( handle->m_reorder_method != XRIF_REORDER_BITPACK ||
         ( handle->m_type_code != XRIF_TYPECODE_INT16 && handle->m_type_code != XRIF_TYPECODE_UINT16 ) )
         return XRIF_ERROR_INVALIDCONFIG;
+    rv = xrif_expand_mean( handle, &geometry );
+    if( rv != XRIF_NOERROR )
+        return rv;
     rv = xrif_bitpack_geometry( handle, &geometry, layout );
     if( rv != XRIF_NOERROR || !xrif_size_add( layout->m_prefix + layout->m_bytes, directory, bound ) ||
         *bound > PTRDIFF_MAX )

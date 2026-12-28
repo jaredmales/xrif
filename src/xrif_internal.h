@@ -55,7 +55,9 @@ typedef struct
      * @{
      */
 
-    xrif_int_t m_difference_method; ///< The difference method to use.
+    xrif_int_t       m_difference_method;  ///< The difference method to use.
+    int              m_default_difference; ///< Resolve the default again when the sample type changes.
+    xrif_dimension_t m_mean_size;          ///< Encoder sample limit, or zero for all frames.
 
     xrif_int_t m_reorder_method; ///< The method to use for bit reordering.
 
@@ -344,11 +346,14 @@ xrif_error_t xrif_pack_previous_bytepack( xrif_context handle );
  */
 xrif_error_t xrif_pack_previous_renibble( xrif_context handle );
 
-/// Choose PREVIOUS or PIXELL for validated 16-bit raw data using plane and frame sizes in samples.
+/// Difference or reconstruct the complete 16-bit MEAN stream, optionally fused with BITPACK.
+xrif_error_t xrif_mean_transform( xrif_context handle, int inverse, int packed );
+
+/// Choose PREVIOUS, PIXELL or MEAN for validated 16-bit raw data using plane and frame sizes in samples.
 int xrif_choose_predictor( xrif_context handle, size_t plane, size_t frame );
 
-/// Perform combined PREVIOUS or PIXELL differencing and bitpack reordering or their inverse for 16-bit integers.
-/** The caller holds exclusive access to a little-endian INT16 or UINT16 series with PREVIOUS or PIXELL.
+/// Pack or unpack 16-bit integers with optional PREVIOUS or PIXELL differencing.
+/** The caller holds exclusive access to a little-endian INT16 or UINT16 series with NONE, PREVIOUS or PIXELL.
  * Packing reads the original pixels without modifying them. Unpacking reconstructs the raw pixels directly.
  * See \ref xrif_transform_buffers for byte capacities.
  *

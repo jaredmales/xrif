@@ -302,7 +302,34 @@ START_TEST( roundtrips )
 }
 END_TEST
 
-/// Run decoder boundaries separately from compression compatibility to isolate existing vendor UBSan warnings.
+/// unaligned_literals
+/** Verify byte-aligned buffers, a short literal run before a match and the final partial run.
+ * \ingroup xrif_test_fastlz_bounds
+ */
+START_TEST( unaligned_literals )
+{
+    for( int n = 16; n <= 128; ++n )
+    {
+        unsigned char *source  = malloc( n + 1 );
+        unsigned char *payload = malloc( 2 * n + 67 );
+        unsigned char *decoded = malloc( n + 3 );
+        ck_assert_ptr_nonnull( source );
+        ck_assert_ptr_nonnull( payload );
+        ck_assert_ptr_nonnull( decoded );
+        for( int i = 0; i < n; ++i )
+            source[i + 1] = (unsigned char)( i % 23 );
+        int bytes = fastlz_compress_level( _i, source + 1, n, payload + 1 );
+        ck_assert_int_gt( bytes, 0 );
+        ck_assert_int_eq( fastlz_decompress( payload + 1, bytes, decoded + 3, n ), n );
+        ck_assert_int_eq( memcmp( source + 1, decoded + 3, n ), 0 );
+        free( decoded );
+        free( payload );
+        free( source );
+    }
+}
+END_TEST
+
+/// Run decoder and compressor boundary checks.
 int main( void )
 {
     Suite *suite  = suite_create( "fastlz_bounds" );
@@ -317,6 +344,7 @@ int main( void )
     suite_add_tcase( suite, bounds );
     TCase *compatibility = tcase_create( "roundtrips" );
     tcase_add_loop_test( compatibility, roundtrips, 0, 4 );
+    tcase_add_loop_test( compatibility, unaligned_literals, 1, 3 );
     suite_add_tcase( suite, compatibility );
     SRunner *runner = srunner_create( suite );
     srunner_run_all( runner, CK_NORMAL );

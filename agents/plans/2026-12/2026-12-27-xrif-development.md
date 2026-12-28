@@ -45,3 +45,9 @@ The [one-worker measurements](../../../experiments/spatial/paeth.csv) use BITPAC
 Test the [published fixed windows](https://doi.org/10.1088/1538-3873/ae54ca) separately from the [authors’ learned compressor](https://github.com/xavifeme00/Astronomy-Compressor). Use uniform averages with clipped causal neighborhoods and XRIF signed residuals. Check inverse traversal with the benchmark round-trip verifier and include prediction in wall time. Also validate the single-image MEAN-Paeth configuration against the effective Paeth selector.
 
 [Same setup as Paeth](../../../experiments/spatial/fixed.csv). The 2×2 predictor reduced bytes versus PIXELL by 2.3%, 2.4% and 2.8% respectively. The 9×9 predictor changed bytes by +3.1%, −4.3% and −4.3%. Both scalar implementations cost considerably more time. On the staged reference alone the largest saving was 0.92% of the total science payload. Retain both as experiments. All three benchmark suites passed.
+
+## Astronomy comparisons
+
+Use the authors’ unmodified CLI (revision 294d117) and train 76 weights on a disjoint PWFS1 plane. Add JPEG-LS, reversible JPEG 2000 and bzip2. Run each outside the in-memory timing harness with the same samples and separate subprocess timing fields. Reject out-of-bounds inputs, absent outputs and byte mismatches. Preserve shared model and input hashes. Training and weights transmission are excluded.
+
+All 36 measured trials and 12 warmups passed. Astronomy used 15,692 / 12,851 / 989,423 bytes on PWFS1 / PWFS2 / science. JPEG-LS used 15,619 / 13,623 / 1,021,292. This is a single-plane smoke comparison with a locally trained model. A broader training corpus and HCOMPRESS would be useful follow-ups.

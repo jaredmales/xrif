@@ -363,3 +363,17 @@ Configure with both `XRIF_BUILD_BENCHMARKS=ON` and `BUILD_TESTING=ON`, build all
 ### Fixed spatial experiments
 
 With BITPACK, select `--difference fixed2` or `fixed9` for the uniform causal predictors from the [astronomy compression paper](https://doi.org/10.1088/1538-3873/ae54ca). Average left, above and upper left for 2×2. For 9×9 use eight prior rows centered on the column and four prior samples in the current row. These XRIF experiments truncate the average, omit out-of-plane neighbors and predict zero at the origin. They use signed samples and modular residuals. The `mean-fixed2` and `mean-fixed9` variants apply the predictor only to the staged MEAN reference (up to 100 frames). Wall time includes these benchmark-only transforms. Internal XRIF timers exclude them. These payloads require the benchmark inverse.
+
+### External astronomy codecs
+
+Run one zero-based FITS frame at a time with Astropy and NumPy. Build the [reference compressor](https://github.com/xavifeme00/Astronomy-Compressor) at revision `294d117` with `make CC=gcc` in a separate checkout. The other comparisons require FFmpeg with JPEG-LS and libopenjpeg, and bzip2. Select a subset with repeated `--codec` options.
+
+```sh
+python3 benchmarks/external.py benchmarks/data/camwfs_20210924221723911938000.fits \
+    --compressor /path/to/Astronomy-Compressor/bin/compressor \
+    --weights experiments/astronomy/pwfs1-weights.txt --frame 0
+```
+
+These process times include startup, native threading and file I/O. Keep them separate from in-memory CSV v1. Each trial checks every decoded byte. Sizes include the codec container and exclude the shared model. Inputs are physical signed 16-bit samples in FITS row order interpreted as unsigned little-endian words by the codecs. No offset or flip is applied. The camera samples are nonnegative. The upstream compressor uses context model 4 and fixed 10 MiB bitplane buffers. The runner conservatively bounds image size.
+
+The archived weights were trained on PWFS1 frame 1 only. Write that plane as `train-u16le-1x120x120.raw` with `external.read_plane(path, 1)[1]`, put its absolute path on one line in `dataset.txt` and run `bin/trainer dataset.txt 4 0.001 0.001 60 weights.txt`. The [measurements](../experiments/astronomy/planes.csv) use frame 0 and archive the input and model digests.

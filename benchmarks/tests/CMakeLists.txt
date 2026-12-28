@@ -22,6 +22,8 @@ set_tests_properties(benchmark_cli benchmark_verification PROPERTIES TIMEOUT 60)
 
 find_package(Python3 3.9 QUIET COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
+    add_test(NAME benchmark_external COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/test_external.py")
     add_test(NAME benchmark_sweep COMMAND "${Python3_EXECUTABLE}" -B
         "${CMAKE_CURRENT_SOURCE_DIR}/test_sweep.py" "$<TARGET_FILE:xrif_benchmark>")
     set_tests_properties(benchmark_sweep PROPERTIES TIMEOUT 60)

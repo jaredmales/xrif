@@ -234,12 +234,6 @@ xrif_error_t xrif_impl_difference_first( xrif_context handle )
     if( size_rv != XRIF_NOERROR )
         return size_rv;
 
-    if( handle == NULL )
-    {
-        XRIF_ERROR_PRINT( "xrif_difference_first", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
-    }
-
    if(handle->m_type_code == XRIF_TYPECODE_INT16 || handle->m_type_code == XRIF_TYPECODE_UINT16)
    {
       return xrif_difference_first_sint16(handle);
@@ -409,12 +403,6 @@ xrif_error_t xrif_impl_undifference_first( xrif_context handle )
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 0 );
     if( size_rv != XRIF_NOERROR )
         return size_rv;
-
-    if( handle == NULL )
-    {
-        XRIF_ERROR_PRINT( "xrif_undifference_first", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
-    }
 
    if(handle->m_type_code == XRIF_TYPECODE_INT16 || handle->m_type_code == XRIF_TYPECODE_UINT16)
    {

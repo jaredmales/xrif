@@ -13,6 +13,29 @@
  */
 START_TEST( missing_context )
 {
+    ck_assert_int_eq( xrif_impl_difference( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_undifference( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_difference_bayer( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_compress( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_decompress( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_difference_first( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_undifference_first( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_difference_pixel0( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_undifference_pixel0( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_difference_pixelL( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_undifference_pixelL( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_difference_previous( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_undifference_previous( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_difference_previous0( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_undifference_previous0( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_reorder_bytepack( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_unreorder_bytepack( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_reorder_bytepack_renibble( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_unreorder_bytepack_renibble( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_reorder_bitpack( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_int_eq( xrif_impl_unreorder_bitpack( NULL ), XRIF_ERROR_NULLPTR );
+    ck_assert_uint_eq( xrif_impl_min_compressed_size( NULL ), 0 );
+    ck_assert_int_eq( xrif_validate_codec( NULL, 1, 1, 0 ), XRIF_ERROR_NULLPTR );
     ck_assert_int_eq( xrif_impl_configure( NULL, 0, 0, 0 ), XRIF_ERROR_NULLPTR );
     ck_assert_int_eq( xrif_impl_reset( NULL ), XRIF_ERROR_NULLPTR );
     ck_assert_int_eq( xrif_impl_delete( NULL ), XRIF_ERROR_NULLPTR );
@@ -87,6 +110,11 @@ START_TEST( dispatch_boundaries )
     ck_assert_int_eq( xrif_impl_allocate( h ), 0 );
     memset( h->m_raw_buffer, 0, h->m_raw_size );
     ck_assert_int_eq( xrif_mean_transform( h, 0, 0 ), XRIF_ERROR_INVALIDCONFIG );
+    char     header[XRIF_HEADER_SIZE] = { 0 };
+    uint32_t length;
+    ck_assert_int_eq( xrif_impl_read_header_sized( h, &length, header, sizeof( header ) ), XRIF_ERROR_BADHEADER );
+    h->m_difference_method = 1 + INT16_MAX;
+    ck_assert_int_eq( xrif_impl_write_header_sized( header, sizeof( header ), h ), XRIF_ERROR_INVALIDCONFIG );
     h->m_difference_method = 12345;
     ck_assert_int_eq( xrif_impl_difference( h ), XRIF_ERROR_NOTIMPL );
     ck_assert_int_eq( xrif_impl_undifference( h ), XRIF_ERROR_NOTIMPL );
@@ -101,6 +129,7 @@ START_TEST( dispatch_boundaries )
     h->m_reorder_method  = XRIF_REORDER_BITPACK;
     h->m_compress_method = 12345;
     ck_assert_uint_eq( xrif_impl_min_compressed_size( h ), 0 );
+    ck_assert_int_eq( xrif_impl_encode( h ), XRIF_ERROR_INVALID_SIZE );
     ck_assert_int_eq( xrif_impl_compress( h ), XRIF_ERROR_NOTIMPL );
     ck_assert_int_eq( xrif_impl_decompress( h ), XRIF_ERROR_NOTIMPL );
     ck_assert_int_eq( xrif_impl_delete( h ), 0 );
@@ -140,6 +169,73 @@ START_TEST( unsuitable_samples )
     ck_assert_int_ne( xrif_unreorder_bytepack_renibble( id ), XRIF_NOERROR );
     ck_assert_int_ne( xrif_reorder_bitpack( id ), XRIF_NOERROR );
     ck_assert_int_ne( xrif_unreorder_bitpack( id ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_delete( id ), 0 );
+}
+END_TEST
+
+/// stage_errors
+/**
+ * Propagate errors from missing buffers, unsupported samples and corrupt timestamp residuals.
+ * \ingroup xrif_test_contracts
+ */
+START_TEST( stage_errors )
+{
+    xrif_t id;
+    ck_assert_int_eq( xrif_new( &id ), 0 );
+    char header[XRIF_HEADER_SIZE];
+    ck_assert_int_ne( xrif_write_header( header, id ), 0 );
+    ck_assert_int_eq( xrif_set_size( id, 8, 1, 1, 2, XRIF_TYPECODE_FLOAT ), 0 );
+    ck_assert_int_eq( xrif_configure( id, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, XRIF_COMPRESS_NONE ), 0 );
+    ck_assert_int_eq( xrif_set_compress_on_raw( id, 0 ), 0 );
+    ck_assert_int_eq( xrif_allocate_raw( id ), 0 );
+    ck_assert_int_eq( xrif_encode( id ), XRIF_ERROR_NOT_SETUP );
+    ck_assert_int_eq( xrif_set_reorder_method( id, XRIF_REORDER_BITPACK ), 0 );
+    ck_assert_int_eq( xrif_allocate_reordered( id ), 0 );
+    ck_assert_int_eq( xrif_reorder_bitpack( id ), XRIF_ERROR_NOTIMPL );
+    ck_assert_int_eq( xrif_unreorder_bitpack( id ), XRIF_ERROR_NOTIMPL );
+    ck_assert_int_eq( xrif_reorder_bytepack_renibble( id ), XRIF_ERROR_NOTIMPL );
+    ck_assert_int_eq( xrif_unreorder_bytepack_renibble( id ), XRIF_ERROR_NOTIMPL );
+    ck_assert_int_eq( xrif_set_difference_method( id, XRIF_DIFFERENCE_MEAN_PAETH ), 0 );
+    ck_assert_int_eq( xrif_reorder( id ), XRIF_ERROR_INVALID_TYPE );
+    ck_assert_int_eq( xrif_reset( id ), 0 );
+    ck_assert_int_eq( xrif_set_size( id, 2, 1, 1, 2, XRIF_TYPECODE_UINT64 ), 0 );
+    ck_assert_int_eq( xrif_configure( id, XRIF_DIFFERENCE_TIMESPEC, XRIF_REORDER_NONE, XRIF_COMPRESS_NONE ), 0 );
+    ck_assert_int_eq( xrif_allocate( id ), 0 );
+    uint64_t raw[4] = { 42, 1000000000, 0, 0 };
+    memcpy( xrif_raw_buffer( id ), raw, sizeof( raw ) );
+    ck_assert_int_eq( xrif_encode( id ), XRIF_ERROR_BADARG );
+    ck_assert_int_eq( xrif_set_compressed_size( id, sizeof( raw ) ), 0 );
+    ck_assert_int_eq( xrif_decode( id ), XRIF_ERROR_BADARG );
+    ck_assert_int_eq( xrif_delete( id ), 0 );
+}
+END_TEST
+
+/// wide_auto_mean
+/**
+ * Favor the mean on a sequence with static spatial structure and alternating noise.
+ * Verify that the unlimited setting survives automatic selection.
+ * \ingroup xrif_test_contracts
+ */
+START_TEST( wide_auto_mean )
+{
+    xrif_t id;
+    ck_assert_int_eq( xrif_new( &id ), 0 );
+    ck_assert_int_eq( xrif_set_size( id, 64, 1, 1, 32, XRIF_TYPECODE_INT32 ), 0 );
+    ck_assert_int_eq( xrif_configure( id, XRIF_DIFFERENCE_PREVIOUS, XRIF_REORDER_BITPACK, XRIF_COMPRESS_LZ4 ), 0 );
+    ck_assert_int_eq( xrif_set_mean_size( id, 0 ), 0 );
+    ck_assert_int_eq( xrif_allocate( id ), 0 );
+    int32_t input[32 * 64];
+    for( int i = 0; i < 32 * 64; ++i )
+    {
+        int x    = i % 64;
+        input[i] = 1000 * x * x + ( ( i / 64 + x ) % 2 ? 1 : -1 );
+    }
+    memcpy( xrif_raw_buffer( id ), input, sizeof( input ) );
+    ck_assert_int_eq( xrif_encode_auto( id ), 0 );
+    ck_assert_int_eq( xrif_difference_method( id ), XRIF_DIFFERENCE_MEAN );
+    ck_assert_uint_eq( xrif_mean_size( id ), 0 );
+    ck_assert_int_eq( xrif_decode( id ), 0 );
+    ck_assert_int_eq( memcmp( input, xrif_raw_buffer( id ), sizeof( input ) ), 0 );
     ck_assert_int_eq( xrif_delete( id ), 0 );
 }
 END_TEST
@@ -248,6 +344,8 @@ int main( void )
     tcase_add_test( tests, missing_context );
     tcase_add_test( tests, dispatch_boundaries );
     tcase_add_test( tests, unsuitable_samples );
+    tcase_add_test( tests, stage_errors );
+    tcase_add_test( tests, wide_auto_mean );
     tcase_add_test( tests, bayer_rows );
     tcase_add_loop_test( tests, single_header, 0, 2 );
     tcase_add_test( tests, paeth_bytes );

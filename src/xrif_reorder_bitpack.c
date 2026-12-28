@@ -169,12 +169,6 @@ xrif_error_t xrif_impl_reorder_bitpack( xrif_context handle )
     if( size_rv != XRIF_NOERROR )
         return size_rv;
 
-    if( handle == NULL )
-    {
-        XRIF_ERROR_PRINT( "xrif_reorder_bitpack", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
-    }
-   
    if(handle->m_type_code == XRIF_TYPECODE_INT16 || handle->m_type_code == XRIF_TYPECODE_UINT16)
    {
       return xrif_reorder_bitpack_sint16(handle);
@@ -270,12 +264,6 @@ xrif_error_t xrif_impl_unreorder_bitpack( xrif_context handle )
     if( size_rv != XRIF_NOERROR )
         return size_rv;
 
-    if( handle == NULL )
-    {
-        XRIF_ERROR_PRINT( "xrif_unreorder_bitpack", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
-    }
-   
    if(handle->m_type_code == XRIF_TYPECODE_INT16 || handle->m_type_code == XRIF_TYPECODE_UINT16)
    {
       return xrif_unreorder_bitpack_sint16(handle);

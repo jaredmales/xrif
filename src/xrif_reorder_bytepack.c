@@ -112,11 +112,8 @@ static inline void pack_bytes( char *low, char *high, size_t i, char first, char
 /** Split the modulo-65536 difference in the same byte order as the raw buffer. */
 static inline void pack_delta( char *low, char *high, size_t i, uint16_t delta )
 {
-    const uint16_t one = 1;
-    if( *(const unsigned char *)&one )
-        pack_bytes( low, high, i, (char)delta, (char)( delta >> 8 ) );
-    else
-        pack_bytes( low, high, i, (char)( delta >> 8 ), (char)delta );
+    const char *bytes = (const char *)&delta;
+    pack_bytes( low, high, i, bytes[0], bytes[1] );
 }
 
 xrif_error_t xrif_pack_previous_bytepack( xrif_context handle )
@@ -220,12 +217,6 @@ xrif_error_t xrif_impl_reorder_bytepack( xrif_context handle )
     if( size_rv != XRIF_NOERROR )
         return size_rv;
 
-    if( handle == NULL )
-    {
-        XRIF_ERROR_PRINT( "xrif_reorder_bytepack", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
-    }
-   
    if(handle->m_type_code == XRIF_TYPECODE_INT16 || handle->m_type_code == XRIF_TYPECODE_UINT16)
    {
       return xrif_reorder_bytepack_sint16(handle);
@@ -268,12 +259,6 @@ xrif_error_t xrif_unreorder_bytepack_sint16( xrif_context handle )
 
     size_t one_frame, npix;
 
-    if( handle == NULL )
-    {
-        XRIF_ERROR_PRINT( "xrif_unreorder_bytepack_sint16", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
-    }
-   
    if(handle->m_difference_method != XRIF_DIFFERENCE_FIRST && handle->m_difference_method != XRIF_DIFFERENCE_PREVIOUS0)
    {
       one_frame = 0;
@@ -329,12 +314,6 @@ xrif_error_t xrif_impl_unreorder_bytepack( xrif_context handle )
     if( size_rv != XRIF_NOERROR )
         return size_rv;
 
-    if( handle == NULL )
-    {
-        XRIF_ERROR_PRINT( "xrif_unreorder_bytepack", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
-    }
-   
    if(handle->m_type_code == XRIF_TYPECODE_INT16 || handle->m_type_code == XRIF_TYPECODE_UINT16)
    {
       return xrif_unreorder_bytepack_sint16(handle);

@@ -1487,12 +1487,6 @@ xrif_error_t xrif_impl_decode( xrif_context handle )
     if( size_rv != XRIF_NOERROR )
         return size_rv;
 
-    if( handle == NULL )
-    {
-        XRIF_ERROR_PRINT( "xrif_encode", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
-    }
-   
    xrif_error_t rv;
 
    record_time( &handle->m_ts_decompress_start );
@@ -1590,12 +1584,6 @@ xrif_error_t xrif_impl_difference( xrif_context handle )
     if( size_rv != XRIF_NOERROR )
         return size_rv;
 
-    if( handle == NULL )
-    {
-        XRIF_ERROR_PRINT( "xrif_difference", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
-    }
-
     switch( handle->m_difference_method )
     {
     case XRIF_DIFFERENCE_NONE:
@@ -1629,12 +1617,6 @@ xrif_error_t xrif_impl_undifference( xrif_context handle )
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 0 );
     if( size_rv != XRIF_NOERROR )
         return size_rv;
-
-    if( handle == NULL )
-    {
-        XRIF_ERROR_PRINT( "xrif_undifference", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
-    }
 
     switch( handle->m_difference_method )
     {

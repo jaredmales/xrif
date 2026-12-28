@@ -21,15 +21,13 @@ static inline uint64_t paeth( uint64_t left, uint64_t above, uint64_t corner )
     return dl <= da ? left : above;
 }
 
-/// Read native integer bits in the selected width.
+/// Read an 8-, 32- or 64-bit sample. The specialized 16-bit loop bypasses this helper.
 static inline uint64_t get( const void *pixels, size_t i, size_t width )
 {
     switch( width )
     {
     case 1:
         return ( (const uint8_t *)pixels )[i];
-    case 2:
-        return ( (const uint16_t *)pixels )[i];
     case 4:
         return ( (const uint32_t *)pixels )[i];
     default:
@@ -44,9 +42,6 @@ static inline void put( void *pixels, size_t i, size_t width, uint64_t value )
     {
     case 1:
         ( (uint8_t *)pixels )[i] = (uint8_t)value;
-        break;
-    case 2:
-        ( (uint16_t *)pixels )[i] = (uint16_t)value;
         break;
     case 4:
         ( (uint32_t *)pixels )[i] = (uint32_t)value;

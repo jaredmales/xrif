@@ -102,11 +102,19 @@ static inline xrif_error_t xrif_geometry_get( xrif_context handle, xrif_geometry
     return XRIF_NOERROR;
 }
 
+/// Identify the wider integer types without accepting floats of the same size.
+static inline int xrif_wide_integer( xrif_context handle )
+{
+    return handle->m_type_code == XRIF_TYPECODE_INT32 || handle->m_type_code == XRIF_TYPECODE_UINT32 ||
+           handle->m_type_code == XRIF_TYPECODE_INT64 || handle->m_type_code == XRIF_TYPECODE_UINT64;
+}
+
 /// Shorter stacks usually spend more bytes on the reference than they save in residuals.
 static inline int xrif_mean_candidate( xrif_context handle )
 {
     return handle->m_frames >= 16 && handle->m_reorder_method == XRIF_REORDER_BITPACK &&
-           ( handle->m_type_code == XRIF_TYPECODE_INT16 || handle->m_type_code == XRIF_TYPECODE_UINT16 );
+           ( handle->m_type_code == XRIF_TYPECODE_INT16 || handle->m_type_code == XRIF_TYPECODE_UINT16 ||
+             xrif_wide_integer( handle ) );
 }
 
 /// Include the stored reference in the working extent, leaving public dimensions unchanged.
@@ -114,7 +122,8 @@ static inline xrif_error_t xrif_expand_mean( xrif_context handle, xrif_geometry 
 {
     if( handle->m_difference_method != XRIF_DIFFERENCE_MEAN || handle->m_frames == 1 )
         return XRIF_NOERROR;
-    if( handle->m_type_code != XRIF_TYPECODE_INT16 && handle->m_type_code != XRIF_TYPECODE_UINT16 )
+    if( handle->m_type_code != XRIF_TYPECODE_INT16 && handle->m_type_code != XRIF_TYPECODE_UINT16 &&
+        !xrif_wide_integer( handle ) )
         return XRIF_ERROR_INVALID_TYPE;
     if( !xrif_size_add( geometry->m_storage_frames, 1, &geometry->m_storage_frames ) ||
         !xrif_size_add( geometry->m_total_pixels, geometry->m_frame_pixels, &geometry->m_total_pixels ) ||
@@ -137,6 +146,13 @@ static inline size_t xrif_reordered_bytes( const xrif_geometry *geometry, size_t
     }
     if( method == XRIF_REORDER_BYTEPACK_RENIBBLE || method == XRIF_REORDER_BITPACK )
     {
+        // Allow a final partial group after any verbatim reference frame.
+        if( geometry->m_element_bytes == 4 || geometry->m_element_bytes == 8 )
+        {
+            size_t bytes;
+            size_t tail = method == XRIF_REORDER_BITPACK ? 7 : 1;
+            return xrif_size_add( geometry->m_raw_bytes, tail * geometry->m_element_bytes, &bytes ) ? bytes : 0;
+        }
         size_t frame_bytes = geometry->m_frame_bytes;
         size_t padded_frames, bytes;
         if( method == XRIF_REORDER_BITPACK && frame_bytes < 16 )

@@ -348,7 +348,7 @@ START_TEST( auto_inputs )
     ck_assert_int_eq( xrif_encode_auto( id ), XRIF_NOERROR );
     ck_assert_int_eq( xrif_difference_method( id ), XRIF_DIFFERENCE_PIXELL );
     ck_assert_int_eq( xrif_reset( id ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_set_size( id, 32, 17, 1, 2, XRIF_TYPECODE_INT32 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_set_size( id, 32, 17, 1, 2, XRIF_TYPECODE_FLOAT ), XRIF_NOERROR );
     ck_assert_int_eq( xrif_configure( id, XRIF_DIFFERENCE_NONE, XRIF_REORDER_NONE, XRIF_COMPRESS_LZ4 ), XRIF_NOERROR );
     ck_assert_int_eq( xrif_allocate( id ), XRIF_NOERROR );
     ck_assert_int_eq( xrif_encode_auto( id ), XRIF_ERROR_INVALID_TYPE );

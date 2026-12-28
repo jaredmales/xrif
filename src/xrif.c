@@ -129,10 +129,21 @@ static int integer_16( xrif_context handle )
     return handle->m_type_code == XRIF_TYPECODE_INT16 || handle->m_type_code == XRIF_TYPECODE_UINT16;
 }
 
-/// Use MEAN until a sample type outside its supported range is configured.
+/// Distinguish the implicit 16-bit default from an explicit MEAN request before sizing.
+enum
+{
+    fixed_method,
+    default_method,
+    requested_mean
+};
+
+/// Resolve the configured predictor for the current element type.
 static int default_difference( xrif_context handle )
 {
-    return !handle->m_type_code || integer_16( handle ) ? XRIF_DIFFERENCE_DEFAULT : XRIF_DIFFERENCE_PREVIOUS;
+    return !handle->m_type_code || integer_16( handle ) ||
+                   ( handle->m_default_difference == requested_mean && xrif_wide_integer( handle ) )
+               ? XRIF_DIFFERENCE_DEFAULT
+               : XRIF_DIFFERENCE_PREVIOUS;
 }
 
 /// Set dimensions on a live context or staged header without touching any codec state.
@@ -321,7 +332,7 @@ xrif_error_t xrif_impl_initialize_handle( xrif_context handle )
    handle->m_compressed_size = 0;
    
    handle->m_difference_method = XRIF_DIFFERENCE_DEFAULT;
-   handle->m_default_difference = 1;
+   handle->m_default_difference = default_method;
    handle->m_mean_size = XRIF_MEAN_SIZE_DEFAULT;
    handle->m_auto_selected      = 0;
 
@@ -418,7 +429,7 @@ xrif_error_t xrif_impl_set_difference_method( xrif_context handle, int differenc
     switch( difference_method )
     {
     case XRIF_DIFFERENCE_DEFAULT:
-        handle->m_default_difference = 1;
+        handle->m_default_difference = requested_mean;
         handle->m_difference_method  = default_difference( handle );
         break;
     case XRIF_DIFFERENCE_NONE:
@@ -427,11 +438,11 @@ xrif_error_t xrif_impl_set_difference_method( xrif_context handle, int differenc
     case XRIF_DIFFERENCE_FIRST:
     case XRIF_DIFFERENCE_PIXEL0:
     case XRIF_DIFFERENCE_PIXELL:
-        handle->m_default_difference = 0;
+        handle->m_default_difference = fixed_method;
         handle->m_difference_method  = difference_method;
         break;
     default:
-        handle->m_default_difference = 1;
+        handle->m_default_difference = default_method;
         handle->m_difference_method  = default_difference( handle );
         XRIF_ERROR_PRINT( "xrif_set_difference_method", "unrecognized difference method.  Setting default" );
         return XRIF_ERROR_BADARG;
@@ -1211,7 +1222,7 @@ xrif_impl_read_header_sized( xrif_context handle, uint32_t *header_size, const c
     if( compressed > SIZE_MAX )
         return XRIF_ERROR_INVALID_SIZE;
     parsed.m_compressed_size    = (size_t)compressed;
-    parsed.m_default_difference = 0;
+    parsed.m_default_difference = fixed_method;
     parsed.m_difference_method  = xrif_header_method( header, 30, legacy );
     parsed.m_reorder_method     = xrif_header_method( header, 32, legacy );
     parsed.m_compress_method    = xrif_header_method( header, 34, legacy );
@@ -1300,7 +1311,8 @@ static xrif_error_t encode( xrif_context handle, int automatic )
         ( automatic || handle->m_difference_method != XRIF_DIFFERENCE_NONE ||
           handle->m_reorder_method != XRIF_REORDER_NONE ) )
         return XRIF_ERROR_INVALIDCONFIG;
-    if( ( automatic || handle->m_compress_method == XRIF_COMPRESS_RICE ) && !integer_16( handle ) )
+    if( !integer_16( handle ) &&
+        ( handle->m_compress_method == XRIF_COMPRESS_RICE || ( automatic && !xrif_wide_integer( handle ) ) ) )
         return XRIF_ERROR_INVALID_TYPE;
 
     xrif_error_t rv;
@@ -1433,7 +1445,7 @@ xrif_error_t xrif_impl_encode( xrif_context handle )
     return rv;
 }
 
-/// Select a predictor and encode a 16-bit integer cube.
+/// Select a predictor and encode an integer cube.
 /** Requires INT16 or UINT16 samples. Restore the configured predictor on failure.
  * \copydetails xrif_impl_encode
  *
@@ -1449,7 +1461,7 @@ xrif_error_t xrif_impl_encode_auto( xrif_context handle )
         handle->m_difference_method = original;
     else
     {
-        handle->m_default_difference = 0;
+        handle->m_default_difference = fixed_method;
         handle->m_auto_selected      = 1;
     }
     return rv;

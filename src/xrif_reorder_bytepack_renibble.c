@@ -264,15 +264,9 @@ xrif_error_t xrif_impl_reorder_bytepack_renibble( xrif_context handle )
    {
       return xrif_reorder_bytepack_renibble_sint16(handle);
    }
-   else if(handle->m_type_code == XRIF_TYPECODE_INT32 || handle->m_type_code == XRIF_TYPECODE_UINT32)
+   else if( xrif_wide_integer( handle ) )
    {
-      XRIF_ERROR_PRINT("xrif_reorder_bytepack_renibble", "bytepack_renibble reordering not implemented for 64 bit ints");
-      return XRIF_ERROR_NOTIMPL;
-   }
-   else if(handle->m_type_code == XRIF_TYPECODE_INT64 || handle->m_type_code == XRIF_TYPECODE_UINT64)
-   {
-      XRIF_ERROR_PRINT("xrif_reorder_bytepack_renibble", "bytepack_renibble reordering not implemented for 64 bit ints");
-      return XRIF_ERROR_NOTIMPL;
+       return xrif_wide_pack( handle, XRIF_REORDER_BYTEPACK_RENIBBLE, 0 );
    }
    else
    {
@@ -371,15 +365,9 @@ xrif_error_t xrif_impl_unreorder_bytepack_renibble( xrif_context handle )
    {
       return xrif_unreorder_bytepack_renibble_sint16(handle);
    }
-   else if(handle->m_type_code == XRIF_TYPECODE_INT32 || handle->m_type_code == XRIF_TYPECODE_UINT32)
+   else if( xrif_wide_integer( handle ) )
    {
-      XRIF_ERROR_PRINT("xrif_unreorder_bytepack_renibble", "bytepack_renibble unreordering not implemented for 32 bit ints");
-      return XRIF_ERROR_NOTIMPL;
-   }
-   else if(handle->m_type_code == XRIF_TYPECODE_INT64 || handle->m_type_code == XRIF_TYPECODE_UINT64)
-   {
-      XRIF_ERROR_PRINT("xrif_unreorder_bytepack_renibble", "bytepack_renibble unreordering not implemented for 64 bit ints");
-      return XRIF_ERROR_NOTIMPL;
+       return xrif_wide_pack( handle, XRIF_REORDER_BYTEPACK_RENIBBLE, 1 );
    }
    else
    {

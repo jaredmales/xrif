@@ -35,6 +35,9 @@ xrif_error_t xrif_mean_transform( xrif_context handle, int inverse, int packed )
     if( handle->m_frames == 1 )
         return inverse ? xrif_impl_undifference_pixelL( handle ) : xrif_impl_difference_pixelL( handle );
 
+    if( xrif_wide_integer( handle ) )
+        return xrif_wide_mean( handle, inverse );
+
     xrif_geometry       geometry;
     xrif_bitpack_layout layout;
     xrif_error_t        rv;

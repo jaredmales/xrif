@@ -207,8 +207,8 @@ xrif_error_t xrif_difference_pixelL_sint32( xrif_context handle )
         for( size_t kk = 0; kk < handle->m_depth; ++kk )
         {
             //This offsets to the first pixel in the image.
-            int32_t *imoff =
-                ( (int32_t *)handle->m_raw_buffer ) + n * geometry.m_frame_pixels + kk * geometry.m_plane_pixels;
+            uint32_t *imoff =
+                ( (uint32_t *)handle->m_raw_buffer ) + n * geometry.m_frame_pixels + kk * geometry.m_plane_pixels;
 
          #ifndef XRIF_NO_OMP
          #pragma omp parallel if (handle->m_omp_parallel > 0) 
@@ -222,12 +222,12 @@ xrif_error_t xrif_difference_pixelL_sint32( xrif_context handle )
          //First difference across each column
          for(size_t cc = 0; cc < handle->m_height; ++cc)
          {
-            int32_t * rowoff = imoff + cc*handle->m_width;
-            
-            for(size_t nn = 0; nn < handle->m_width-1; ++nn)
-            {
-               rowoff[handle->m_width - nn - 1] -= rowoff[handle->m_width - nn - 2];
-            }   
+             uint32_t *rowoff = imoff + cc * handle->m_width;
+
+             for( size_t nn = 0; nn < handle->m_width - 1; ++nn )
+             {
+                 rowoff[handle->m_width - nn - 1] -= rowoff[handle->m_width - nn - 2];
+             }
          }
 
          #ifndef XRIF_NO_OMP
@@ -261,8 +261,8 @@ xrif_error_t xrif_difference_pixelL_sint64( xrif_context handle )
         for( size_t kk = 0; kk < handle->m_depth; ++kk )
         {
             //This offsets to the first pixel in the image.
-            int64_t *imoff =
-                ( (int64_t *)handle->m_raw_buffer ) + n * geometry.m_frame_pixels + kk * geometry.m_plane_pixels;
+            uint64_t *imoff =
+                ( (uint64_t *)handle->m_raw_buffer ) + n * geometry.m_frame_pixels + kk * geometry.m_plane_pixels;
 
          #ifndef XRIF_NO_OMP
          #pragma omp parallel if (handle->m_omp_parallel > 0) 
@@ -276,12 +276,12 @@ xrif_error_t xrif_difference_pixelL_sint64( xrif_context handle )
          //First difference across each column
          for(size_t cc = 0; cc < handle->m_height; ++cc)
          {
-            int64_t * rowoff = imoff + cc*handle->m_width;
-            
-            for(size_t nn = 0; nn < handle->m_width-1; ++nn)
-            {
-               rowoff[handle->m_width - nn - 1] -= rowoff[handle->m_width - nn - 2];
-            }   
+             uint64_t *rowoff = imoff + cc * handle->m_width;
+
+             for( size_t nn = 0; nn < handle->m_width - 1; ++nn )
+             {
+                 rowoff[handle->m_width - nn - 1] -= rowoff[handle->m_width - nn - 2];
+             }
          }
 
          #ifndef XRIF_NO_OMP
@@ -467,8 +467,8 @@ xrif_error_t xrif_undifference_pixelL_sint32( xrif_context handle )
         for( size_t kk = 0; kk < handle->m_depth; ++kk )
         {
             //This offsets to the first pixel in the image.
-            int32_t *imoff =
-                ( (int32_t *)handle->m_raw_buffer ) + n * geometry.m_frame_pixels + kk * geometry.m_plane_pixels;
+            uint32_t *imoff =
+                ( (uint32_t *)handle->m_raw_buffer ) + n * geometry.m_frame_pixels + kk * geometry.m_plane_pixels;
 
             //First do first row
             for( size_t nn = 1; nn < handle->m_height; ++nn )
@@ -491,12 +491,12 @@ xrif_error_t xrif_undifference_pixelL_sint32( xrif_context handle )
          //Now undifference across each column
          for(size_t cc = 0; cc < handle->m_height; ++cc)
          {
-            int32_t * rowoff = imoff + cc*handle->m_width;
-            
-            for(size_t nn = 1; nn < handle->m_width; ++nn)
-            {
-               rowoff[nn] += rowoff[nn - 1];
-            }   
+             uint32_t *rowoff = imoff + cc * handle->m_width;
+
+             for( size_t nn = 1; nn < handle->m_width; ++nn )
+             {
+                 rowoff[nn] += rowoff[nn - 1];
+             }
          }
 
          #ifndef XRIF_NO_OMP
@@ -523,8 +523,8 @@ xrif_error_t xrif_undifference_pixelL_sint64( xrif_context handle )
         for( size_t kk = 0; kk < handle->m_depth; ++kk )
         {
             //This offsets to the first pixel in the image.
-            int64_t *imoff =
-                ( (int64_t *)handle->m_raw_buffer ) + n * geometry.m_frame_pixels + kk * geometry.m_plane_pixels;
+            uint64_t *imoff =
+                ( (uint64_t *)handle->m_raw_buffer ) + n * geometry.m_frame_pixels + kk * geometry.m_plane_pixels;
 
             //First do first row
             for( size_t nn = 1; nn < handle->m_height; ++nn )
@@ -547,12 +547,12 @@ xrif_error_t xrif_undifference_pixelL_sint64( xrif_context handle )
          //Now undifference across each column
          for(size_t cc = 0; cc < handle->m_height; ++cc)
          {
-            int64_t * rowoff = imoff + cc*handle->m_width;
-            
-            for(size_t nn = 1; nn < handle->m_width; ++nn)
-            {
-               rowoff[nn] += rowoff[nn - 1];
-            }   
+             uint64_t *rowoff = imoff + cc * handle->m_width;
+
+             for( size_t nn = 1; nn < handle->m_width; ++nn )
+             {
+                 rowoff[nn] += rowoff[nn - 1];
+             }
          }
 
          #ifndef XRIF_NO_OMP

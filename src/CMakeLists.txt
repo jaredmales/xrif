@@ -14,6 +14,7 @@ set(libsrc xrif.c
            xrif_reorder_bitpack.c
            xrif_bitpack_predict.c
            xrif_difference_mean.c
+           xrif_wide.c
            xrif_compress_lz4.c 
            xrif_compress_lz4hc.c 
            xrif_compress_fastlz.c 

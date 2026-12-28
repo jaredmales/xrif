@@ -143,7 +143,7 @@ xrif_error_t xrif_difference_previous0_sint32( xrif_context handle )
 
     size_t npix = geometry.m_plane_pixels;
 
-    int32_t *rb = (int32_t *)handle->m_raw_buffer;
+    uint32_t *rb = (uint32_t *)handle->m_raw_buffer;
 
     for( size_t n = 0; n < handle->m_frames - 1; ++n )
     {
@@ -154,9 +154,9 @@ xrif_error_t xrif_difference_previous0_sint32( xrif_context handle )
         {
             size_t kk_stride = kk * npix;
 
-            int32_t *rb0 = &rb[n_stride0 + kk_stride];
-            int32_t *rb1 = &rb[n_stride + kk_stride];
-         
+            uint32_t *rb0 = &rb[n_stride0 + kk_stride];
+            uint32_t *rb1 = &rb[n_stride + kk_stride];
+
          #ifndef XRIF_NO_OMP
          #pragma omp parallel if (handle->m_omp_parallel > 0)
          {
@@ -189,7 +189,7 @@ xrif_error_t xrif_difference_previous0_sint64( xrif_context handle )
 
     size_t npix = geometry.m_plane_pixels;
 
-    int64_t *rb = (int64_t *)handle->m_raw_buffer;
+    uint64_t *rb = (uint64_t *)handle->m_raw_buffer;
 
     for( size_t n = 0; n < handle->m_frames - 1; ++n )
     {
@@ -200,9 +200,9 @@ xrif_error_t xrif_difference_previous0_sint64( xrif_context handle )
         {
             size_t kk_stride = kk * npix;
 
-            int64_t *rb0 = &rb[n_stride0 + kk_stride];
-            int64_t *rb1 = &rb[n_stride + kk_stride];
-         
+            uint64_t *rb0 = &rb[n_stride0 + kk_stride];
+            uint64_t *rb1 = &rb[n_stride + kk_stride];
+
          #ifndef XRIF_NO_OMP
          #pragma omp parallel if (handle->m_omp_parallel > 0)
          {
@@ -319,7 +319,7 @@ xrif_error_t xrif_undifference_previous0_sint32( xrif_context handle )
 
     size_t npix = geometry.m_plane_pixels;
 
-    int32_t *rb = (int32_t *)handle->m_raw_buffer;
+    uint32_t *rb = (uint32_t *)handle->m_raw_buffer;
 
     for( size_t n = 1; n < handle->m_frames; ++n )
     {
@@ -330,9 +330,9 @@ xrif_error_t xrif_undifference_previous0_sint32( xrif_context handle )
         {
             size_t kk_stride = kk * npix;
 
-            int32_t *rb0 = &rb[n_stride0 + kk_stride];
-            int32_t *rb1 = &rb[n_stride + kk_stride];
-         
+            uint32_t *rb0 = &rb[n_stride0 + kk_stride];
+            uint32_t *rb1 = &rb[n_stride + kk_stride];
+
          #ifndef XRIF_NO_OMP
          #pragma omp parallel if (handle->m_omp_parallel > 0)
          {
@@ -365,7 +365,7 @@ xrif_error_t xrif_undifference_previous0_sint64( xrif_context handle )
 
     size_t npix = geometry.m_plane_pixels;
 
-    int64_t *rb = (int64_t *)handle->m_raw_buffer;
+    uint64_t *rb = (uint64_t *)handle->m_raw_buffer;
 
     for( size_t n = 1; n < handle->m_frames; ++n )
     {
@@ -376,9 +376,9 @@ xrif_error_t xrif_undifference_previous0_sint64( xrif_context handle )
         {
             size_t kk_stride = kk * npix;
 
-            int64_t *rb0 = &rb[n_stride0 + kk_stride];
-            int64_t *rb1 = &rb[n_stride + kk_stride];
-         
+            uint64_t *rb0 = &rb[n_stride0 + kk_stride];
+            uint64_t *rb1 = &rb[n_stride + kk_stride];
+
          #ifndef XRIF_NO_OMP
          #pragma omp parallel if (handle->m_omp_parallel > 0)
          {

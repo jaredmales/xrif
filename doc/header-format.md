@@ -78,7 +78,9 @@ Codec identifiers and header layouts are independent of build-time codec availab
 | 12 | Complex double | 16 |
 | 13 | Half | 2 |
 
-These are size/type identifiers; not every transform supports every element type. Signed 16-bit monochrome data remains the fully supported transform path.
+These are size/type identifiers; not every transform supports every element type. Signed and unsigned 16-, 32- and 64-bit integers support temporal and spatial prediction, MEAN and the three packing methods. Rice and hybrid remain 16-bit only.
+
+For 32- and 64-bit packing, preserve frame zero verbatim for FIRST and PREVIOUS0. Interpret the remaining words as two’s-complement residuals and fold them into unsigned integers (0, −1, +1, −2, +2 maps to 0, 1, 2, 3, 4). Split each word from least to most significant into fields of 8, 4 or 1 bits for BYTEPACK, RENIBBLE or BITPACK. Each field occupies a consecutive plane of ceil(samples × field bits / 8) bytes, with earlier samples in the lower bits. Zero unused bits and pad the full working image by 0, 1 or 7 words respectively, including any partial group in that allowance. This replaces an incomplete 32-bit byte encoder which lacked an inverse.
 
 | Difference value | Meaning |
 | --- | --- |

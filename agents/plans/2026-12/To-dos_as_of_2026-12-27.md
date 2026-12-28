@@ -3,7 +3,7 @@ To-dos as of 2026-12-27:
    - if auto, which was selected
    - if mean, what the size was
    - any additional things needed to configure exactly as is
-[] add 32 and 64 bit support
+[x] add 32 and 64 bit support
 [] add support for timespec (i.e. a vector of timespecs as tv_sec and tv_nsec)
 [] update benchmark plotting to use matplotlip
 [] stop committing plots under benchmarks and purge old ones for space 

@@ -57,7 +57,7 @@ typedef struct
 
     xrif_int_t       m_difference_method;  ///< The difference method to use.
     int              m_auto_selected;      ///< Last successful encoding or parsed header used AUTO.
-    int              m_default_difference; ///< Resolve the default again when the sample type changes.
+    int              m_default_difference; ///< 0 fixed, 1 implicit default, 2 explicit MEAN including wide integers.
     xrif_dimension_t m_mean_size;          ///< Encoder sample limit, or zero for all frames.
 
     xrif_int_t m_reorder_method; ///< The method to use for bit reordering.
@@ -347,11 +347,19 @@ xrif_error_t xrif_pack_previous_bytepack( xrif_context handle );
  */
 xrif_error_t xrif_pack_previous_renibble( xrif_context handle );
 
-/// Difference or reconstruct the complete 16-bit MEAN stream, optionally fused with BITPACK.
+/// Difference or reconstruct the complete integer MEAN stream, optionally fused with BITPACK.
 xrif_error_t xrif_mean_transform( xrif_context handle, int inverse, int packed );
 
-/// Choose PREVIOUS, PIXELL or MEAN for validated 16-bit raw data using plane and frame sizes in samples.
+/// Choose PREVIOUS, PIXELL or MEAN for validated integer raw data using plane and frame sizes in samples.
 int xrif_choose_predictor( xrif_context handle, size_t plane, size_t frame );
+/// Pack or unpack signed and unsigned 32-bit and 64-bit integers in independent groups.
+xrif_error_t xrif_wide_pack( xrif_context handle, int method, int inverse );
+
+/// Apply or reverse the temporal reference for wide integer samples.
+xrif_error_t xrif_wide_mean( xrif_context handle, int inverse );
+
+/// Select a wide integer predictor using sampled folded residuals.
+int xrif_wide_predictor( xrif_context handle, size_t plane, size_t frame, int consider_mean );
 
 /// Pack or unpack 16-bit integers with optional PREVIOUS or PIXELL differencing.
 /** The caller holds exclusive access to a little-endian INT16 or UINT16 series with NONE, PREVIOUS or PIXELL.

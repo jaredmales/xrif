@@ -38,6 +38,9 @@ int xrif_choose_predictor( xrif_context handle, size_t plane, size_t frame )
     if( handle->m_frames == 1 )
         return XRIF_DIFFERENCE_PIXELL;
 
+    if( xrif_wide_integer( handle ) )
+        return xrif_wide_predictor( handle, plane, frame, mean_fits( handle ) );
+
     const uint16_t *raw           = (const uint16_t *)handle->m_raw_buffer;
     const bool      consider_mean = mean_fits( handle );
     const size_t    groups        = ( frame + 7 ) / 8;

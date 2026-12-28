@@ -158,7 +158,7 @@ xrif_error_t xrif_difference_pixel0_sint32( xrif_context handle )
 #endif
     for( size_t plane = 0; plane < planes; ++plane )
     {
-        int32_t *rboff = (int32_t *)handle->m_raw_buffer + plane * npix;
+        uint32_t *rboff = (uint32_t *)handle->m_raw_buffer + plane * npix;
         for( size_t nn = 0; nn < npix - 1; ++nn )
         {
             rboff[npix - nn - 1] -= rboff[npix - nn - 2];
@@ -185,7 +185,7 @@ xrif_error_t xrif_difference_pixel0_sint64( xrif_context handle )
 #endif
     for( size_t plane = 0; plane < planes; ++plane )
     {
-        int64_t *rboff = (int64_t *)handle->m_raw_buffer + plane * npix;
+        uint64_t *rboff = (uint64_t *)handle->m_raw_buffer + plane * npix;
         for( size_t nn = 0; nn < npix - 1; ++nn )
         {
             rboff[npix - nn - 1] -= rboff[npix - nn - 2];
@@ -308,7 +308,7 @@ xrif_error_t xrif_undifference_pixel0_sint32( xrif_context handle )
 #endif
     for( size_t plane = 0; plane < planes; ++plane )
     {
-        int32_t *rboff = (int32_t *)handle->m_raw_buffer + plane * npix;
+        uint32_t *rboff = (uint32_t *)handle->m_raw_buffer + plane * npix;
         for( size_t nn = 1; nn < npix; ++nn )
         {
             rboff[nn] += rboff[nn - 1];
@@ -335,7 +335,7 @@ xrif_error_t xrif_undifference_pixel0_sint64( xrif_context handle )
 #endif
     for( size_t plane = 0; plane < planes; ++plane )
     {
-        int64_t *rboff = (int64_t *)handle->m_raw_buffer + plane * npix;
+        uint64_t *rboff = (uint64_t *)handle->m_raw_buffer + plane * npix;
         for( size_t nn = 1; nn < npix; ++nn )
         {
             rboff[nn] += rboff[nn - 1];

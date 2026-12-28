@@ -173,7 +173,7 @@ typedef uint32_t xrif_dimension_t;
   */
 #define XRIF_DIFFERENCE_FIRST (200)
 
-/// Temporal mean differencing for INT16 and UINT16 cubes.
+/// Temporal mean differencing for signed or unsigned 16-, 32- and 64-bit cubes.
 /** Store one residual per input pixel followed by the PIXELL-differenced reference.
  * The header retains the original dimensions. Single frames use PIXELL directly.
  * \see xrif_set_mean_size
@@ -200,7 +200,7 @@ typedef uint32_t xrif_dimension_t;
 #define XRIF_DIFFERENCE_PIXELL (310)
 
 /// Default to MEAN for signed and unsigned 16-bit integers.
-/** Single 16-bit images use PIXELL. Other sample types retain PREVIOUS.
+/** New handles retain PREVIOUS for wider integers. Passing this alias explicitly selects MEAN for them.
  * Select XRIF_DIFFERENCE_PREVIOUS explicitly for readers without MEAN support.
  * \ingroup diff_methods
  */
@@ -576,7 +576,7 @@ xrif_error_t xrif_configure( xrif_t handle,            ///< [in/out] the xrif ha
 
 /// Allocate all memory buffers according to the configuration specified in the handle.
 /** You must call xrif_set_size and xrif_configure prior to calling this function.
-  * For BITPACK with at least 16 INT16 or UINT16 frames, this reserves room for automatic
+  * For BITPACK with at least 16 integer frames of 16, 32 or 64 bits, this reserves room for automatic
   * MEAN selection when the codec supports the expanded extent. The individual allocation
   * calls and size queries use the configured method. Configure MEAN before sizing borrowed
   * buffers to reserve room for all three automatic choices.
@@ -610,8 +610,8 @@ xrif_error_t xrif_delete( xrif_t handle /**< [in] Live ID. Passed by value. */ )
 
 /// Set the difference method.
 /** XRIF_DIFFERENCE_MEAN and XRIF_DIFFERENCE_DEFAULT are aliases. Both select
-  * MEAN for 16-bit integers and PREVIOUS for other sample types, including after
-  * a change of geometry. A single 16-bit image uses PIXELL.
+  * MEAN for 16-, 32- or 64-bit integers and PREVIOUS for other sample types.
+  * A single image configured with MEAN uses PIXELL.
   * 
   * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_BADARG if `difference_method` is not a valid difference method. Will set method to XRIF_DIFFERENCE_DEFAULT.
@@ -1132,7 +1132,7 @@ size_t xrif_compressed_size( xrif_t handle /**< [in] the xrif handle*/);
 
 /// Get the difference method of the configured handle.
 /** Returns the effective method for the current sample type and frame count.
-  * A single 16-bit image configured with MEAN reports PIXELL.
+  * A single image configured with MEAN reports PIXELL.
   *
   * See \ref xrif_access_rules for invalid or busy IDs.
   * 
@@ -1310,7 +1310,11 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
  * selects another reorder method. These requirements include the existing padding; they
  * do not imply that every method/type combination is implemented or lossless.
  *
- * BITPACK reordering and unreordering require one complete 16-bit word per group of up to
+ * For 32- and 64-bit integers replace the last two rows with R plus one element
+ * for RENIBBLE or R plus seven elements for BITPACK. This allows a final partial group
+ * after a verbatim prefix. Unused bits and tail bytes are zero.
+ *
+ * For 16-bit samples BITPACK reordering and unreordering require one complete 16-bit word per group of up to
  * 16 pixels in each of 16 bit planes. Exclude the verbatim first frame for FIRST and
  * PREVIOUS0. For some small frames the padded extent above cannot separate the planes.
  * In that case either transform returns XRIF_ERROR_INVALID_SIZE before writing output.
@@ -1389,13 +1393,14 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
   */
 xrif_error_t xrif_encode( xrif_t handle /**< [in/out] the xrif handle */);
 
-/// Select a predictor and encode a signed or unsigned 16-bit image series.
+/// Select a predictor and encode a signed or unsigned 16-, 32- or 64-bit image series.
 /** Compare PREVIOUS and PIXELL by counting varying residual bit planes on sampled pixels.
  * BITPACK also considers MEAN for at least 16 frames if the supplied buffers have room
  * for the reference (see \ref xrif_allocate). In that case sample eight times across
  * the series and charge MEAN for one spatial frame. Selection estimates the reference
  * from at most 100 frames. Encoding uses the configured \ref xrif_mean_size limit.
- * Otherwise sample up to four frames after the first. MEAN must win strictly, and
+ * For 16-bit data without MEAN sample up to four frames after the first. Wider integers
+ * sample up to eight evenly spaced frames after the first. MEAN must win strictly, and
  * PREVIOUS wins ties with PIXELL. A single frame uses PIXELL. This heuristic does not
  * guarantee the smallest payload. Reordering and compression remain configured.
  * RICE returns \ref XRIF_ERROR_INVALIDCONFIG because it requires both transforms disabled.
@@ -1410,7 +1415,7 @@ xrif_error_t xrif_encode( xrif_t handle /**< [in/out] the xrif handle */);
  * \returns \ref XRIF_ERROR_BUSY if another operation holds conflicting access.
  * \returns \ref XRIF_ERROR_NOT_SETUP for missing dimensions or required buffers.
  * \returns \ref XRIF_ERROR_INVALID_SIZE for inconsistent geometry, overlapping bit planes or a codec size limit.
- * \returns \ref XRIF_ERROR_INVALID_TYPE for samples other than INT16 or UINT16.
+ * \returns \ref XRIF_ERROR_INVALID_TYPE for samples other than 16-, 32- or 64-bit integers.
  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if a required buffer has too few bytes.
  * \returns \ref XRIF_ERROR_NOTIMPL for an unavailable transform or codec.
  * \returns \ref XRIF_ERROR_INVALIDCONFIG for an invalid codec configuration or compression direction.
@@ -1533,9 +1538,9 @@ xrif_error_t xrif_difference_previous0( xrif_t handle /**< [in/out] the xrif han
   */
 xrif_error_t xrif_difference_previous( xrif_t handle /**< [in/out] the xrif handle */ );
 
-/// Perform mean differencing for signed or unsigned 16-bit integers.
+/// Perform mean differencing for signed or unsigned 16-, 32- or 64-bit integers.
 /** Requires \ref XRIF_DIFFERENCE_MEAN. Replace the original frames in place with
- * modulo-65536 residuals and append the PIXELL-differenced mean. A single frame
+ * residuals modulo the sample range and append the PIXELL-differenced mean. A single frame
  * uses PIXELL directly. See \ref xrif_transform_buffers for working capacity.
  *
  * \returns \ref XRIF_NOERROR on success.
@@ -1685,7 +1690,7 @@ xrif_error_t xrif_undifference_previous0( xrif_t handle /**< [in/out] the xrif h
   */
 xrif_error_t xrif_undifference_previous( xrif_t handle /**< [in/out] the xrif handle */ );
 
-/// Undo mean differencing for signed or unsigned 16-bit integers.
+/// Undo mean differencing for signed or unsigned 16-, 32- or 64-bit integers.
 /** Restore the appended reference before adding it to every residual in place.
  * A single frame uses inverse PIXELL. The encoder's sample limit is unnecessary.
  * \see xrif_difference_mean for buffer requirements.
@@ -1874,7 +1879,7 @@ xrif_error_t xrif_unreorder_bytepack( xrif_t handle /**< [in/out] the xrif handl
   */
 xrif_error_t xrif_unreorder_bytepack_renibble( xrif_t handle /**< [in/out] the xrif handle */);
 
-/// Perform bitpack unreordering for signed and unsigned 16-bit integers.
+/// Perform bitpack unreordering for signed and unsigned 16-, 32- and 64-bit integers.
 /** See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
  *
  * \returns \ref XRIF_NOERROR on success or a handle, type or buffer error on failure.

@@ -164,12 +164,38 @@ START_TEST( rice_long_quotient )
 }
 END_TEST
 
+/// rice_invalid_symbols
+/** Reject incomplete block tags, literals, oversized quotients and partial remainders.
+ * \ingroup xrif_test_api
+ */
+START_TEST( rice_invalid_symbols )
+{
+    unsigned char stream[12] = { 0 };
+    uint16_t      pixels[65] = { 0 };
+    ck_assert_int_eq( xrif_rice16_encode( pixels, 65, stream, sizeof( stream ) ), -1 );
+    // The two zero block tags account for only the first 64 samples.
+    ck_assert_int_ne( xrif_rice16_decode( stream, 3, pixels, 65 ), 0 );
+    stream[2] = 0xf0;
+    ck_assert_int_ne( xrif_rice16_decode( stream, 4, pixels, 1 ), 0 );
+    // k = 13. Quotient eight exceeds UINT16_MAX even with a zero remainder.
+    stream[2] = 0xe0;
+    stream[3] = 0x08;
+    ck_assert_int_ne( xrif_rice16_decode( stream, 6, pixels, 1 ), 0 );
+    // k = 6. The stop bit after 27 zeros leaves no room for the remainder.
+    stream[2] = 0x70;
+    stream[3] = 0;
+    stream[5] = 1;
+    ck_assert_int_ne( xrif_rice16_decode( stream, 6, pixels, 1 ), 0 );
+}
+END_TEST
+
 /// Run the public interface checks.
 int main( void )
 {
     Suite *suite = suite_create( "api" );
     TCase *tests = tcase_create( "accessors" );
     tcase_add_test( tests, method_names );
+    tcase_add_test( tests, rice_invalid_symbols );
     tcase_add_test( tests, codec_settings );
     tcase_add_loop_test( tests, stage_measurements, 0, 2 );
     tcase_add_loop_test( tests, rice_long_quotient, 0, 2 );

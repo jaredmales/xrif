@@ -111,3 +111,9 @@ Preset 1 XZ saved 4.7–5.6% against Zstandard on these prefixes. Rice remained 
 ## C++ link verification
 
 The integrated coverage target with one randomized trial passed all 33 suites and measured 698/698 functions and 4,311/4,343 lines, including 179 functions and 371 lines in the C++ header. All 37 full Release suites passed. A stricter link check found six C++ method references resolving to same-named groups instead of functions. Disambiguate them with the C signature. Keep the included operation list out of Doxygen's ownership case to avoid attaching that test to the included file. Verified all 173 return links against their HTML anchors, all 263 C cases and both C++ cases, plus shared and static C++ tests.
+
+## Rice symbol boundaries
+
+Consume a group of 32 unary zero bits only when all 32 are available. Use one check for the terminating bit, including a partial final group. Preserve the quotient limit and on-wire representation. Exercise insufficient encoder space, missing block tags, truncated literal and remainder data and an out-of-range quotient alongside the existing long-prefix checks.
+
+The API and Rice suites passed in the full Release build, with optional backends and OpenMP disabled, and under ASan and UBSan.

@@ -16,16 +16,68 @@ RUNNER = sys.argv.pop(1)
 
 
 class SweepTest(unittest.TestCase):
+    def test_default_predictor(self):
+        cases = list(sweep.expand({"inputs": {"a": {}}, "cases": [{}, {"codec": "rice"}]}))
+        self.assertEqual([(c["difference"], c["reorder"]) for _, c in cases],
+                         [("mean", "bitpack"), ("none", "none")])
+
     def test_presets(self):
-        for name, count in (("smoke", 20), ("rice", 9), ("auto", 39), ("cameras", 195)):
+        for name, count in (("smoke", 20), ("rice", 9), ("jxl", 21), ("mean", 36),
+                            ("mean-optimization", 72), ("auto", 39), ("bitpack", 69), ("cameras", 195)):
             cases = list(sweep.expand(sweep.preset(name, Path("."))))
             self.assertEqual(len(cases), count)
-            if name in ("auto", "cameras"):
+            if name in ("auto", "bitpack", "cameras"):
                 hc = [(cube, case["difference"], case["reorder"], case["workers"])
                       for cube, case in cases if case.get("codec") == "lz4hc"]
                 self.assertCountEqual(hc, [(cube, "auto", "bitpack", w) for cube in sweep.CAMERAS for w in (1, 4)])
         with self.assertRaises(ValueError):
             list(sweep.expand({"inputs": {"a": {}}, "cases": [{}, {"codec": "lz4"}]}))
+
+    def test_bitpack_comparison(self):
+        auto = list(sweep.expand(sweep.preset("auto", Path("."))))
+        cases = list(sweep.expand(sweep.preset("bitpack", Path("."))))
+        self.assertEqual([case for case in cases if case in auto], auto)
+        extras = [(name, opts.get("codec"), opts.get("difference"), opts.get("reorder"), opts["workers"])
+                  for name, opts in cases if (name, opts) not in auto and opts["backend"] == "xrif"]
+        self.assertCountEqual(extras, [(name, codec, "mean-100", "bitpack", w)
+                                       for name in sweep.CAMERAS for codec in ("lz4", "zstd", "zlib-adaptive", "hybrid") for w in (1, 4)])
+        self.assertCountEqual([(name, opts["workers"]) for name, opts in cases if opts["backend"] == "jxl"],
+                              [(name, w) for name in sweep.CAMERAS for w in (1, 4)])
+
+    def test_mean_optimization(self):
+        matrix = sweep.preset("mean-optimization", Path("."))
+        cases = [(name, opts) for name, opts in sweep.expand(matrix) if opts["difference"] in sweep.MEAN]
+        self.assertEqual(len(cases), 48)
+        lengths = {}
+        for name, opts in cases:
+            sweep.check_payload(lengths, name, opts, dict(difference=opts["difference"], payload_bytes="123"))
+        self.assertEqual(len(lengths), 6)
+        with self.assertRaises(ValueError):
+            sweep.check_payload(lengths, name, opts, dict(difference="mean", payload_bytes="124"))
+
+    def test_sampled_mean(self):
+        matrix = {"inputs": {"data": {}}, "cases": [{"difference": ["mean", "mean-64", "mean-100", "mean-17"],
+                                                       "workers": [1, 4]}]}
+        lengths = {}
+        for name, opts in sweep.expand(matrix):
+            self.assertEqual(opts["reorder"], "bitpack")
+            method = opts["difference"]
+            size = {"mean": "123", "mean-64": "125", "mean-100": "123", "mean-17": "128"}[method]
+            sweep.check_payload(lengths, name, opts, dict(difference=method, payload_bytes=size))
+        self.assertEqual(len(lengths), 3)
+        with self.assertRaises(ValueError):
+            sweep.check_payload(lengths, name, opts, dict(difference=method, payload_bytes="124"))
+
+    def test_jxl(self):
+        matrix = sweep.preset("jxl", Path("."))
+        workers = [(name, case["workers"]) for name, case in sweep.expand(matrix) if case["backend"] == "jxl"]
+        self.assertCountEqual(workers, [(name, w) for name in sweep.CAMERAS for w in (1, 4)])
+        if "jxl=" in subprocess.check_output([RUNNER, "--list"], text=True):
+            options = dict(backend="jxl", input="synthetic", workers=1, repeat=2, warmup=1)
+            result = subprocess.check_output([RUNNER, "--backend", "jxl", "--repeat", "2"], text=True)
+            rows = sweep.validate(result, options)
+            with self.assertRaises(ValueError):
+                sweep.validate_rows([dict(r, level="7") for r in rows], options)
 
     def test_statistics(self):
         rows = [dict(raw_bytes="1048576", payload_bytes="262144", encode_ns=str(a), decode_ns=str(b))

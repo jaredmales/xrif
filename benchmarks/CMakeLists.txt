@@ -12,7 +12,7 @@ if(EXISTS "${PROJECT_SOURCE_DIR}/.git")
     endif()
 endif()
 
-add_library(xrif_benchmark_common STATIC runner.c synthetic.c xrif_backend.c)
+add_library(xrif_benchmark_common STATIC runner.c synthetic.c xrif_backend.c mean.c)
 target_compile_features(xrif_benchmark_common PRIVATE c_std_11)
 target_compile_definitions(xrif_benchmark_common PRIVATE
     BENCH_REVISION="${benchmark_revision}" BENCH_BUILD_TYPE="$<CONFIG>")
@@ -20,6 +20,10 @@ target_link_libraries(xrif_benchmark_common PUBLIC xrif::xrif-shared)
 
 # Keep optional dependencies private to the benchmark executables.
 function(benchmark_dependency feature library header)
+    set(package "${library}")
+    if(feature STREQUAL "JXL")
+        set(package libjxl)
+    endif()
     set(option_name XRIF_BENCHMARK_${feature})
     set(${option_name} AUTO CACHE STRING "${feature} support for benchmarks (AUTO, ON, OFF)")
     set_property(CACHE ${option_name} PROPERTY STRINGS AUTO ON OFF)
@@ -32,7 +36,7 @@ function(benchmark_dependency feature library header)
     if(NOT mode STREQUAL "OFF")
         find_package(PkgConfig QUIET)
         if(PkgConfig_FOUND)
-            pkg_check_modules(BENCH_${feature} QUIET IMPORTED_TARGET ${library})
+            pkg_check_modules(BENCH_${feature} QUIET IMPORTED_TARGET ${package})
         endif()
         if(TARGET PkgConfig::BENCH_${feature})
             set(dependency PkgConfig::BENCH_${feature})
@@ -69,6 +73,26 @@ function(benchmark_dependency feature library header)
                 set(dependency "")
             endif()
         endif()
+        if(dependency AND feature STREQUAL "JXL")
+            include(CheckCSourceCompiles)
+            set(CMAKE_REQUIRED_LIBRARIES "${dependency}")
+            unset(BENCH_JXL_FRAME_API CACHE)
+            check_c_source_compiles([=[
+                #include <jxl/encode.h>
+                #include <jxl/decode.h>
+                int main(void) {
+                    JxlEncoder *enc = JxlEncoderCreate(NULL);
+                    JxlEncoderFrameSettings *frame = JxlEncoderFrameSettingsCreate(enc, NULL);
+                    int rc = JxlEncoderSetFrameLossless(frame, JXL_TRUE) ||
+                        JxlEncoderFrameSettingsSetOption(frame, JXL_ENC_FRAME_SETTING_EFFORT, 1);
+                    JxlEncoderDestroy(enc);
+                    return rc || JxlEncoderVersion() != JxlDecoderVersion();
+                }
+            ]=] BENCH_JXL_FRAME_API)
+            if(NOT BENCH_JXL_FRAME_API)
+                set(dependency "")
+            endif()
+        endif()
         if(NOT dependency AND mode STREQUAL "ON")
             message(FATAL_ERROR "${option_name}=ON requires compatible ${feature} headers and library")
         endif()
@@ -78,6 +102,7 @@ endfunction()
 
 benchmark_dependency(CFITSIO cfitsio fitsio.h)
 benchmark_dependency(BLOSC2 blosc2 blosc2.h)
+benchmark_dependency(JXL jxl jxl/encode.h)
 option(XRIF_BENCHMARK_RICE "Build the vendored Rice comparison" ON)
 
 if(cfitsio_target)
@@ -93,7 +118,11 @@ endif()
 if(XRIF_BENCHMARK_RICE OR blosc2_target)
     target_sources(xrif_benchmark_common PRIVATE comparisons.c)
 endif()
-foreach(feature cfitsio blosc2)
+if(jxl_target)
+    target_sources(xrif_benchmark_common PRIVATE jxl_backend.c)
+    target_link_libraries(xrif_benchmark_common PRIVATE ${jxl_target})
+endif()
+foreach(feature cfitsio blosc2 jxl)
     set(benchmark_${feature} 0)
     if(${feature}_target)
         set(benchmark_${feature} 1)
@@ -102,6 +131,7 @@ endforeach()
 target_compile_definitions(xrif_benchmark_common PUBLIC
     BENCH_HAVE_CFITSIO=${benchmark_cfitsio}
     BENCH_HAVE_RICE=$<BOOL:${XRIF_BENCHMARK_RICE}>
+    BENCH_HAVE_JXL=${benchmark_jxl}
     BENCH_HAVE_BLOSC2=${benchmark_blosc2})
 
 add_executable(xrif_benchmark main.c)
@@ -109,7 +139,7 @@ target_compile_features(xrif_benchmark PRIVATE c_std_11)
 target_link_libraries(xrif_benchmark PRIVATE xrif_benchmark_common)
 message(STATUS "XRIF benchmark: synthetic INT16, FITS=${benchmark_cfitsio}, LZ4, LZ4HC, FastLZ, XRIF Rice, zlib=${XRIF_HAVE_ZLIB}, Zstd=${XRIF_HAVE_ZSTD}, OpenMP=${XRIF_HAVE_OPENMP}")
 
-message(STATUS "XRIF benchmark comparisons: Rice=${XRIF_BENCHMARK_RICE}, Blosc2=${benchmark_blosc2}")
+message(STATUS "XRIF benchmark comparisons: Rice=${XRIF_BENCHMARK_RICE}, Blosc2=${benchmark_blosc2}, JPEG XL=${benchmark_jxl}")
 
 if(BUILD_TESTING)
     add_subdirectory(tests)

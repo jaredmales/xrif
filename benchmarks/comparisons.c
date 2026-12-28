@@ -50,8 +50,7 @@ static bool prepare_decode( bench_session *s, bench_sample *sample, int size )
         return false;
     }
     sample->m_payload_bytes = (size_t)size;
-    for( size_t i = 0; i < s->m_bytes; ++i )
-        s->m_pixels[i] = (char)~s->m_pixels[i];
+    bench_invalidate_pixels( s );
     return true;
 }
 

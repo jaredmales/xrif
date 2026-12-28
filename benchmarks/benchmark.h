@@ -10,6 +10,12 @@
 #include <stdio.h>
 #include <xrif.h>
 
+#if defined( _OPENMP ) && !defined( XRIF_NO_OMP )
+    #define BENCH_OPENMP 1
+#else
+    #define BENCH_OPENMP 0
+#endif
+
 /// Requested settings for one invocation. Strings are borrowed until the run ends.
 typedef struct
 {
@@ -34,19 +40,34 @@ typedef struct
     uint64_t    m_encode_ns, m_decode_ns;
 } bench_sample;
 
+/// Implementation of the temporal mean predictor or a benchmark control.
+typedef enum
+{
+    BENCH_MEAN_OFF,
+    BENCH_MEAN_STAGED,
+    BENCH_MEAN_FUSED,
+    BENCH_MEAN_TILED,
+    BENCH_MEAN_NATIVE
+} bench_mean_mode;
+
 /// Backend state and effective settings for the current case.
 typedef struct
 {
-    bool                     m_auto;      ///< Select the XRIF predictor on each encode.
-    xrif_t                   m_id;        ///< Owned XRIF handle, or XRIF_NULL_HANDLE before creation.
-    xrif_t                   m_decode_id; ///< Optional decoder borrowing the encoder buffers.
-    char                    *m_pixels;    ///< Writable backend buffer for the original input and decoded output.
-    unsigned char           *m_payload;   ///< Owned compressed buffer for the comparison backends.
-    int                      m_capacity;  ///< Writable comparison payload bytes, checked against the codec limit.
+    bench_mean_mode          m_mean;         ///< Effective mean implementation for the checked geometry.
+    uint32_t                 m_mean_limit;   ///< Maximum frames to average, or zero for the full cube.
+    bool                     m_auto;         ///< Select the XRIF predictor on each encode.
+    xrif_t                   m_id;           ///< Owned XRIF handle, or XRIF_NULL_HANDLE before creation.
+    xrif_t                   m_decode_id;    ///< Optional decoder borrowing the encoder buffers.
+    xrif_t                   m_mean_id;      ///< Optional PIXELL handle borrowing the appended mean frame.
+    size_t                   m_frame_pixels; ///< Samples in one mean frame across all depth planes.
+    char                    *m_pixels;       ///< Writable backend buffer for the original input and decoded output.
+    unsigned char           *m_payload;      ///< Owned single payload buffer for stock Rice and Blosc2.
+    int                      m_capacity;     ///< Writable bytes in m_payload, checked against the codec limit.
     struct blosc2_context_s *m_encoder, *m_decoder; ///< Owned Blosc2 contexts, otherwise NULL.
+    struct bench_jxl_state  *m_jxl;                 ///< Owned image buffers and per-worker JPEG XL contexts.
     size_t                   m_bytes;               ///< Uncompressed pixel bytes, excluding any padding.
     int                      m_workers;             ///< Observed team size, or one for serial execution.
-    char                     m_versions[96];        ///< Combined version label for hybrid compression.
+    char                     m_versions[96];        ///< Storage for formatted codec versions.
     const char              *m_version;             ///< Codec version string valid through reporting.
     char                     m_acceleration[16], m_level[16], m_strategy[16]; ///< Empty when inapplicable.
 } bench_session;
@@ -71,6 +92,28 @@ extern const bench_adapter bench_rice;
 #if BENCH_HAVE_BLOSC2
 extern const bench_adapter bench_blosc2;
 #endif
+#if BENCH_HAVE_JXL
+extern const bench_adapter bench_jxl;
+#endif
+
+/// Set and probe the OpenMP team before timing, or require a single worker without OpenMP.
+bool bench_set_workers( int requested, int *observed );
+
+/// Invalidate all original pixels before decoding from separately stored comparison payloads.
+void bench_invalidate_pixels( bench_session *session );
+
+/// Difference or reconstruct a checked INT16 cube with an extra frame of storage at the end.
+/** Forward writes the rounded mean to the extra frame. Inverse reads it without recomputing it.
+ * The caller applies PIXELL to that frame separately. A zero limit selects all frames.
+ * Dimensions and worker count must be positive.
+ */
+void bench_mean_predict( int16_t *pixels, size_t frame, uint32_t frames, int workers, bool inverse, uint32_t limit );
+
+/// Resolve native MEAN and its benchmark controls. Optionally return the sample limit (zero for all frames).
+bench_mean_mode bench_mean_method( const char *name, uint32_t *limit );
+
+/// Encode or decode a checked mean case, including the appended PIXELL reference.
+xrif_error_t bench_mean_transfer( bench_session *s, xrif_t id, bool decode );
 
 /// Print the capabilities compiled into the XRIF adapter.
 void bench_list_xrif( void );

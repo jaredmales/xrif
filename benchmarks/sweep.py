@@ -32,6 +32,7 @@ FIELDS = ("schema_version revision build_type codec_version timing_mode input pa
 IDENTITY = FIELDS[5:15] + ["raw_bytes"]
 SETTINGS = ["codec_version", "timing_mode"] + FIELDS[15:26]
 VARIABLE = {"iteration", "encode_ns", "decode_ns"}
+MEAN = ("mean-staged", "mean-fused", "mean-tiled", "mean-0")
 FIXED = ["lz4", "zstd", "zlib", "zlib-adaptive"]
 AUTO = ["lz4", "lz4hc", "zstd", "zlib-adaptive", "hybrid"]
 
@@ -50,10 +51,15 @@ def check_camera(name, row):
 
 
 def check_payload(payloads, name, case, row):
-    """Worker and handle counts must not change a build's predictor or compressed length."""
-    key = (name, case["backend"], case.get("codec"), case.get("difference"), case.get("reorder"))
-    payload = (row["difference"], row["payload_bytes"])
-    require(payloads.setdefault(key, payload) == payload, "Predictor or size differs across workers or handles")
+    """All implementations of a predictor must agree on payload size across workers and handles."""
+    difference = case.get("difference")
+    if difference == "mean":
+        difference = "mean-100"
+    if difference in MEAN:
+        difference = "mean-0"
+    key = (name, case["backend"], case.get("codec"), difference, case.get("reorder"))
+    payload = (difference if difference in ("mean-0", "mean-100") else row["difference"], row["payload_bytes"])
+    require(payloads.setdefault(key, payload) == payload, "Predictor or size differs across implementations, workers or handles")
 
 
 def preset(name, data):
@@ -62,9 +68,19 @@ def preset(name, data):
                 "cases": [{"codec": ["lz4", "lz4hc", "fastlz"], "reorder": ["bytepack", "renibble", "bitpack"]},
                           {"codec": "rice"}]}
     inputs = {key: {"file": str(data / value[0])} for key, value in CAMERAS.items()}
+    if name in ("mean", "mean-optimization"):
+        predictors = ["previous", "pixell", "mean-0"] if name == "mean" else ["previous", "pixell", *MEAN]
+        return {"inputs": inputs, "cases": [{"codec": ["lz4", "zstd"], "reorder": "bitpack",
+                                              "difference": predictors, "workers": [1, 4]}]}
     cases = [{"backend": "rice"}, {"codec": "rice", "workers": [1, 4]}]
-    if name in ("auto", "cameras"):
+    if name == "jxl":
+        cases += [{"backend": "jxl", "workers": [1, 4]},
+                  {"codec": "lz4", "difference": "auto", "reorder": "bitpack", "workers": [1, 4]}]
+    if name in ("auto", "bitpack", "cameras"):
         cases.append({"codec": AUTO, "difference": "auto", "reorder": "bitpack", "workers": [1, 4]})
+    if name == "bitpack":
+        cases += [{"codec": ["lz4", "zstd", "zlib-adaptive", "hybrid"], "difference": "mean-100", "reorder": "bitpack", "workers": [1, 4]},
+                  {"backend": "jxl", "workers": [1, 4]}]
     if name == "cameras":
         cases += [{"codec": FIXED, "difference": "none", "reorder": "none"},
                   {"codec": FIXED, "difference": ["previous", "pixell"],
@@ -99,10 +115,12 @@ def expand(matrix):
                 if case["backend"] == "xrif":
                     case.setdefault("codec", "lz4")
                     rice = case["codec"] == "rice"
-                    case.setdefault("difference", "none" if rice else "previous")
-                    case.setdefault("reorder", "none" if rice else "bytepack")
+                    case.setdefault("difference", "none" if rice else "mean")
+                    predictor = case["difference"]
+                    packed = "bitpack" if predictor == "mean" or predictor.startswith("mean-") else "bytepack"
+                    case.setdefault("reorder", "none" if rice else packed)
                 else:
-                    require(case["backend"] in ("rice", "blosc2") and set(case) == {"backend", "workers"},
+                    require(case["backend"] in ("rice", "blosc2", "jxl") and set(case) == {"backend", "workers"},
                             "Comparison backends have fixed settings")
                 key = (name, tuple(sorted(dict({"handles": "single"}, **case).items())))
                 require(key not in seen, f"Duplicate case {name} {case}")
@@ -127,12 +145,13 @@ def validate_rows(rows, options):
                  "persistent_handles" if options.get("handles") == "persistent" else "single_handle_switch"),
         "rice": ("rice", "adjacent", "none", "rice_stream"),
         "blosc2": ("zstd", "none", "shuffle", "blosc2_context"),
+        "jxl": ("jxl", "none", "none", "jxl_planes"),
     }[backend]
     expected = dict(schema_version=1, verified=1, backend=backend, input=options["input"], type="int16",
                     codec=codec, reorder=reorder, timing_mode=mode, workers_requested=options["workers"],
                     workers_observed=options["workers"], warmup=options["warmup"], repeat=options["repeat"])
     expected.update(acceleration="1" if codec == "lz4" else "",
-                    level={"lz4hc": 9, "fastlz": 1, "zlib": 6, "zlib-adaptive": 6,
+                    level={"lz4hc": 9, "fastlz": 1, "jxl": 1, "zlib": 6, "zlib-adaptive": 6,
                            "zstd": 9 if backend == "blosc2" else -1}.get(codec, ""),
                     strategy="3" if codec in ("zlib", "zlib-adaptive") else "")
     if options["input"] == "synthetic":
@@ -146,7 +165,9 @@ def validate_rows(rows, options):
         require(None not in row and None not in row.values(), "Malformed CSV row")
         require(all(row[k] == str(v) for k, v in expected.items()) and row["iteration"] == str(i),
                 f"Unexpected settings or unverified sample {i}")
-        require(row["difference"] in (("auto-previous", "auto-pixell") if diff == "auto" else (diff,)),
+        if row["frames"] == "1" and (diff == "mean" or re.fullmatch(r"mean-[0-9]+", diff)):
+            diff = "pixell"
+        require(row["difference"] in (("auto-previous", "auto-pixell", "auto-mean") if diff == "auto" else (diff,)),
                 "Incorrect predictor")
         require(all(row[k] == rows[0][k] for k in FIELDS if k not in VARIABLE), "Inconsistent samples")
         require(row["codec_version"] and row["byte_order"] in ("little", "big") and
@@ -205,7 +226,7 @@ def build_info(runner):
         libraries = subprocess.run(["ldd", runner], capture_output=True, text=True)
         info["libraries"] = {}
         for line in libraries.stdout.splitlines():
-            match = re.match(r"\s*(lib(?:xrif|blosc2|cfitsio|zstd|z\.|gomp|omp|lz4)\S*) => (/.+) \(", line)
+            match = re.match(r"\s*(lib(?:xrif|blosc2|cfitsio|jxl|zstd|z\.|gomp|omp|lz4)\S*) => (/.+) \(", line)
             if match:
                 path = Path(match[2]).resolve()
                 info["libraries"][match[1]] = dict(path=str(path), sha256=hashlib.sha256(path.read_bytes()).hexdigest())
@@ -323,7 +344,8 @@ def main():
     p.add_argument("--against", type=Path, help="baseline binary, alternate first build for successive cases")
     p.add_argument("--out", type=Path, required=True, help="new result directory")
     source = p.add_mutually_exclusive_group()
-    source.add_argument("--suite", choices=("smoke", "rice", "auto", "cameras"), default="smoke")
+    source.add_argument("--suite", default="smoke",
+                        choices=("smoke", "rice", "jxl", "mean", "mean-optimization", "auto", "bitpack", "cameras"))
     source.add_argument("--matrix", type=Path, help="JSON inputs and case groups")
     p.add_argument("--data", type=Path, default=ROOT / "data")
     p.add_argument("--warmup", type=int, default=1)

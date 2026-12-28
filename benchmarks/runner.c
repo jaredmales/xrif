@@ -8,6 +8,9 @@
 #if BENCH_HAVE_CFITSIO
     #include "fits_input.h"
 #endif
+#if BENCH_OPENMP
+    #include <omp.h>
+#endif
 #include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,8 +28,39 @@ const bench_adapter *const bench_backends[] = {
 #if BENCH_HAVE_BLOSC2
     &bench_blosc2,
 #endif
+#if BENCH_HAVE_JXL
+    &bench_jxl,
+#endif
     NULL,
 };
+
+bool bench_set_workers( int requested, int *observed )
+{
+    *observed = 1;
+    if( requested == 1 )
+        return true;
+#if BENCH_OPENMP
+    omp_set_dynamic( 0 );
+    omp_set_num_threads( requested );
+    #pragma omp parallel
+    {
+    #pragma omp single
+        *observed = omp_get_num_threads();
+    }
+    if( *observed == requested )
+        return true;
+    fprintf( stderr, "Requested %d OpenMP workers, observed %d\n", requested, *observed );
+#else
+    fprintf( stderr, "Multiple workers require OpenMP support\n" );
+#endif
+    return false;
+}
+
+void bench_invalidate_pixels( bench_session *s )
+{
+    for( size_t i = 0; i < s->m_bytes; ++i )
+        s->m_pixels[i] = (char)~s->m_pixels[i];
+}
 
 uint64_t bench_now_ns( void )
 {

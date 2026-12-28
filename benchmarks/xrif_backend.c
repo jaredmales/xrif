@@ -11,12 +11,6 @@
 #if XRIF_HAVE_ZSTD
     #include <zstd.h>
 #endif
-#if defined( _OPENMP ) && !defined( XRIF_NO_OMP )
-    #include <omp.h>
-    #define BENCH_OPENMP 1
-#else
-    #define BENCH_OPENMP 0
-#endif
 
 /// CLI names and their XRIF method identifiers.
 typedef struct
@@ -43,7 +37,8 @@ static const method codecs[] = { { "lz4", XRIF_COMPRESS_LZ4 },
 #endif
                                  { NULL, 0 } };
 
-static const method predictors[] = { { "previous", XRIF_DIFFERENCE_PREVIOUS },
+static const method predictors[] = { { "mean", XRIF_DIFFERENCE_MEAN },
+                                     { "previous", XRIF_DIFFERENCE_PREVIOUS },
                                      { "pixell", XRIF_DIFFERENCE_PIXELL },
                                      { "auto", XRIF_DIFFERENCE_PREVIOUS },
                                      { NULL, 0 } };
@@ -64,6 +59,10 @@ void bench_list_xrif( void )
     for( const method *d = predictors; d->m_name; ++d )
         for( const method *p = reorders + 1; p->m_name; ++p )
             printf( ",%s/%s", d->m_name, p->m_name );
+    for( const method *p = reorders + 1; p->m_name; ++p )
+        printf( ",mean-0/%s,mean-64/%s,mean-100/%s", p->m_name, p->m_name, p->m_name );
+    if( XRIF_MAX_HANDLES > 1 )
+        printf( ",mean-staged/bitpack,mean-fused/bitpack,mean-tiled/bitpack" );
     putchar( '\n' );
 }
 
@@ -74,29 +73,6 @@ static int lookup( const method *methods, const char *name )
         if( !strcmp( p->m_name, name ) )
             return p->m_method;
     return 0;
-}
-
-/// Set and probe the OpenMP runtime before timing. XRIF's stored count alone cannot set the team size.
-static bool set_workers( int requested, int *observed )
-{
-    *observed = 1;
-    if( requested == 1 )
-        return true;
-#if BENCH_OPENMP
-    omp_set_dynamic( 0 );
-    omp_set_num_threads( requested );
-    #pragma omp parallel
-    {
-    #pragma omp single
-        *observed = omp_get_num_threads();
-    }
-    if( *observed == requested )
-        return true;
-    fprintf( stderr, "Requested %d OpenMP workers, observed %d\n", requested, *observed );
-#else
-    fprintf( stderr, "Multiple workers require OpenMP support\n" );
-#endif
-    return false;
 }
 
 /// Check a status from the public API and identify the failing operation.
@@ -175,7 +151,8 @@ static bool setup_decoder( const bench_case *cfg, bench_session *s )
     xrif_t id = s->m_decode_id;
     return success(
                "decoder size",
-               xrif_set_size( id, cfg->m_width, cfg->m_height, cfg->m_depth, cfg->m_frames, XRIF_TYPECODE_INT16 ) ) &&
+               xrif_set_size(
+                   id, cfg->m_width, cfg->m_height, cfg->m_depth, xrif_frames( encoder ), XRIF_TYPECODE_INT16 ) ) &&
            success( "decoder difference", xrif_set_difference_method( id, xrif_difference_method( encoder ) ) ) &&
            success( "decoder reorder", xrif_set_reorder_method( id, xrif_reorder_method( encoder ) ) ) &&
            success( "decoder codec", xrif_set_decompress_method( id, xrif_compress_method( encoder ) ) ) &&
@@ -189,10 +166,42 @@ static bool setup_decoder( const bench_case *cfg, bench_session *s )
 /// Configure one fully specified XRIF case and verify its effective settings and capacities.
 static bool setup( const bench_case *cfg, bench_session *s )
 {
-    int codec   = lookup( codecs, cfg->m_codec );
-    int reorder = lookup( reorders, cfg->m_reorder );
+    int codec       = lookup( codecs, cfg->m_codec );
+    int reorder     = lookup( reorders, cfg->m_reorder );
+    s->m_mean       = bench_mean_method( cfg->m_difference, &s->m_mean_limit );
+    bool     mean   = s->m_mean != BENCH_MEAN_OFF;
+    size_t   bytes  = s->m_bytes;
+    uint32_t frames = cfg->m_frames;
+    bool     native = s->m_mean == BENCH_MEAN_NATIVE;
+    if( native && ( reorder == XRIF_REORDER_NONE || frames == UINT32_MAX ) )
+        return false;
+    if( mean && !native )
+    {
+        if( reorder != XRIF_REORDER_BITPACK || frames == UINT32_MAX || bytes > SIZE_MAX - bytes / frames ||
+            XRIF_MAX_HANDLES < ( cfg->m_persistent ? 3 : 2 ) )
+        {
+            fprintf( stderr, "Mean requires BITPACK, capacity for one extra frame and an extra XRIF handle\n" );
+            return false;
+        }
+        s->m_frame_pixels = bytes / frames / sizeof( int16_t );
+        // Only independent plane bytes can be assigned to different workers.
+        const uint16_t one = 1;
+        if( s->m_frame_pixels % 8 || !*(const unsigned char *)&one )
+        {
+            if( s->m_mean == BENCH_MEAN_FUSED || s->m_mean == BENCH_MEAN_TILED )
+            {
+                fprintf( stderr, "Forced mean kernels require little-endian frames with a multiple of eight pixels\n" );
+                return false;
+            }
+            s->m_mean = BENCH_MEAN_STAGED;
+        }
+        bytes += bytes / frames;
+        ++frames;
+    }
     int difference =
-        !strcmp( cfg->m_difference, "none" ) ? XRIF_DIFFERENCE_NONE : lookup( predictors, cfg->m_difference );
+        mean || !strcmp( cfg->m_difference, "none" ) ? XRIF_DIFFERENCE_NONE : lookup( predictors, cfg->m_difference );
+    if( native )
+        difference = XRIF_DIFFERENCE_MEAN;
     s->m_auto = !strcmp( cfg->m_difference, "auto" );
     if( !codec )
     {
@@ -209,20 +218,22 @@ static bool setup( const bench_case *cfg, bench_session *s )
         fprintf( stderr, "Rice compression requires --difference none --reorder none\n" );
         return false;
     }
-    if( !reorder || !difference || ( ( reorder == XRIF_REORDER_NONE ) != ( difference == XRIF_DIFFERENCE_NONE ) ) ||
+    if( !reorder || !difference ||
+        ( !mean && ( reorder == XRIF_REORDER_NONE ) != ( difference == XRIF_DIFFERENCE_NONE ) ) ||
         ( codec != XRIF_COMPRESS_RICE && reorder == XRIF_REORDER_NONE && cfg->m_workers != 1 ) )
     {
-        fprintf( stderr, "Use serial none/none or previous, pixell or auto with bytepack, renibble or bitpack\n" );
+        fprintf( stderr,
+                 "Use serial none/none or mean, previous, pixell or auto with bytepack, renibble or bitpack\n" );
         return false;
     }
 
     if( !success( "xrif_new", xrif_new( &s->m_id ) ) )
         return false;
     xrif_t id = s->m_id;
-    if( !success(
-            "xrif_set_size",
-            xrif_set_size( id, cfg->m_width, cfg->m_height, cfg->m_depth, cfg->m_frames, XRIF_TYPECODE_INT16 ) ) ||
+    if( !success( "xrif_set_size",
+                  xrif_set_size( id, cfg->m_width, cfg->m_height, cfg->m_depth, frames, XRIF_TYPECODE_INT16 ) ) ||
         !success( "xrif_configure", xrif_configure( id, difference, reorder, codec ) ) ||
+        ( native && !success( "xrif_set_mean_size", xrif_set_mean_size( id, s->m_mean_limit ) ) ) ||
         !success( "xrif_set_omp_parallel", xrif_set_omp_parallel( id, cfg->m_workers > 1 ) ) ||
         !success( "xrif_set_omp_numthreads", xrif_set_omp_numthreads( id, cfg->m_workers ) ) )
         return false;
@@ -238,8 +249,8 @@ static bool setup( const bench_case *cfg, bench_session *s )
 #endif
 
     if( xrif_width( id ) != cfg->m_width || xrif_height( id ) != cfg->m_height || xrif_depth( id ) != cfg->m_depth ||
-        xrif_frames( id ) != cfg->m_frames || xrif_type_code( id ) != XRIF_TYPECODE_INT16 ||
-        xrif_raw_size( id ) != s->m_bytes || xrif_difference_method( id ) != difference ||
+        xrif_frames( id ) != frames || xrif_type_code( id ) != XRIF_TYPECODE_INT16 || xrif_raw_size( id ) != bytes ||
+        xrif_difference_method( id ) != ( native && frames == 1 ? XRIF_DIFFERENCE_PIXELL : difference ) ||
         xrif_reorder_method( id ) != reorder || xrif_compress_method( id ) != codec || !xrif_compress_on_raw( id ) ||
         !xrif_calc_performance( id ) || xrif_omp_parallel( id ) != ( cfg->m_workers > 1 ) ||
         xrif_omp_numthreads( id ) != cfg->m_workers || !codec_settings( s, codec ) )
@@ -250,13 +261,12 @@ static bool setup( const bench_case *cfg, bench_session *s )
 
     size_t raw       = xrif_min_raw_size( id );
     size_t reordered = xrif_min_reordered_size( id );
-    if( raw < s->m_bytes || raw > PTRDIFF_MAX || !reordered || reordered > PTRDIFF_MAX ||
-        !xrif_min_compressed_size( id ) )
+    if( raw < bytes || raw > PTRDIFF_MAX || !reordered || reordered > PTRDIFF_MAX || !xrif_min_compressed_size( id ) )
     {
         fprintf( stderr, "Image exceeds XRIF buffer or codec limits\n" );
         return false;
     }
-    if( !set_workers( cfg->m_workers, &s->m_workers ) || !success( "xrif_allocate", xrif_allocate( id ) ) )
+    if( !bench_set_workers( cfg->m_workers, &s->m_workers ) || !success( "xrif_allocate", xrif_allocate( id ) ) )
         return false;
 
     s->m_pixels = xrif_raw_buffer( id );
@@ -266,15 +276,33 @@ static bool setup( const bench_case *cfg, bench_session *s )
         fprintf( stderr, "Missing or undersized XRIF buffers\n" );
         return false;
     }
+    if( mean && !native )
+    {
+        // The main handle packs residuals and the spatially differenced mean as one stream.
+        if( !success( "create mean reference", xrif_new( &s->m_mean_id ) ) )
+            return false;
+        xrif_t ref = s->m_mean_id;
+        if( !success( "mean size",
+                      xrif_set_size( ref, cfg->m_width, cfg->m_height, cfg->m_depth, 1, XRIF_TYPECODE_INT16 ) ) ||
+            !success( "mean configuration",
+                      xrif_configure( ref, XRIF_DIFFERENCE_PIXELL, XRIF_REORDER_NONE, XRIF_COMPRESS_NONE ) ) ||
+            !success( "mean parallelism", xrif_set_omp_parallel( ref, cfg->m_workers > 1 ) ) ||
+            !success( "mean workers", xrif_set_omp_numthreads( ref, cfg->m_workers ) ) ||
+            !success( "mean buffer", xrif_set_raw( ref, s->m_pixels + s->m_bytes, bytes - s->m_bytes ) ) )
+            return false;
+    }
     return !cfg->m_persistent || setup_decoder( cfg, s );
 }
 
-/// Time one public operation, excluding direction changes and all verification.
-static bool measure( xrif_t id, const char *name, xrif_error_t ( *operation )( xrif_t ), uint64_t *ns )
+/// Time the complete transform and codec, excluding direction changes and verification.
+static bool measure( bench_session *s, xrif_t id, bool decode, uint64_t *ns )
 {
-    uint64_t     start  = bench_now_ns();
-    xrif_error_t status = operation( id );
-    uint64_t     end    = bench_now_ns();
+    const char  *name  = decode ? "xrif_decode" : ( s->m_auto ? "xrif_encode_auto" : "xrif_encode" );
+    uint64_t     start = bench_now_ns();
+    xrif_error_t status =
+        s->m_mean ? bench_mean_transfer( s, id, decode )
+                  : ( decode ? xrif_decode( id ) : ( s->m_auto ? xrif_encode_auto( id ) : xrif_encode( id ) ) );
+    uint64_t end = bench_now_ns();
     if( !success( name, status ) )
         return false;
     return bench_elapsed( name, start, end, ns );
@@ -287,29 +315,43 @@ static bool roundtrip( bench_session *s, bench_sample *sample )
     bool   persistent = s->m_decode_id != XRIF_NULL_HANDLE;
     if( ( !persistent &&
           !success( "select compression", xrif_set_compress_direction( id, XRIF_DIRECTION_COMPRESS ) ) ) ||
-        !measure( id,
-                  s->m_auto ? "xrif_encode_auto" : "xrif_encode",
-                  s->m_auto ? xrif_encode_auto : xrif_encode,
-                  &sample->m_encode_ns ) )
+        !measure( s, id, false, &sample->m_encode_ns ) )
         return false;
+    int selected = xrif_difference_method( id );
+    if( s->m_mean == BENCH_MEAN_NATIVE && selected == XRIF_DIFFERENCE_PIXELL )
+        sample->m_difference = "pixell";
     if( s->m_auto )
     {
-        int selected = xrif_difference_method( id );
-        if( selected != XRIF_DIFFERENCE_PREVIOUS && selected != XRIF_DIFFERENCE_PIXELL )
+        if( selected != XRIF_DIFFERENCE_PREVIOUS && selected != XRIF_DIFFERENCE_PIXELL &&
+            selected != XRIF_DIFFERENCE_MEAN )
         {
             fprintf( stderr, "Invalid predictor selection\n" );
             return false;
         }
-        sample->m_difference = selected == XRIF_DIFFERENCE_PIXELL ? "auto-pixell" : "auto-previous";
+        sample->m_difference = selected == XRIF_DIFFERENCE_MEAN
+                                   ? "auto-mean"
+                                   : ( selected == XRIF_DIFFERENCE_PIXELL ? "auto-pixell" : "auto-previous" );
     }
     size_t size = xrif_compressed_size( id );
-    if( !size || size > xrif_raw_buffer_size( id ) ||
-        xrif_compression_ratio( id ) != (double)size / (double)s->m_bytes )
+    // Standalone xrif_compress does not populate the full encoder's performance cache.
+    double ratio = ( s->m_mean == BENCH_MEAN_FUSED || s->m_mean == BENCH_MEAN_TILED )
+                       ? xrif_calc_compression_ratio( id )
+                       : xrif_compression_ratio( id );
+    if( !size || size > xrif_raw_buffer_size( id ) || ratio != (double)size / (double)xrif_raw_size( id ) )
     {
         fprintf( stderr, "Invalid XRIF payload size or compression ratio\n" );
         return false;
     }
     sample->m_payload_bytes = size;
+    if( s->m_mean_id != XRIF_NULL_HANDLE || selected == XRIF_DIFFERENCE_MEAN )
+    {
+        // Invalidate the stored reference outside the payload even when the stream has expanded.
+        size_t first = size > s->m_bytes ? size : s->m_bytes;
+        size_t end =
+            s->m_mean_id != XRIF_NULL_HANDLE ? xrif_raw_size( id ) : s->m_bytes + s->m_bytes / xrif_frames( id );
+        if( first < end )
+            memset( s->m_pixels + first, 0, end - first );
+    }
     if( persistent )
     {
         xrif_t decoder = s->m_decode_id;
@@ -321,15 +363,17 @@ static bool roundtrip( bench_session *s, bench_sample *sample )
     }
     else if( !success( "select decompression", xrif_set_compress_direction( id, XRIF_DIRECTION_DECOMPRESS ) ) )
         return false;
-    return measure( id, "xrif_decode", xrif_decode, &sample->m_decode_ns );
+    return measure( s, id, true, &sample->m_decode_ns );
 }
 
 /// Release the case handle, including partially configured handles.
 static bool release( bench_session *s )
 {
     bool ok = s->m_decode_id == XRIF_NULL_HANDLE || success( "delete decoder", xrif_delete( s->m_decode_id ) );
+    if( s->m_mean_id != XRIF_NULL_HANDLE && !success( "delete mean reference", xrif_delete( s->m_mean_id ) ) )
+        ok = false;
     return ( s->m_id == XRIF_NULL_HANDLE || success( "xrif_delete", xrif_delete( s->m_id ) ) ) && ok;
 }
 
 const bench_adapter bench_xrif = {
-    "xrif", "single_handle_switch", "lz4", "previous", "bytepack", setup, roundtrip, release };
+    "xrif", "single_handle_switch", "lz4", "mean", "bytepack", setup, roundtrip, release };

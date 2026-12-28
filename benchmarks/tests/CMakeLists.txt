@@ -10,6 +10,7 @@ endif()
 add_test(NAME benchmark_cli COMMAND "${CMAKE_COMMAND}"
     "-DRUNNER=$<TARGET_FILE:xrif_benchmark>" "-DOPENMP=${XRIF_HAVE_OPENMP}"
     "-DRICE=${XRIF_BENCHMARK_RICE}" "-DBLOSC2=${benchmark_blosc2}"
+    "-DJXL=${benchmark_jxl}"
     "-DFITS_FIXTURE=${fits_fixture}" "-DZLIB=${XRIF_HAVE_ZLIB}" "-DZSTD=${XRIF_HAVE_ZSTD}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cli.cmake")
 

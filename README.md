@@ -71,8 +71,8 @@ XRIF stores the rounded, PIXELL-differenced reference after the residuals. The h
 
 Configure with `-DXRIF_BUILD_BENCHMARKS=ON` to build the [benchmark runner](benchmarks/README.md).
 It generates synthetic inputs by default and can read camera cubes or frame ranges when CFITSIO is available.
-It times one XRIF, Rice or Blosc2 case per invocation, checks every decoded byte and writes one CSV row per measured round trip.
-Use `--codec rice` for XRIF chunked Rice and `--backend rice` for the vendored single-stream reference. The benchmarks detect Blosc2 separately.
+It times one XRIF, Rice, Blosc2 or JPEG XL case per invocation, checks every decoded byte and writes one CSV row per measured round trip.
+Use `--codec rice` for XRIF chunked Rice and `--backend rice` for the vendored single-stream reference. Use `--backend jxl` for [lossless JPEG XL effort 1](benchmarks/README.md#lossless-jpeg-xl). The benchmarks detect Blosc2 and libjxl separately.
 The optional [Python scripts](benchmarks/README.md#automated-sweeps) run sweeps, compare builds and regenerate plots.
 The default build leaves benchmarks disabled. The runner works with bundled LZ4 and `BUILD_TESTING=OFF`.
 

@@ -12,13 +12,15 @@
 static void usage( FILE *out )
 {
     fputs( "Usage: xrif_benchmark [--list | --help | options]\n"
-           "  --backend xrif|rice|blosc2\n"
+           "  --backend xrif|rice|blosc2|jxl (lossless JPEG XL effort 1)\n"
            "  --input synthetic --pattern ramp-v1|noise-v1 --seed 7919\n"
            "  --width 17 --height 13 --depth 1 --frames 3\n"
            "  --input fits --file PATH [--first-frame N] [--frames COUNT] (zero-based, default entire cube)\n"
            "  XRIF only: --codec lz4|lz4hc|fastlz|zlib|zlib-adaptive|zstd|hybrid|rice\n"
            "  XRIF only: --handles single|persistent (default single, hybrid requires bitpack, Rice uses none/none)\n"
-           "  XRIF only: --difference previous|pixell|auto --reorder bytepack|renibble|bitpack\n"
+           "  XRIF only: --difference mean|mean-N|previous|pixell|auto --reorder bytepack|renibble|bitpack\n"
+           "  XRIF default: mean (100 frames) with bitpack, mean-0 uses all frames\n"
+           "  Experiment: --difference mean-staged|mean-fused|mean-tiled --reorder bitpack\n"
            "  XRIF only: --difference none --reorder none   (Rice or serial control)\n"
            "  --workers 1 --warmup 1 --repeat 5\n"
            "Use --list to check backend, input, codec and OpenMP availability.\n",
@@ -138,10 +140,14 @@ static bool parse( int argc, char **argv, bench_case *cfg, const bench_adapter *
             return false;
         }
     }
-    if( *adapter != &bench_xrif &&
-        ( cfg->m_codec || cfg->m_difference || cfg->m_reorder || handles_given || workers != 1 ) )
+    if( *adapter != &bench_xrif && ( cfg->m_codec || cfg->m_difference || cfg->m_reorder || handles_given ) )
     {
-        fprintf( stderr, "%s uses fixed settings with one worker and no XRIF handles\n", ( *adapter )->m_name );
+        fprintf( stderr, "%s uses fixed settings and no XRIF handles\n", ( *adapter )->m_name );
+        return false;
+    }
+    if( workers != 1 && *adapter != &bench_xrif && strcmp( ( *adapter )->m_name, "jxl" ) )
+    {
+        fprintf( stderr, "%s requires one worker\n", ( *adapter )->m_name );
         return false;
     }
     if( !cfg->m_codec )
@@ -150,7 +156,8 @@ static bool parse( int argc, char **argv, bench_case *cfg, const bench_adapter *
     if( !cfg->m_difference )
         cfg->m_difference = rice ? "none" : ( *adapter )->m_difference;
     if( !cfg->m_reorder )
-        cfg->m_reorder = rice ? "none" : ( *adapter )->m_reorder;
+        cfg->m_reorder =
+            rice ? "none" : ( bench_mean_method( cfg->m_difference, NULL ) ? "bitpack" : ( *adapter )->m_reorder );
     if( fits )
     {
         if( !cfg->m_file || cfg->m_pattern || seed_given || cfg->m_width || cfg->m_height || cfg->m_depth )
@@ -202,6 +209,9 @@ int main( int argc, char **argv )
 #endif
 #if BENCH_HAVE_BLOSC2
             puts( "blosc2=zstd,level=9,shuffle,block_size=auto,workers=1" );
+#endif
+#if BENCH_HAVE_JXL
+            puts( "jxl=lossless,effort=1,gray16,independent_planes" );
 #endif
         }
         else

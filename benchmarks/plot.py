@@ -45,12 +45,12 @@ def convert(run, build, target):
             if row["build"] == build:
                 groups[int(row["case"])].append(row)
     # Derive counts from the presets without needing the original FITS files on this machine.
-    for suite in ("rice", "auto", "cameras"):
+    for suite in ("rice", "jxl", "mean", "mean-optimization", "auto", "bitpack", "cameras"):
         expected = list(sweep.expand(sweep.preset(suite, Path("."))))
         if len(groups) == len(expected):
             break
     else:
-        raise ValueError("Expected a complete rice, auto or cameras sweep")
+        raise ValueError("Expected a complete rice, jxl, mean, mean-optimization, auto, bitpack or cameras sweep")
     tables = defaultdict(list)
     payloads = {}
     builds = set()
@@ -62,7 +62,17 @@ def convert(run, build, target):
         require(first["dataset"] == name, f"Wrong dataset in case {i}")
         sweep.check_camera(name, first)
         sweep.check_payload(payloads, name, case, first)
-        if first["codec"] == "rice":
+        if suite == "mean-optimization":
+            if case["difference"] in sweep.MEAN:
+                tables["mean_optimization"].append(measurement(name, rows, False))
+            if case["difference"] in ("previous", "pixell", "mean-0"):
+                tables["mean"].append(measurement(name, rows, False))
+        elif suite in ("jxl", "mean"):
+            tables[suite].append(measurement(name, rows, False))
+        elif suite == "bitpack":
+            # Keep the matching Rice controls with these timings, separate from fixed-predictor runs.
+            tables["bitpack_auto"].append(measurement(name, rows, False))
+        elif first["codec"] == "rice":
             tables["rice"].append(measurement(name, rows, False))
         elif case["difference"] == "auto":
             tables["bitpack_auto"].append(measurement(name, rows, False))
@@ -79,8 +89,22 @@ def convert(run, build, target):
 def render(target, suite):
     if suite == "rice":
         return
-    scripts = ["bitpack_auto", "bitpack_auto_rice"]
-    includes = ["bitpack_auto_data", "camera_data", "rice_data"]
+    scripts = []
+    includes = ["camera_data"]
+    if suite in ("auto", "bitpack", "cameras", "archive"):
+        scripts.extend(["bitpack_auto", "bitpack_auto_rice"])
+        includes.extend(["bitpack_auto_data", "rice_data"])
+    if suite in ("jxl", "archive"):
+        scripts.append("jxl")
+    if suite in ("mean", "mean-optimization"):
+        includes.extend(["bitpack_auto", "bitpack_auto_data"])
+    if suite in ("mean", "mean-optimization", "archive"):
+        scripts.append("mean")
+    if suite == "mean-optimization":
+        scripts.append("mean_optimization")
+    if suite == "archive":
+        includes.append("mean_optimization")
+        scripts.append("mean_interleaved")
     fixed = []
     if suite in ("cameras", "archive"):
         includes.append("rice_comparison")

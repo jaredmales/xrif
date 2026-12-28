@@ -2,6 +2,7 @@
 reset
 set encoding utf8
 load "bitpack_auto_data.gp"
+if (combined) { rice_file = data }
 load "rice_data.gp"
 
 dark = "#182B40"
@@ -10,17 +11,17 @@ blue = "#1858AC"
 line = "#C9D5DF"
 rows = methods+2
 points = 2*rows-1
-array colors[rows] = [blue,blue,"#C83D38","#007D9D","#8049AF","#008568","#BD6400"]
+array colors[12] = [blue,blue,"#C83D38","#007D9D","#8049AF","#008568","#BD6400","#C12570","#31552B","#195A9A","#9C4217","#4A566C"]
 # The stock star is a text glyph. Paired symbols are filled for one worker and open for four.
-array marks[points] = [0,13,12,5,4,11,10,7,6,9,8,15,14]
+array marks[23] = [0,13,12,5,4,11,10,7,6,9,8,15,14,5,4,7,6,9,8,15,14,11,10]
 array relative_time[points]
 array fraction[points]
 array ymin[3] = [51.5,45.5,49.5]
-array ymax[3] = [56.9,52.5,54.5]
+array ymax[3] = [combined ? 63.0 : 56.9,52.5,54.5]
 section(i) = 1+int(i/2)
 open_mark(i) = i>1 && i%2==1
 point_size(i) = i<=3 ? 1.7 : (open_mark(i) ? (marks[i]==14 || marks[i]==10 ? 2.1 : 1.6) : 1.2)
-set term pdfcairo size 14.5in,11.6in font "Lato,14" noenhanced
+set term pdfcairo size 14.5in,(combined ? 16.3 : 11.6) in font "Lato,14" noenhanced
 unset key
 set border 3 lc rgb "#8FA1B2" lw 0.8
 set tics out nomirror scale 0.35 tc rgb muted font "Lato,12"
@@ -28,7 +29,6 @@ set grid xtics ytics back lw 0.5 lc rgb "#DCE3EC"
 set logscale x
 xmin = 0.050
 set format y "%.0f%%"
-set ytics 1
 set lmargin at screen 0.071
 set rmargin at screen 0.527
 set ylabel "Payload / raw" tc rgb dark
@@ -64,6 +64,7 @@ do for [direction=1:2] {
             }
             relative_time[i] = t/ref
             fraction[i] = 100.*bytes/raw[c]
+            if (fraction[i]<ymin[c]+0.4) { ymin[c]=floor(fraction[i]-0.4) }
             if (relative_time[i]<=xmin || relative_time[i]>=xmax || fraction[i]<=ymin[c] || fraction[i]>=ymax[c]) {
                 exit error "Expand ".operation." axes for ".cameras[c]
             }
@@ -72,31 +73,35 @@ do for [direction=1:2] {
         set tmargin at screen top-0.032
         set bmargin at screen top-0.225
         set yrange [ymin[c]:ymax[c]]
+        set ytics 1
+        if (ymax[c]-ymin[c]>8) { set ytics 2 }
         if (c==1) {
             set label "BITPACK   /   ".operation." time vs. Rice" at screen 0.038,0.953 tc rgb dark font "Lato Bold,28"
-            set label "Automatic prediction    /    Full INT16 cubes    /    Median of six runs" at screen 0.039,0.906 tc rgb muted
+            detail = combined ? "XRIF AUTO, sampled MEAN and JPEG XL    /    Median of six runs" : "Automatic prediction    /    Full INT16 cubes    /    Median of six runs"
+            set label detail at screen 0.039,0.906 tc rgb muted
             set label "Faster to the left    ·    Smaller payloads below" at screen 0.965,0.948 right tc rgb dark font "Lato Bold,16"
             set label "★  Stock Rice     /     Filled symbols  1 worker     /     Open symbols  4 workers" at screen 0.965,0.906 right tc rgb muted
         }
         set arrow from screen 0.039,top+0.021 to screen 0.965,top+0.021 nohead lc rgb line
         set label cameras[c] at screen 0.071,top-0.004 tc rgb dark font "Lato Bold,18"
-        set label (predictor[c] eq "auto-pixell" ? "PIXELL" : "PREVIOUS") at screen 0.166,top-0.004 tc rgb muted font "Lato Bold,13"
+        auto_name = predictor[c] eq "auto-mean" ? "MEAN" : (predictor[c] eq "auto-pixell" ? "PIXELL" : "PREVIOUS")
+        set label (combined ? "AUTO   /   ".auto_name : auto_name) at screen 0.166,top-0.004 tc rgb muted font "Lato Bold,13"
         set label sprintf("Stock Rice    ·    %.2f ms",ref) at screen 0.527,top-0.004 right tc rgb blue font "Lato Bold,14"
-        set label "Codec" at screen 0.557,top-0.004 tc rgb muted font "Lato Bold,13"
+        set label (combined ? "Codec / Predictor" : "Codec") at screen 0.557,top-0.004 tc rgb muted font "Lato Bold,13"
         set label "1 worker" at screen 0.730,top-0.004 right tc rgb muted font "Lato Bold,13"
         set label "4 workers" at screen 0.803,top-0.004 right tc rgb muted font "Lato Bold,13"
         set label "% of raw" at screen 0.880,top-0.004 right tc rgb muted font "Lato Bold,13"
         set label "vs. Rice" at screen 0.965,top-0.004 right tc rgb muted font "Lato Bold,13"
         do for [k=1:rows] {
             i = k==1 ? 1 : 2*k-2
-            y = top-0.042-(k-1)*0.0285
+            y = top-(combined ? 0.033+0.0173*(k-1) : 0.042+0.0285*(k-1))
             title = k==1 ? "Stock Rice" : (k==2 ? "XRIF Rice" : names[k-2])
             if (k==1) {
                 set label "★" at screen 0.563,y center tc rgb blue font "DejaVu Sans,15" front
             } else {
                 set label "" at screen 0.563,y point pt marks[i] ps 1.15 lc rgb colors[k] front
             }
-            set label title at screen 0.577,y tc rgb dark font "Lato,13"
+            set label title at screen 0.577,y tc rgb dark font (combined ? "Lato,12" : "Lato,13")
             set label sprintf("%.3f×",relative_time[i]) at screen 0.730,y right tc rgb dark
             set label (k==1 ? "—" : sprintf("%.3f×",relative_time[i+1])) at screen 0.803,y right tc rgb dark
             set label sprintf("%.3f%%",fraction[i]) at screen 0.880,y right tc rgb dark
@@ -113,7 +118,8 @@ do for [direction=1:2] {
         if (c==3) {
             set label operation." time relative to stock Rice (log scale)" at screen 0.299,0.048 center tc rgb dark font "Lato Bold,14"
             set label "Times are relative to stock Rice. The last column shows the change in bytes." at screen 0.557,0.059 tc rgb muted font "Lato,12.5"
-            set label "XRIF Rice includes the chunk directory at both worker counts." at screen 0.557,0.032 tc rgb muted font "Lato,12.5"
+            note = combined ? "MEAN averages 100 frames. JPEG XL uses lossless effort 1." : "XRIF Rice includes the chunk directory at both worker counts."
+            set label note at screen 0.557,0.032 tc rgb muted font "Lato,12.5"
         }
         plot for [i=2:points] '+' using (relative_time[i]):(fraction[i]) every ::0::0 with points pt marks[i] ps point_size(i) lw 1.6 lc rgb colors[section(i)]
     }

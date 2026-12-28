@@ -21,7 +21,8 @@ static void usage( FILE *out )
            "  XRIF only: --difference mean|mean-N|mean-paeth|previous|pixell|paeth|auto --reorder "
            "bytepack|renibble|bitpack\n"
            "  XRIF default: mean (100 frames) with bitpack, mean-0 uses all frames\n"
-           "  Experiment: --difference mean-staged|mean-fused|mean-tiled --reorder bitpack\n"
+           "  Experiment: --difference fixed2|fixed9|mean-fixed2|mean-fixed9|mean-staged|mean-fused|mean-tiled "
+           "--reorder bitpack\n"
            "  XRIF only: --difference none --reorder none   (Rice or serial control)\n"
            "  --workers 1 --warmup 1 --repeat 5\n"
            "Use --list to check backend, input, codec and OpenMP availability.\n",
@@ -158,7 +159,10 @@ static bool parse( int argc, char **argv, bench_case *cfg, const bench_adapter *
         cfg->m_difference = rice ? "none" : ( *adapter )->m_difference;
     if( !cfg->m_reorder )
         cfg->m_reorder =
-            rice ? "none" : ( bench_mean_method( cfg->m_difference, NULL ) ? "bitpack" : ( *adapter )->m_reorder );
+            rice ? "none"
+                 : ( ( bench_mean_method( cfg->m_difference, NULL ) || !strncmp( cfg->m_difference, "fixed", 5 ) )
+                         ? "bitpack"
+                         : ( *adapter )->m_reorder );
     if( fits )
     {
         if( !cfg->m_file || cfg->m_pattern || seed_given || cfg->m_width || cfg->m_height || cfg->m_depth )

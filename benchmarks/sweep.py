@@ -117,7 +117,7 @@ def expand(matrix):
                     rice = case["codec"] == "rice"
                     case.setdefault("difference", "none" if rice else "mean")
                     predictor = case["difference"]
-                    packed = "bitpack" if predictor == "mean" or predictor.startswith("mean-") else "bytepack"
+                    packed = "bitpack" if predictor in ("mean", "fixed2", "fixed9") or predictor.startswith("mean-") else "bytepack"
                     case.setdefault("reorder", "none" if rice else packed)
                 else:
                     require(case["backend"] in ("rice", "blosc2", "jxl") and set(case) == {"backend", "workers"},

@@ -359,3 +359,7 @@ Compute the payload fraction as `payload_bytes / raw_bytes`. Lower is smaller an
 ## Verification
 
 Configure with both `XRIF_BUILD_BENCHMARKS=ON` and `BUILD_TESTING=ON`, build all targets, then run `ctest -R '^benchmark_' --output-on-failure` from the build directory. These tests need neither Check nor Subunit. They check CLI failures, deterministic input fingerprints, CSV rows, available codecs, worker handling, deliberate reconstruction failures and cleanup. With CFITSIO enabled, the tests generate small FITS files to check frame ranges, scaling, nulls, overflow and truncated data. When Python 3.9 or newer is available, CTest also checks matrix expansion, statistics, invalid data and paired comparisons. There are no performance thresholds.
+
+### Fixed spatial experiments
+
+With BITPACK, select `--difference fixed2` or `fixed9` for the uniform causal predictors from the [astronomy compression paper](https://doi.org/10.1088/1538-3873/ae54ca). Average left, above and upper left for 2×2. For 9×9 use eight prior rows centered on the column and four prior samples in the current row. These XRIF experiments truncate the average, omit out-of-plane neighbors and predict zero at the origin. They use signed samples and modular residuals. The `mean-fixed2` and `mean-fixed9` variants apply the predictor only to the staged MEAN reference (up to 100 frames). Wall time includes these benchmark-only transforms. Internal XRIF timers exclude them. These payloads require the benchmark inverse.

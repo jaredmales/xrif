@@ -12,7 +12,7 @@ if(EXISTS "${PROJECT_SOURCE_DIR}/.git")
     endif()
 endif()
 
-add_library(xrif_benchmark_common STATIC runner.c synthetic.c xrif_backend.c mean.c)
+add_library(xrif_benchmark_common STATIC runner.c synthetic.c xrif_backend.c mean.c spatial.c)
 target_compile_features(xrif_benchmark_common PRIVATE c_std_11)
 target_compile_definitions(xrif_benchmark_common PRIVATE
     BENCH_REVISION="${benchmark_revision}" BENCH_BUILD_TYPE="$<CONFIG>")

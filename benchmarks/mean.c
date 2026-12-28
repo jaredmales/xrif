@@ -69,6 +69,12 @@ bench_mean_mode bench_mean_method( const char *name, uint32_t *limit )
             *limit = value;
         return BENCH_MEAN_NATIVE;
     }
+    if( !strcmp( name, "mean-fixed2" ) || !strcmp( name, "mean-fixed9" ) )
+    {
+        if( limit )
+            *limit = XRIF_MEAN_SIZE_DEFAULT;
+        return BENCH_MEAN_STAGED;
+    }
     if( !strcmp( name, "mean-staged" ) )
         return BENCH_MEAN_STAGED;
     if( !strcmp( name, "mean-tiled" ) )
@@ -92,11 +98,18 @@ xrif_error_t bench_mean_transfer( bench_session *s, xrif_t id, bool decode )
         if( !decode )
         {
             bench_mean_predict( pixels, frame, frames, s->m_workers, false, s->m_mean_limit );
+            if( s->m_window )
+            {
+                bench_spatial( s->m_mean_id, s->m_window, false );
+                return xrif_encode( id );
+            }
             status = xrif_difference_pixelL( s->m_mean_id );
             return status ? status : xrif_encode( id );
         }
         status = xrif_decode( id );
-        if( !status )
+        if( !status && s->m_window )
+            bench_spatial( s->m_mean_id, s->m_window, true );
+        else if( !status )
             status = xrif_undifference_pixelL( s->m_mean_id );
         if( !status )
             bench_mean_predict( pixels, frame, frames, s->m_workers, true, 0 );

@@ -63,8 +63,9 @@ void bench_list_xrif( void )
             printf( ",%s/%s", d->m_name, p->m_name );
     for( const method *p = reorders + 1; p->m_name; ++p )
         printf( ",mean-0/%s,mean-64/%s,mean-100/%s", p->m_name, p->m_name, p->m_name );
+    printf( ",fixed2/bitpack,fixed9/bitpack" );
     if( XRIF_MAX_HANDLES > 1 )
-        printf( ",mean-staged/bitpack,mean-fused/bitpack,mean-tiled/bitpack" );
+        printf( ",mean-fixed2/bitpack,mean-fixed9/bitpack,mean-staged/bitpack,mean-fused/bitpack,mean-tiled/bitpack" );
     putchar( '\n' );
 }
 
@@ -175,6 +176,10 @@ static bool setup( const bench_case *cfg, bench_session *s )
     size_t   bytes  = s->m_bytes;
     uint32_t frames = cfg->m_frames;
     bool     native = s->m_mean == BENCH_MEAN_NATIVE;
+    const char *window = mean && !strncmp( cfg->m_difference, "mean-", 5 ) ? cfg->m_difference + 5 : cfg->m_difference;
+    s->m_window        = !strcmp( window, "fixed2" ) ? 2 : !strcmp( window, "fixed9" ) ? 9 : 0;
+    if( s->m_window && reorder != XRIF_REORDER_BITPACK )
+        return false;
     if( native && ( reorder == XRIF_REORDER_NONE || frames == UINT32_MAX ) )
         return false;
     if( mean && !native )
@@ -200,8 +205,9 @@ static bool setup( const bench_case *cfg, bench_session *s )
         bytes += bytes / frames;
         ++frames;
     }
-    int difference =
-        mean || !strcmp( cfg->m_difference, "none" ) ? XRIF_DIFFERENCE_NONE : lookup( predictors, cfg->m_difference );
+    int difference = mean || s->m_window || !strcmp( cfg->m_difference, "none" )
+                         ? XRIF_DIFFERENCE_NONE
+                         : lookup( predictors, cfg->m_difference );
     if( native )
         difference = !strcmp( cfg->m_difference, "mean-paeth" ) ? XRIF_DIFFERENCE_MEAN_PAETH : XRIF_DIFFERENCE_MEAN;
     s->m_auto = !strcmp( cfg->m_difference, "auto" );
@@ -221,7 +227,7 @@ static bool setup( const bench_case *cfg, bench_session *s )
         return false;
     }
     if( !reorder || !difference ||
-        ( !mean && ( reorder == XRIF_REORDER_NONE ) != ( difference == XRIF_DIFFERENCE_NONE ) ) ||
+        ( !mean && !s->m_window && ( reorder == XRIF_REORDER_NONE ) != ( difference == XRIF_DIFFERENCE_NONE ) ) ||
         ( codec != XRIF_COMPRESS_RICE && reorder == XRIF_REORDER_NONE && cfg->m_workers != 1 ) )
     {
         fprintf( stderr,
@@ -252,7 +258,10 @@ static bool setup( const bench_case *cfg, bench_session *s )
 
     if( xrif_width( id ) != cfg->m_width || xrif_height( id ) != cfg->m_height || xrif_depth( id ) != cfg->m_depth ||
         xrif_frames( id ) != frames || xrif_type_code( id ) != XRIF_TYPECODE_INT16 || xrif_raw_size( id ) != bytes ||
-        xrif_difference_method( id ) != ( native && frames == 1 ? XRIF_DIFFERENCE_PIXELL : difference ) ||
+        xrif_difference_method( id ) !=
+            ( native && frames == 1
+                  ? ( difference == XRIF_DIFFERENCE_MEAN_PAETH ? XRIF_DIFFERENCE_PAETH : XRIF_DIFFERENCE_PIXELL )
+                  : difference ) ||
         xrif_reorder_method( id ) != reorder || xrif_compress_method( id ) != codec || !xrif_compress_on_raw( id ) ||
         !xrif_calc_performance( id ) || xrif_omp_parallel( id ) != ( cfg->m_workers > 1 ) ||
         xrif_omp_numthreads( id ) != cfg->m_workers || !codec_settings( s, codec ) )
@@ -301,9 +310,13 @@ static bool measure( bench_session *s, xrif_t id, bool decode, uint64_t *ns )
 {
     const char  *name  = decode ? "xrif_decode" : ( s->m_auto ? "xrif_encode_auto" : "xrif_encode" );
     uint64_t     start = bench_now_ns();
+    if( !decode && !s->m_mean && s->m_window )
+        bench_spatial( id, s->m_window, false );
     xrif_error_t status =
         s->m_mean ? bench_mean_transfer( s, id, decode )
                   : ( decode ? xrif_decode( id ) : ( s->m_auto ? xrif_encode_auto( id ) : xrif_encode( id ) ) );
+    if( decode && !status && !s->m_mean && s->m_window )
+        bench_spatial( id, s->m_window, true );
     uint64_t end = bench_now_ns();
     if( !success( name, status ) )
         return false;

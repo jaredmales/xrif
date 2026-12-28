@@ -221,11 +221,14 @@ START_TEST( registry_readers )
 #if XRIF_HAVE_ZLIB
     ck_assert( xrif_min_compressed_size_zlib( id ) > 0 );
     ck_assert_ptr_null( xrif_zlib_stream( id ) );
+    ck_assert_int_eq( xrif_zlib_adaptive( id ), 0 );
+    ck_assert_int_eq( xrif_set_zlib_adaptive( id, 1 ), XRIF_ERROR_BUSY );
 #endif
     ck_assert_int_eq( xrif_delete( id ), XRIF_ERROR_BUSY );
     ck_assert_int_eq( xrif_set_size( id, 1, 1, 1, 1, XRIF_TYPECODE_INT16 ), XRIF_ERROR_BUSY );
     finish( &a, XRIF_NOERROR );
     ck_assert_int_eq( xrif_encode( id ), XRIF_ERROR_BUSY );
+    ck_assert_int_eq( xrif_encode_auto( id ), XRIF_ERROR_BUSY );
     ck_assert_int_eq( xrif_delete( id ), XRIF_ERROR_BUSY );
     finish( &b, XRIF_NOERROR );
     ck_assert_uint_eq( xrif_width( id ), 512 );
@@ -259,8 +262,11 @@ START_TEST( registry_writers )
     ck_assert_int_eq( xrif_reorder_none( id ), XRIF_ERROR_BUSY );
     ck_assert_int_eq( xrif_difference_previous( id ), XRIF_ERROR_BUSY );
     ck_assert_int_eq( xrif_encode( id ), XRIF_ERROR_BUSY );
+    ck_assert_int_eq( xrif_encode_auto( id ), XRIF_ERROR_BUSY );
     ck_assert_int_eq( xrif_decode( id ), XRIF_ERROR_BUSY );
     ck_assert_int_eq( xrif_omp_parallel( id ), XRIF_ERROR_BUSY );
+    ck_assert_int_eq( xrif_zlib_adaptive( id ), XRIF_ERROR_BUSY );
+    ck_assert_int_eq( xrif_set_zlib_adaptive( id, 1 ), XRIF_ERROR_BUSY );
     ck_assert_uint_eq( xrif_width( id ), 0 );
     ck_assert( xrif_min_raw_size( id ) == 0 );
     ck_assert_ptr_null( xrif_raw_buffer( id ) );

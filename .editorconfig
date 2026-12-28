@@ -26,7 +26,7 @@ tab_width = 8
 
 # Do not apply project save-time normalization to bundled or generated files.
 # "unset" delegates to editor defaults; it is not a read-only protection.
-[{src/lz4/**,src/fastlz/**,doc/doxygen-awesome-css/**,src/*.inc,*build*/**,**/*build*/**}]
+[{src/lz4/**,src/fastlz/**,benchmarks/cfitsio/ricecomp.c,doc/doxygen-awesome-css/**,src/*.inc,*build*/**,**/*build*/**}]
 indent_style = unset
 indent_size = unset
 tab_width = unset

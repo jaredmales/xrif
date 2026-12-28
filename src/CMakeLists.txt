@@ -12,10 +12,15 @@ set(libsrc xrif.c
            xrif_reorder_bytepack.c
            xrif_reorder_bytepack_renibble.c
            xrif_reorder_bitpack.c
+           xrif_bitpack_predict.c
+           xrif_difference_mean.c
            xrif_compress_lz4.c 
            xrif_compress_lz4hc.c 
            xrif_compress_fastlz.c 
            xrif_compress_optional.c
+           xrif_compress_hybrid.c
+           xrif_compress_rice.c
+           optimized_ricecomp.c
            lz4/lz4.c 
            lz4/lz4hc.c 
            fastlz/fastlz.h 
@@ -23,7 +28,7 @@ set(libsrc xrif.c
    )
 
 if(XRIF_HAVE_ZLIB)
-    list(APPEND libsrc xrif_compress_zlib.c)
+    list(APPEND libsrc xrif_compress_zlib.c xrif_zlib_adaptive.c)
 endif()
 if(XRIF_HAVE_ZSTD)
     list(APPEND libsrc xrif_compress_zstd.c)

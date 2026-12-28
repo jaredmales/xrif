@@ -55,7 +55,9 @@ typedef struct
      * @{
      */
 
-    xrif_int_t m_difference_method; ///< The difference method to use.
+    xrif_int_t       m_difference_method;  ///< The difference method to use.
+    int              m_default_difference; ///< Resolve the default again when the sample type changes.
+    xrif_dimension_t m_mean_size;          ///< Encoder sample limit, or zero for all frames.
 
     xrif_int_t m_reorder_method; ///< The method to use for bit reordering.
 
@@ -100,6 +102,8 @@ typedef struct
     z_stream *m_zlib_stream; ///< zlib stream structure, holds the compression/decompression configuration
                              /**< Is allocated and configured when the compression method is set to zlib.
                          */
+
+    int m_zlib_adaptive; ///< Opt in to adaptive RLE encoding independently of serialized codec settings.
 
     xrif_int_t m_zlib_level; ///< zlib compression level
                              /**< Valid values 0 to 9.  0 is no compression.  1 is fastest, 9 highest compression.
@@ -224,6 +228,52 @@ typedef struct
 /// An internal pointer usable only while the corresponding public call holds access.
 typedef xrif_handle *xrif_context;
 
+/// Read an unsigned wire integer. Legacy version 0 used native byte order for 2 or 4 bytes.
+uint64_t xrif_header_get( const char *header, size_t offset, size_t width, int legacy );
+/// Store an unsigned version-1 integer in little-endian order without alignment assumptions.
+void xrif_header_put( char *header, size_t offset, size_t width, uint64_t value );
+
+/// Return the maximum chunked Rice payload size in bytes or zero for invalid geometry or settings.
+size_t xrif_rice_bound( xrif_context handle );
+
+/// Perform Rice compression or decompression for signed and unsigned 16-bit integers.
+/** Full encode/decode calls validate raw storage before entry. Staged calls use reordered pixels.
+ * Requires NONE for both transforms. The caller retains buffer ownership. Errors can leave partial output.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_NULLPTR or \ref XRIF_ERROR_NOT_SETUP for a missing context, geometry or buffer.
+ * \returns \ref XRIF_ERROR_INVALIDCONFIG or \ref XRIF_ERROR_INVALID_TYPE for incompatible transforms or samples.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE for invalid extents or chunk lengths.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE for insufficient buffer capacity.
+ * \returns \ref XRIF_ERROR_MALLOC for a failed offset allocation.
+ * \returns \ref XRIF_ERROR_FAILURE on encode failure or \ref XRIF_ERROR_LIBERR for a malformed stream.
+ *
+ * \ingroup xrif_compress
+ */
+xrif_error_t xrif_rice_transfer( xrif_context handle, int decoding, int full );
+
+/// Return the maximum hybrid payload size, or zero for unavailable codecs or an incompatible layout.
+size_t xrif_hybrid_bound( xrif_context handle );
+
+/// Compress or decompress hybrid BITPACK data for signed and unsigned 16-bit integers.
+/** The caller holds exclusive access. See \ref xrif_decoder_buffers for buffer selection.
+ * Compression requires the full bound and reports zero bytes if a plane encoder fails.
+ * After a codec failure, discard partial output. The input and buffer ownership are unchanged.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_NOTIMPL if either library is unavailable.
+ * \returns \ref XRIF_ERROR_NULLPTR if the context is null in an enabled build.
+ * \returns \ref XRIF_ERROR_INVALIDCONFIG for the wrong direction, type or reorder method.
+ * \returns \ref XRIF_ERROR_NOT_SETUP for missing geometry or buffers.
+ * \returns \ref XRIF_ERROR_INVALID_TYPE for an unknown type.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE for invalid geometry, payload lengths or decoded sizes.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE for undersized buffers.
+ * \returns \ref XRIF_ERROR_LIBERR if a plane codec fails.
+ *
+ * \ingroup xrif_compress
+ */
+xrif_error_t xrif_hybrid_transfer( xrif_context handle, int decoding );
+
 /// Allocate and initialize a private context before publishing its slot.
 xrif_error_t xrif_impl_new( xrif_context *handle_ptr );
 /// Destroy an unpublished context, including any owned buffers.
@@ -232,8 +282,36 @@ xrif_error_t xrif_impl_delete( xrif_context handle );
 xrif_error_t xrif_impl_initialize_handle( xrif_context handle );
 
 #if XRIF_HAVE_ZLIB
+/// Process one zlib stream in bounded API windows, retaining size_t totals across calls.
+/** Each call offers at most UINT_MAX bytes. The wire representation remains a single
+ * zlib stream; no XRIF framing or chunks are added. A one-byte scratch destination
+ * lets inflate consume a trailer after filling the expected output exactly.
+ * Supply initialized stream storage and disjoint buffers. Discard partial output on failure.
+ *
+ * \returns \ref XRIF_NOERROR when the complete stream was transferred.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE for a full compression destination.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE for leftover input or incorrect decoded size.
+ * \returns \ref XRIF_ERROR_LIBERR for a zlib error or lack of progress.
+ *
+ * \ingroup compress_zlib
+ */
+xrif_error_t xrif_zlib_transfer( z_stream   *stream,
+                                 const char *input,
+                                 size_t      input_bytes,
+                                 char       *output,
+                                 size_t      output_bytes,
+                                 int         decoding,
+                                 size_t     *produced );
+
 /// Update the bound during exclusive configuration. A missing geometry invalidates it.
 void xrif_refresh_zlib_bound( xrif_context handle, z_stream *fresh_deflater );
+
+/// Compress validated, disjoint buffers with adaptive zlib blocks.
+/** The caller holds exclusive access. Read bytes from the reordered buffer and write at most
+ * capacity bytes. Return the stream length or zero to retry with the ordinary encoder.
+ * Partial output on retry must be discarded. The reordered source is unchanged.
+ */
+size_t xrif_zlib_adaptive_encode( xrif_context handle, size_t bytes, unsigned char *output, size_t capacity );
 #endif
 
 /// Perform previous-frame differencing and bytepack reordering for signed and unsigned 16-bit integers.
@@ -267,6 +345,29 @@ xrif_error_t xrif_pack_previous_bytepack( xrif_context handle );
  * \ingroup xrif_reorder_bytepack_renibble
  */
 xrif_error_t xrif_pack_previous_renibble( xrif_context handle );
+
+/// Difference or reconstruct the complete 16-bit MEAN stream, optionally fused with BITPACK.
+xrif_error_t xrif_mean_transform( xrif_context handle, int inverse, int packed );
+
+/// Choose PREVIOUS, PIXELL or MEAN for validated 16-bit raw data using plane and frame sizes in samples.
+int xrif_choose_predictor( xrif_context handle, size_t plane, size_t frame );
+
+/// Pack or unpack 16-bit integers with optional PREVIOUS or PIXELL differencing.
+/** The caller holds exclusive access to a little-endian INT16 or UINT16 series with NONE, PREVIOUS or PIXELL.
+ * Packing reads the original pixels without modifying them. Unpacking reconstructs the raw pixels directly.
+ * See \ref xrif_transform_buffers for byte capacities.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_NULLPTR if the context is null.
+ * \returns \ref XRIF_ERROR_NOT_SETUP for incomplete geometry or missing buffers.
+ * \returns \ref XRIF_ERROR_INVALID_TYPE for an unknown type or a sample width other than two bytes.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE for inconsistent sizes, overflow or overlapping planes.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE for insufficient raw or reordered capacity.
+ *
+ * \ingroup xrif_reorder_bitpack
+ */
+xrif_error_t xrif_bitpack_predict( xrif_context handle, /**< [in/out] Context with disjoint transform buffers. */
+                                   int unpack /**< [in] Nonzero to unpack and reconstruct the original pixels. */ );
 
 /// Private counterparts of the public operations use pointers and never reacquire the registry.
 #define XRIF_ID xrif_context

@@ -173,6 +173,18 @@ typedef uint32_t xrif_dimension_t;
   */
 #define XRIF_DIFFERENCE_FIRST (200)
 
+/// Temporal mean differencing for INT16 and UINT16 cubes.
+/** Store one residual per input pixel followed by the PIXELL-differenced reference.
+ * The header retains the original dimensions. Single frames use PIXELL directly.
+ * \see xrif_set_mean_size
+ * \ingroup diff_methods
+ */
+#define XRIF_DIFFERENCE_MEAN (210)
+
+/// Default maximum number of frames averaged by MEAN.
+/** \ingroup diff_methods */
+#define XRIF_MEAN_SIZE_DEFAULT (100)
+
 /// Pixel differencing, where the previous pixel is used as the reference, ignoring image structure.
 /** Each width-by-height plane is a separate vector; its first pixel is unchanged.
   * The scan crosses row boundaries but never depth/frame boundaries. OpenMP work is
@@ -187,12 +199,12 @@ typedef uint32_t xrif_dimension_t;
   */
 #define XRIF_DIFFERENCE_PIXELL (310)
 
-/// Default differencing, identical to PREVIOUS
-/** \ingroup diff_methods
-  */
-#define XRIF_DIFFERENCE_DEFAULT (101)
-
-
+/// Default to MEAN for signed and unsigned 16-bit integers.
+/** Single 16-bit images use PIXELL. Other sample types retain PREVIOUS.
+ * Select XRIF_DIFFERENCE_PREVIOUS explicitly for readers without MEAN support.
+ * \ingroup diff_methods
+ */
+#define XRIF_DIFFERENCE_DEFAULT XRIF_DIFFERENCE_MEAN
 
 /// No reordering
 /** \ingroup reorder_methods
@@ -265,6 +277,26 @@ typedef uint32_t xrif_dimension_t;
   * \ingroup compress_methods
   */
 #define XRIF_COMPRESS_ZLIB (130)
+
+/// Use hybrid compression for signed and unsigned 16-bit BITPACK data.
+/** Requires both zlib and Zstandard. Planes 0 and 4–9 use zlib, 1–3 are
+ * literal and 10–15 use Zstandard. A plane that would expand is stored
+ * literally. The method has fixed settings independent of individual codec
+ * options. See \ref xrif_header_formats for the payload layout and
+ * \ref hybrid_bitpack for round-trip and wire format checks.
+ *
+ * \ingroup compress_methods
+ */
+#define XRIF_COMPRESS_HYBRID (140)
+
+/// Use Rice compression for signed and unsigned 16-bit integers.
+/** Requires \ref XRIF_DIFFERENCE_NONE and \ref XRIF_REORDER_NONE. Each independent
+ * chunk predicts adjacent samples internally. Worker count does not affect the payload.
+ * See \ref xrif_header_formats for the layout and \ref rice_chunks for tests.
+ *
+ * \ingroup compress_methods
+ */
+#define XRIF_COMPRESS_RICE (150)
 
 
 
@@ -489,6 +521,8 @@ typedef uint64_t xrif_t;
 /** \test Private initialization checks cover \ref tests_initialize_handle_noerror "default values"
  * and \ref tests_initialize_handle_nullptr "missing storage".
  *
+ * \test Check default predictor selection in \ref mean_defaults.
+ * New handles use \ref XRIF_DIFFERENCE_DEFAULT with a limit of \ref XRIF_MEAN_SIZE_DEFAULT frames.
  * No startup call is required. Do not overwrite the only copy of a live ID.
  * \returns XRIF_NOERROR on success, XRIF_ERROR_NULLPTR for a null output pointer,
  * XRIF_ERROR_HANDLE_LIMIT if all slots are in use or XRIF_ERROR_MALLOC on allocation failure.
@@ -502,6 +536,7 @@ xrif_error_t xrif_new( xrif_t *handle_ptr /**< [out] Writable ID storage. Set to
   * due to method limits, insufficient capacity, or allocation failure. All products must fit
   * both uint64_t and size_t. Failure preserves metadata and storage; success does not resize
   * existing buffers, whose capacities are checked again before processing.
+  * The default predictor follows the new sample type and frame count. See \ref XRIF_DIFFERENCE_DEFAULT.
   *
   * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_INVALID_SIZE if an axis is zero or a pixel/byte product exceeds UINT64_MAX or SIZE_MAX.
@@ -525,6 +560,7 @@ xrif_error_t xrif_set_size( xrif_t handle,      ///< [in/out] the xrif handle to
   * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_BADARG if any method is invalid. Invalid difference/reorder methods fall back to
   * their defaults; an invalid compression method retains its previous configuration.
+  * \returns \ref XRIF_ERROR_INVALIDCONFIG if HYBRID lacks BITPACK or RICE has a transform enabled.
   * \returns \ref XRIF_ERROR_NOTIMPL if the compression codec is disabled in this build.
   * \returns \ref XRIF_NOERROR on success.
   * 
@@ -533,13 +569,17 @@ xrif_error_t xrif_set_size( xrif_t handle,      ///< [in/out] the xrif handle to
   * \ingroup xrif_init
   */
 xrif_error_t xrif_configure( xrif_t handle,            ///< [in/out] the xrif handle to be configured
-                             int    difference_method, ///< [in] the new reorder method
+                             int    difference_method, ///< [in] the new difference method
                              int    reorder_method,    ///< [in] the new reorder method
                              int    compress_method    ///< [in] the new compress method
 );
 
 /// Allocate all memory buffers according to the configuration specified in the handle.
 /** You must call xrif_set_size and xrif_configure prior to calling this function.
+  * For BITPACK with at least 16 INT16 or UINT16 frames, this reserves room for automatic
+  * MEAN selection when the codec supports the expanded extent. The individual allocation
+  * calls and size queries use the configured method. Configure MEAN before sizing borrowed
+  * buffers to reserve room for all three automatic choices.
   * All required bounds are validated before any allocation. A later malloc failure can leave
   * some buffers replaced, but ownership remains valid and the handle can be reset/deleted.
   * \returns \ref XRIF_ERROR_INVALID_SIZE for overflow or an unsupported method extent
@@ -569,7 +609,9 @@ xrif_error_t xrif_reset( xrif_t handle /**< [in/out] Live ID. */ );
 xrif_error_t xrif_delete( xrif_t handle /**< [in] Live ID. Passed by value. */ );
 
 /// Set the difference method.
-/** Sets the difference_method member of handle.
+/** XRIF_DIFFERENCE_MEAN and XRIF_DIFFERENCE_DEFAULT are aliases. Both select
+  * MEAN for 16-bit integers and PREVIOUS for other sample types, including after
+  * a change of geometry. A single 16-bit image uses PIXELL.
   * 
   * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_BADARG if `difference_method` is not a valid difference method. Will set method to XRIF_DIFFERENCE_DEFAULT.
@@ -578,8 +620,28 @@ xrif_error_t xrif_delete( xrif_t handle /**< [in] Live ID. Passed by value. */ )
   * \ingroup xrif_init_fine
   */
 xrif_error_t xrif_set_difference_method( xrif_t handle,        ///< [in/out] the xrif handle to be configured
-                                         int difference_method ///< [in] the new reorder method
+                                         int difference_method ///< [in] the new difference method
                                        );
+
+/// Set the number of frames used to estimate the temporal mean.
+/** Zero uses every frame. Otherwise use at most this many evenly spaced frames,
+ * taking the center of each equal interval. Shorter stacks use every frame.
+ * Average each pixel independently, rounding ties away from zero. The initial
+ * limit is \ref XRIF_MEAN_SIZE_DEFAULT. This encoder setting is independent of
+ * buffer sizes and is not serialized. Decoders recover the reference from the payload.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or \ref XRIF_ERROR_BUSY on conflict.
+ * \ingroup xrif_init_fine
+ */
+xrif_error_t xrif_set_mean_size( xrif_t           handle /**< [in/out] Initialized handle. */,
+                                 xrif_dimension_t frames /**< [in] Frame limit, or zero for all frames. */ );
+
+/// Get the configured mean frame limit.
+/** \returns The requested limit before clamping, or zero for all frames or an invalid or busy handle.
+ * \ingroup access
+ */
+xrif_dimension_t xrif_mean_size( xrif_t handle /**< [in] Initialized handle. */ );
 
 /// Set the reorder method.
 /** Sets the reorder_method member of handle.
@@ -595,7 +657,7 @@ xrif_error_t xrif_set_reorder_method( xrif_t handle,     ///< [in/out] the xrif 
                                     );
 
 /// Set the compression method and direction, preparing any required native context.
-/** Valid methods are NONE, DEFAULT/LZ4, LZ4HC, FASTLZ, ZLIB, and ZSTD. Valid directions
+/** Valid methods are NONE, DEFAULT/LZ4, LZ4HC, FASTLZ, ZLIB, ZSTD, HYBRID and RICE. Valid directions
   * are XRIF_DIRECTION_COMPRESS and XRIF_DIRECTION_DECOMPRESS.
   * Arguments and build availability are checked before changing the handle. Replacement
   * contexts are initialized before releasing existing contexts; initialization failure
@@ -605,6 +667,7 @@ xrif_error_t xrif_set_reorder_method( xrif_t handle,     ///< [in/out] the xrif 
   *
   * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_BADARG if method or direction is unrecognized
+  * \returns \ref XRIF_ERROR_INVALIDCONFIG if HYBRID lacks BITPACK or RICE has a transform enabled
   * \returns \ref XRIF_ERROR_NOTIMPL if the requested codec is disabled in this build
   * \returns a setup/cleanup error if a native context operation fails
   * \returns \ref XRIF_NOERROR on success
@@ -676,7 +739,8 @@ unsigned char xrif_compress_on_raw( xrif_t handle /**< [in] Handle ID. */ );
 /// Calculate the minimum size of the raw buffer.
 /** Result is based on current configuration of the handle.
   * 
-  * If xrif_compress_on_raw() returns 1, this returns the larger of raw bytes and the valid compression bound.
+  * MEAN needs one additional raw frame for a multi-frame cube, even with separate compressed storage.
+  * If xrif_compress_on_raw() returns 1, this returns the larger of that working extent and the compression bound.
   * An invalid bound returns zero rather than falling back to raw bytes.
   * 
   * \returns the minimum size of the raw buffer for a valid configuration.
@@ -687,7 +751,9 @@ unsigned char xrif_compress_on_raw( xrif_t handle /**< [in] Handle ID. */ );
 size_t xrif_min_raw_size(xrif_t handle /**< [in] the xrif handle */ );
 
 /// Calculate the minimum size of the reordered buffer.
-/** Result is based on current configuration of the handle.
+/** Result is based on current configuration of the handle. RICE reserves the complete
+  * compressed bound for scratch space, including the chunk directory.
+  * Multi-frame MEAN includes the reference before any reorder padding.
   * 
   * \returns the minimum size of the reordered buffer for a valid configuration.
   * \returns 0 for invalid metadata/configuration, overflow, or an unsupported method size.
@@ -699,8 +765,8 @@ size_t xrif_min_reordered_size(xrif_t handle /**< [in] the xrif handle */ );
 /// Calculate the minimum size of the compressed buffer.
 /** Result is based on current configuration of the handle.
   * 
-  * The basic minimum size is set by xrif_min_reordered_size(xrif_t), since the reordered buffer is
-  * what is compressed.
+  * Most codecs use the reordered extent. For RICE with N samples, the bound is
+  * 2*N + ceil(N/64) + 6*ceil(N/65536) bytes, including all chunk lengths.
   * 
   * For LZ4, this calls xrif_min_compressed_size_lz4(xrif_t).
   * 
@@ -1065,7 +1131,8 @@ xrif_error_t xrif_set_compressed_size( xrif_t handle /**< [in/out] Initialized h
 size_t xrif_compressed_size( xrif_t handle /**< [in] the xrif handle*/);
 
 /// Get the difference method of the configured handle.
-/** This simply returns the current value of difference method.
+/** Returns the effective method for the current sample type and frame count.
+  * A single 16-bit image configured with MEAN reports PIXELL.
   *
   * See \ref xrif_access_rules for invalid or busy IDs.
   * 
@@ -1214,6 +1281,13 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
  * frame (width * height * depth * element_size). Products and padding must fit both
  * uint64_t and size_t. Cached xrif_raw_size() and xrif_data_size() must agree with this geometry.
  *
+ * For multi-frame \ref XRIF_DIFFERENCE_MEAN, use R + F in place of R and frames + 1
+ * in place of frames in this table. The extra frame stores the mean with PIXELL differences.
+ * MEAN enlarges the BITPACK extent if necessary to fit all complete words in the 16 planes.
+ * Public dimensions, raw size and performance ratios always count just the original samples.
+ * A single frame uses PIXELL without extra storage. \ref xrif_difference_method and the
+ * header report PIXELL for that shape. Resizing preserves the configured MEAN method.
+ *
  * | Operation | Required raw capacity | Required reordered capacity |
  * | --- | --- | --- |
  * | Difference / undifference | R | Not used |
@@ -1225,10 +1299,12 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
  * selects another reorder method. These requirements include the existing padding; they
  * do not imply that every method/type combination is implemented or lossless.
  *
- * BITPACK forward reordering also requires one complete 16-bit word per group of up to
+ * BITPACK reordering and unreordering require one complete 16-bit word per group of up to
  * 16 pixels in each of 16 bit planes. Exclude the verbatim first frame for FIRST and
  * PREVIOUS0. For some small frames the padded extent above cannot separate the planes.
- * In that case reordering returns XRIF_ERROR_INVALID_SIZE before writing output.
+ * In that case either transform returns XRIF_ERROR_INVALID_SIZE before writing output.
+ * The plane stride depends on the padded image extent above. Extra buffer capacity is
+ * outside the bitpack layout and does not change the bytes supplied to the codec.
  *
  * With valid geometry and a supported type, a missing required buffer returns
  * XRIF_ERROR_NOT_SETUP; a non-null buffer with too few declared bytes returns
@@ -1249,6 +1325,13 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
  * transfers ownership of the image buffers. Compressed storage must also meet the codec's
  * requirements. When every method is NONE, reordered storage is unused: compression-on-raw
  * uses the raw buffer directly, while separate-buffer mode copies between raw and compressed.
+ *
+ * RICE skips both transforms. Full encode/decode with compression on raw uses the reordered
+ * buffer as scratch. With separate payload storage these operations read or write raw pixels
+ * directly and can run without a reordered buffer. If supplied, the reordered buffer can
+ * serve as parallel encode scratch. Direct \ref xrif_compress and \ref xrif_decompress always
+ * use the reordered buffer for uncompressed data. Only the raw pixel extent is meaningful.
+ * All supplied buffers must be disjoint. RICE needs no direction change.
  */
 
 /// Encode data using the xrif format
@@ -1256,34 +1339,85 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
   * See \ref xrif_transform_buffers for byte capacities and partial progress on errors.
   * If any of these returns an error, that error is returned.
   *
-  * For multi-frame INT16 and UINT16 data with PREVIOUS differencing, BYTEPACK or
-  * BYTEPACK_RENIBBLE and compression on raw, encoding packs differences directly
-  * into the reordered buffer. The raw input remains unchanged until compression.
+  * For multi-frame INT16 and UINT16 data with PREVIOUS differencing and compression
+  * on raw, BYTEPACK and BYTEPACK_RENIBBLE pack differences directly into the reordered
+  * buffer. On little-endian hosts BITPACK combines both multi-frame PREVIOUS and
+  * single- or multi-frame PIXELL with reordering for 16-bit integers, selecting AVX2 at runtime
+  * when available on supported x86-64 builds. NONE uses the same packing kernel with zero prediction.
+  * The raw input remains unchanged until compression.
   * Separate compressed storage retains the staged path and its differenced raw pixels.
   * Standalone \ref xrif_difference and \ref xrif_reorder still perform separate operations.
-  * \test Compare the combined and staged paths in \ref combined_previous_packing.
+  * \test Compare the combined and staged paths in \ref combined_previous_packing,
+  *       \ref combined_pixell_packing and \ref plain_bitpack.
   *
   * If all methods are NONE, compression-on-raw uses the raw buffer directly; separate-buffer
   * mode copies raw bytes to the compressed buffer. Neither shortcut requires reordered storage.
   * 
+  * RICE requires both transforms set to NONE and accounts for all work as compression.
   * When \ref xrif_calc_performance is enabled, success updates the saved encode times and rates.
   * Combined packing records the same start timestamp for difference and reorder.
   * Difference time and rate are zero. Reorder time and rate cover both transforms.
   * Errors and disabled updates preserve saved measurements. Stage timestamps can still change.
   * 
-  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
-  * \returns \ref XRIF_ERROR_NOTIMPL if any of difference method, reorder method, or compress method as set in the handle are not valid
-  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if a required raw, reordered, or compressed buffer has insufficient byte capacity
-  * \returns \ref XRIF_NOERROR on success
-  * 
+  * \returns \ref XRIF_NOERROR on success.
+  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID.
+  * \returns \ref XRIF_ERROR_BUSY if another operation holds conflicting access.
+  * \returns \ref XRIF_ERROR_NOT_SETUP for missing dimensions or required buffers.
+  * \returns \ref XRIF_ERROR_INVALID_SIZE for inconsistent geometry, overlapping bit planes or a codec size limit.
+  * \returns \ref XRIF_ERROR_INVALID_TYPE for an unsupported sample type.
+  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if a required buffer has too few bytes.
+  * \returns \ref XRIF_ERROR_NOTIMPL for an unavailable transform or codec.
+  * \returns \ref XRIF_ERROR_INVALIDCONFIG for an invalid codec configuration or compression direction.
+  * \returns \ref XRIF_ERROR_MALLOC if Rice chunk offsets cannot be allocated.
+  * \returns \ref XRIF_ERROR_FAILURE when the compressor fails to produce a payload.
+  * \returns \ref XRIF_ERROR_LIBERR if the zlib stream operation fails.
+  *
   * \see xrif_decode
   * 
   * \ingroup xrif_encode_decode
   */
 xrif_error_t xrif_encode( xrif_t handle /**< [in/out] the xrif handle */);
 
+/// Select a predictor and encode a signed or unsigned 16-bit image series.
+/** Compare PREVIOUS and PIXELL by counting varying residual bit planes on sampled pixels.
+ * BITPACK also considers MEAN for at least 16 frames if the supplied buffers have room
+ * for the reference (see \ref xrif_allocate). In that case sample eight times across
+ * the series and charge MEAN for one spatial frame. Selection estimates the reference
+ * from at most 100 frames. Encoding uses the configured \ref xrif_mean_size limit.
+ * Otherwise sample up to four frames after the first. MEAN must win strictly, and
+ * PREVIOUS wins ties with PIXELL. A single frame uses PIXELL. This heuristic does not
+ * guarantee the smallest payload. Reordering and compression remain configured.
+ * RICE returns \ref XRIF_ERROR_INVALIDCONFIG because it requires both transforms disabled.
+ *
+ * Each call selects anew. On success \ref xrif_difference_method reports the selected method
+ * for \ref xrif_decode, header writing and subsequent fixed \ref xrif_encode calls.
+ * Selection time is included in the first transform. On failure the previous method is restored.
+ * Buffer ownership, capacity requirements and partial progress follow \ref xrif_transform_buffers.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID.
+ * \returns \ref XRIF_ERROR_BUSY if another operation holds conflicting access.
+ * \returns \ref XRIF_ERROR_NOT_SETUP for missing dimensions or required buffers.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE for inconsistent geometry, overlapping bit planes or a codec size limit.
+ * \returns \ref XRIF_ERROR_INVALID_TYPE for samples other than INT16 or UINT16.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if a required buffer has too few bytes.
+ * \returns \ref XRIF_ERROR_NOTIMPL for an unavailable transform or codec.
+ * \returns \ref XRIF_ERROR_INVALIDCONFIG for an invalid codec configuration or compression direction.
+ * \returns \ref XRIF_ERROR_FAILURE when the compressor fails to produce a payload.
+ * \returns \ref XRIF_ERROR_LIBERR if the zlib stream operation fails.
+ *
+ * \test Verify selection and header round trips in \ref automatic_predictor.
+ *
+ * \ingroup xrif_encode_decode
+ */
+xrif_error_t xrif_encode_auto( xrif_t handle /**< [in/out] Configured handle containing the original pixels. */ );
+
 /// Decode data from the xrif format
-/** Calls \ref xrif_decompress, \ref xrif_unreorder, and \ref xrif_undifference.
+/** Applies decompression, unreordering and undifferencing.
+  * On little-endian hosts BITPACK reconstructs INT16 and UINT16 pixels directly while unpacking
+  * with NONE, PIXELL or multi-frame PREVIOUS, in either compressed storage mode.
+  * Standalone \ref xrif_unreorder and \ref xrif_undifference remain separate operations.
+  * \test Check reconstruction in \ref combined_previous_packing, \ref combined_pixell_packing and \ref plain_bitpack.
   * See \ref xrif_decoder_buffers for payload availability, source selection, and codec setup,
   * and \ref xrif_transform_buffers for transform capacities and partial progress on errors.
   * Raw output storage must be present and hold xrif_raw_size() bytes in either source mode.
@@ -1291,7 +1425,10 @@ xrif_error_t xrif_encode( xrif_t handle /**< [in/out] the xrif handle */);
   * and copies separate compressed storage to raw storage, without using a reordered buffer.
   * If any of these returns an error, that error is returned.
   * 
+  * RICE accounts for all work as decompression. See \ref xrif_transform_buffers for scratch storage.
   * When \ref xrif_calc_performance is enabled, success updates the saved decode times and rates.
+  * Combined reconstruction records the same timestamp for undifference start and finish.
+  * Undifference time and rate are zero. Unreorder time and rate cover both transforms.
   * Errors and disabled updates preserve saved measurements. Stage timestamps can still change.
   * 
   * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
@@ -1299,7 +1436,11 @@ xrif_error_t xrif_encode( xrif_t handle /**< [in/out] the xrif handle */);
   * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if a required raw, reordered, or compressed buffer has insufficient byte capacity
   * \returns \ref XRIF_NOERROR on success
   *
-  * \see xrif_encode 
+  * \returns \ref XRIF_ERROR_INVALIDCONFIG or \ref XRIF_ERROR_INVALID_TYPE for incompatible Rice settings.
+  * \returns \ref XRIF_ERROR_INVALID_SIZE for an invalid Rice directory or \ref XRIF_ERROR_LIBERR for a bad stream.
+  * \returns \ref XRIF_ERROR_MALLOC if Rice chunk offsets cannot be allocated.
+  *
+  * \see xrif_encode
   * 
   * \ingroup xrif_encode_decode
   */
@@ -1380,6 +1521,23 @@ xrif_error_t xrif_difference_previous0( xrif_t handle /**< [in/out] the xrif han
   * \ingroup xrif_diff_previous
   */
 xrif_error_t xrif_difference_previous( xrif_t handle /**< [in/out] the xrif handle */ );
+
+/// Perform mean differencing for signed or unsigned 16-bit integers.
+/** Requires \ref XRIF_DIFFERENCE_MEAN. Replace the original frames in place with
+ * modulo-65536 residuals and append the PIXELL-differenced mean. A single frame
+ * uses PIXELL directly. See \ref xrif_transform_buffers for working capacity.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_INVALID_HANDLE or \ref XRIF_ERROR_BUSY for an inaccessible handle.
+ * \returns \ref XRIF_ERROR_INVALIDCONFIG if MEAN is not configured.
+ * \returns \ref XRIF_ERROR_NOT_SETUP for missing geometry or raw storage.
+ * \returns \ref XRIF_ERROR_INVALID_TYPE for an unsupported multi-frame type.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE for inconsistent or overflowing geometry.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE for undersized raw storage.
+ * \test Verify sampled references and reconstruction in \ref mean_reference.
+ * \ingroup xrif_diff
+ */
+xrif_error_t xrif_difference_mean( xrif_t handle /**< [in/out] Configured handle with original pixels. */ );
 
 /// Difference the images using the first image as a reference.
 /** This function calls the type specific difference function for the type specified by
@@ -1515,6 +1673,15 @@ xrif_error_t xrif_undifference_previous0( xrif_t handle /**< [in/out] the xrif h
   * \ingroup xrif_diff_previous
   */
 xrif_error_t xrif_undifference_previous( xrif_t handle /**< [in/out] the xrif handle */ );
+
+/// Undo mean differencing for signed or unsigned 16-bit integers.
+/** Restore the appended reference before adding it to every residual in place.
+ * A single frame uses inverse PIXELL. The encoder's sample limit is unnecessary.
+ * \see xrif_difference_mean for buffer requirements.
+ * \returns \ref XRIF_NOERROR on success or the same errors as \ref xrif_difference_mean.
+ * \ingroup xrif_diff
+ */
+xrif_error_t xrif_undifference_mean( xrif_t handle /**< [in/out] Configured handle with differenced pixels. */ );
 
 /// Undifference the images using the first image as a reference.
 /** This function calls the type specific undifference function for the type specified by
@@ -1652,7 +1819,7 @@ xrif_error_t xrif_reorder_bytepack_renibble( xrif_t handle /**< [in/out] the xri
 
 /// Perform bitpack reordering
 /** \ingroup xrif_reorder_bitpack
-  * OpenMP workers process whole groups of up to 16 pixels across all bit planes.
+  * Each OpenMP worker owns whole groups of up to 16 pixels across all bit planes.
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
   * \returns \ref XRIF_NOERROR on success or a handle, type or buffer error on failure.
   * \returns \ref XRIF_ERROR_INVALID_SIZE if the bit planes would overlap.
@@ -1696,12 +1863,15 @@ xrif_error_t xrif_unreorder_bytepack( xrif_t handle /**< [in/out] the xrif handl
   */
 xrif_error_t xrif_unreorder_bytepack_renibble( xrif_t handle /**< [in/out] the xrif handle */);
 
-/// Perform bitpack unreordering
-/** \todo document
-  * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
-  *
-  * \ingroup xrif_reorder_bitpack
-  */
+/// Perform bitpack unreordering for signed and unsigned 16-bit integers.
+/** See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
+ *
+ * \returns \ref XRIF_NOERROR on success or a handle, type or buffer error on failure.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE if the bit planes would overlap.
+ * \test Verify inversion with \ref packed_parallel_references.
+ *
+ * \ingroup xrif_reorder_bitpack
+ */
 xrif_error_t xrif_unreorder_bitpack( xrif_t handle /**< [in/out] the xrif handle */);
 
 //==========================================================
@@ -1709,11 +1879,13 @@ xrif_error_t xrif_unreorder_bitpack( xrif_t handle /**< [in/out] the xrif handle
 //==========================================================
 
 /** \page xrif_optional_codecs Optional external codecs
-  * LZ4, LZ4HC, and FastLZ are bundled and always available. zlib and Zstandard are
+  * LZ4, LZ4HC, FastLZ and RICE are bundled and always available. zlib and Zstandard are
   * independently optional. The installed xrif_config.h defines XRIF_HAVE_ZLIB and
   * XRIF_HAVE_ZSTD as 0 or 1 for the library build. Use its matching header/library pair.
   * CMake's XRIF_ENABLE_ZLIB and XRIF_ENABLE_ZSTD settings accept AUTO (enable when found),
   * ON (require headers and library), or OFF. AUTO is the default.
+  * \ref XRIF_COMPRESS_HYBRID requires both libraries and 16-bit integer BITPACK.
+  * Its bound is zero for incompatible layouts or unavailable libraries.
   *
   * Disabled backends retain their method identifiers and exported functions.
   * Native pointer types are opaque and no external headers are needed. For valid,
@@ -1756,6 +1928,9 @@ xrif_error_t xrif_compress( xrif_t handle /**< [in/out] the xrif handle */);
   * Header parsing only loads metadata; sufficient capacity does not detect a short file/socket
   * read. Decoders cannot discover the actual allocation size or the number of bytes received.
   *
+  * RICE requires the full scratch capacity but writes only raw pixels to the reordered buffer.
+  * A malformed chunk directory returns XRIF_ERROR_INVALID_SIZE, a malformed stream returns
+  * XRIF_ERROR_LIBERR and offset allocation failure returns XRIF_ERROR_MALLOC.
   * The destination must hold \ref xrif_min_reordered_size bytes, including method padding,
   * even when xrif_raw_size() is smaller. Decoding uses the expected extent, not the entire declared
   * destination capacity. Source and reordered destination regions must not overlap.
@@ -1772,7 +1947,7 @@ xrif_error_t xrif_compress( xrif_t handle /**< [in/out] the xrif handle */);
   * All codecs require output to match the expected extent. A backend parse failure returns
   * XRIF_ERROR_LIBERR; a decoded size mismatch returns XRIF_ERROR_INVALID_SIZE.
   *
-  * For zlib and Zstandard, call \ref xrif_set_compress_direction with XRIF_DIRECTION_DECOMPRESS
+  * For zlib, Zstandard and HYBRID, call \ref xrif_set_compress_direction with XRIF_DIRECTION_DECOMPRESS
   * after configuring the method or loading a header. A missing context or wrong direction
   * returns XRIF_ERROR_INVALIDCONFIG. Context and signed-range checks may precede capacity
   * checks. The all-NONE shortcut checks the exact payload length before separate source capacity.
@@ -2193,6 +2368,36 @@ xrif_error_t xrif_setup_zlib(xrif_t handle );
   */
 xrif_error_t xrif_shutdown_zlib(xrif_t handle );
 
+/// Enable or disable adaptive block compression for zlib.
+/** Disabled by default. At nonzero levels with Z_RLE, reordered inputs of at least 256 KiB
+ * are sampled in blocks to choose between stored and run-length encoded DEFLATE data.
+ * Parallel compression follows \ref xrif_set_omp_parallel. Other settings and smaller
+ * inputs use ordinary zlib. The preference persists across direction changes and header
+ * reads, is cleared by \ref xrif_reset and is never serialized. No reallocation is required.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID.
+ * \returns \ref XRIF_ERROR_BUSY on conflicting access.
+ * \returns \ref XRIF_ERROR_NOTIMPL when zlib is disabled, without changing the handle.
+ *
+ * \test Verify interoperability in \ref adaptive_zlib_stream.
+ *
+ * \ingroup compress_zlib
+ */
+xrif_error_t xrif_set_zlib_adaptive( xrif_t     handle /**< [in/out] Initialized handle. */,
+                                     xrif_int_t enabled /**< [in] Positive to enable, otherwise disable. */ );
+
+/// Get the adaptive zlib encoding preference.
+/** This reports the configured preference even if the next encode uses ordinary zlib.
+ *
+ * \returns 1 when enabled or 0 when disabled.
+ * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID.
+ * \returns \ref XRIF_ERROR_BUSY on conflicting access.
+ *
+ * \ingroup compress_zlib
+ */
+int xrif_zlib_adaptive( xrif_t handle /**< [in] Initialized handle. */ );
+
 /// Set the zlib compression level for subsequent encodes.
 /** Valid levels are 0 (stored), 1 (fastest) through 9 (highest compression); the default
   * is XRIF_ZLIB_LEVEL_DEFAULT. An active compressor is replaced with a fresh context,
@@ -2275,12 +2480,27 @@ xrif_int_t xrif_zlib_strategy( xrif_t handle /**< [in] the xrif handle*/);
   */
 size_t xrif_min_compressed_size_zlib(xrif_t handle /**< [in] the xrif handle */);
 
-/// Compress using zlib deflate
-/** \todo document
-  *
-  * \ingroup compress_zlib
-  */ 
-xrif_error_t xrif_compress_zlib( xrif_t handle /**< [in/out] the xrif handle */);
+/// Compress reordered data with zlib.
+/** Requires a live compression stream and disjoint source and destination buffers.
+ * Read \ref xrif_min_reordered_size bytes and write at most \ref xrif_min_compressed_size_zlib
+ * bytes to the configured output. Success sets \ref xrif_compressed_size. Adaptive encoding
+ * produces one ordinary zlib stream and retries with the standard encoder if its workspace
+ * or the output bound is insufficient. Validation errors preserve the old size. A stream
+ * error sets the size to zero and may leave partial output. Buffer ownership is unchanged.
+ *
+ * \returns \ref XRIF_NOERROR on success.
+ * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID.
+ * \returns \ref XRIF_ERROR_BUSY on conflicting access.
+ * \returns \ref XRIF_ERROR_NOTIMPL when zlib is unavailable.
+ * \returns \ref XRIF_ERROR_INVALIDCONFIG for a missing or incorrectly directed stream.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE for an invalid extent or bound.
+ * \returns \ref XRIF_ERROR_NOT_SETUP for missing buffers.
+ * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE for insufficient input or output capacity.
+ * \returns \ref XRIF_ERROR_LIBERR if the zlib operation fails.
+ *
+ * \ingroup compress_zlib
+ */
+xrif_error_t xrif_compress_zlib( xrif_t handle /**< [in/out] Configured handle. */ );
 
 /// Decompress using zlib inflate
 /** See \ref xrif_decoder_buffers for source selection, capacities, and partial output on errors.
@@ -2420,6 +2640,7 @@ double xrif_decompress_rate( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached unreordering time in seconds.
 /** \returns The last value saved by \ref xrif_decode, or zero before measurement or for an invalid or busy ID.
+ *  Includes pixel reconstruction for combined BITPACK decoding with PREVIOUS or PIXELL.
  *  \see xrif_calc_unreorder_time
  *  \ingroup xrif_performance
  */
@@ -2427,6 +2648,7 @@ double xrif_unreorder_time( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached unreordering rate in bytes per second.
 /** \returns The last value saved by \ref xrif_decode, or zero before measurement or for an invalid or busy ID.
+ *  Includes pixel reconstruction for combined BITPACK decoding with PREVIOUS or PIXELL.
  *  \see xrif_calc_unreorder_rate
  *  \ingroup xrif_performance
  */
@@ -2434,6 +2656,7 @@ double xrif_unreorder_rate( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached undifferencing time in seconds.
 /** \returns The last value saved by \ref xrif_decode, or zero before measurement or for an invalid or busy ID.
+ *  Combined BITPACK decoding with NONE, PREVIOUS or PIXELL records zero.
  *  \see xrif_calc_undifference_time
  *  \ingroup xrif_performance
  */
@@ -2441,6 +2664,7 @@ double xrif_undifference_time( xrif_t handle /**< [in] Handle ID. */ );
 
 /// Get the cached undifferencing rate in bytes per second.
 /** \returns The last value saved by \ref xrif_decode, or zero before measurement or for an invalid or busy ID.
+ *  Combined BITPACK decoding with NONE, PREVIOUS or PIXELL records zero.
  *  \see xrif_calc_undifference_rate
  *  \ingroup xrif_performance
  */
@@ -2658,8 +2882,7 @@ const char * xrif_reorder_method_string( int reorder_method /**< [in] the reorde
 /// Get a string describing the compression method
 /** Returns a pointer to a string describing the compression method.
   *
-  * \returns a pointer to the string if `compress_method` is valid
-  * \returns NULL if `compress_method` is not valid
+  * \returns a static string for NONE, LZ4 or RICE, or "unknown" for other method identifiers.
   * 
   * \ingroup xrif_utils
   */  

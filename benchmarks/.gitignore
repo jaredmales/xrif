@@ -1,0 +1,12 @@
+# Local benchmark inputs, measurements and legacy build products.
+/data/
+/results/
+/plots/*.pdf
+/*.o
+/cblosc_pwfs_cube
+/xrif_benchmark_lz4
+/xrif_benchmark_rcomp
+/xrif_benchmark_zlib
+/xrif_benchmark_zstd
+/xrif_benchmark_zstd_mt
+__pycache__/

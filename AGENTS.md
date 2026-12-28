@@ -110,7 +110,7 @@ xrif_error_t xrif_reorder_bitpack_sint16( xrif_context handle )
 - Use Check for C tests. Put a `///` brief matching the case identifier immediately above each `START_TEST`, followed by a details block describing the behavior and `\ingroup xrif_test_<suite>`. Register the suite under `xrif_tests` in `tests/groups.dox`. Keep case names distinct across suites. Preserve existing anchors when moving documentation.
 - Let Doxygen discover real calls in the test body and verify the production API's **Referenced by** list. Avoid `\test` and prose-only links as substitutes. When a fixture, macro, included test loop or fault injection hides the call, add references to the API actually tested inside the case under `#ifdef __DOXY_ONLY__`. Keep non-compiling calls out of normal builds. Hide harness machinery with `\cond` and `\endcond` where needed.
 - Keep assertions local to the test when practical. Use setup and comparison helpers for shared work. Regenerate documentation and check the suite group, representative reverse links, and reference warnings.
-- Choose and document a C++ test framework when adding C++ tests; do not assume the current C tests use one.
+- The C++17 wrapper uses standalone CTest executables with standard-library checks active in Release and Debug. Use a suite group and a matching brief for each named case, and test both shared and static consumption.
 
 ## 12. Documentation and editing discipline
 

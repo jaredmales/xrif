@@ -113,3 +113,7 @@
 /** \defgroup xrif_test_files Test sources
  * \ingroup xrif_tests
  */
+
+/** \defgroup xrif_test_cpp C++17 interface
+ * \ingroup xrif_tests
+ */

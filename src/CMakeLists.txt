@@ -112,3 +112,14 @@ configure_package_config_file(${PROJECT_SOURCE_DIR}/cmake/xrifConfig.cmake.in
 install(EXPORT xrifTargets NAMESPACE xrif:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/xrif)
 install(FILES ${PROJECT_BINARY_DIR}/xrifConfig.cmake ${PROJECT_SOURCE_DIR}/cmake/FindZSTD.cmake ${PROJECT_SOURCE_DIR}/cmake/FindXZ.cmake
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/xrif)
+
+# A header-only owner adds no C++ compiler or runtime requirement to the C targets.
+foreach(linkage shared static)
+    set(wrapper xrif-cpp-${linkage})
+    add_library(${wrapper} INTERFACE)
+    target_compile_features(${wrapper} INTERFACE cxx_std_17)
+    target_link_libraries(${wrapper} INTERFACE xrif-${linkage})
+    add_library(xrif::${wrapper} ALIAS ${wrapper})
+    install(TARGETS ${wrapper} EXPORT xrifTargets)
+endforeach()
+install(FILES xrif.hpp DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/xrif)

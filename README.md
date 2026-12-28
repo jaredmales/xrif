@@ -8,7 +8,7 @@ Code documentation is here: https://jaredmales.github.io/xrif-docs/modules.html
 
 ## Dependencies
 
-Build the C11 library with CMake 3.12 or later and a C compiler. LZ4, LZ4HC, and FastLZ are vendored. [Chunked Rice](doc/header-format.md#chunked-rice-payload) is built in for INT16 and UINT16 with both transforms set to NONE. zlib and Zstandard are optional external codecs; their development headers and libraries enable support when available. OpenMP is also detected optionally. Check and Subunit are needed only for tests.
+Build the C11 library with CMake 3.12 or later and a C compiler. LZ4, LZ4HC, and FastLZ are vendored. [Chunked Rice](doc/header-format.md#chunked-rice-payload) is built in for INT16 and UINT16 with both transforms set to NONE. zlib, Zstandard and XZ (liblzma) are optional external codecs enabled when their development packages are available. OpenMP is also detected optionally. Check and Subunit are needed only for tests.
 
 On Ubuntu, optional development dependencies can be installed with:
 
@@ -58,6 +58,33 @@ target_link_libraries(my_program PRIVATE xrif::xrif-shared)
 ```
 
 These target names also work after `add_subdirectory` of this repository. Use `#include <xrif.h>` with their include paths. Standalone source compilation must include the configured build's `include/xrif` directory as well as `src`; optional headers must match that build's configuration.
+
+## C++17 interface
+
+Include `<xrif.hpp>` and link `xrif::xrif-cpp-shared` or `xrif::xrif-cpp-static`. The header-only class `xrif` owns one handle. It is movable and noncopyable. Check `status()` for construction failure. Other operations return their C results directly. Remove the `xrif_` prefix and omit the handle argument, including for header writers.
+
+```cpp
+#include <xrif.hpp>
+#include <cstring>
+
+// The caller supplies 32 samples. The encoded bytes remain in the owner's raw buffer.
+xrif_error_t encode_cube(xrif &image, const uint16_t (&pixels)[32])
+{
+    xrif_error_t result = image.status();
+    if (!result)
+        result = image.set_size(4, 4, 1, 2, XRIF_TYPECODE_UINT16);
+    if (!result)
+        result = image.allocate();
+    if (result)
+        return result;
+    std::memcpy(image.raw_buffer(), pixels, sizeof(pixels));
+    return image.encode();
+}
+```
+
+Use a new `xrif image;` for this example. On success, read `image.compressed_size()` bytes from `image.raw_buffer()`. The destructor releases owned buffers. Caller-supplied storage must outlive its attachment. Finish concurrent operations before moving, closing or destroying the object. Explicit `close()` reports cleanup errors. A failed or moved-from instance returns the C API's invalid-handle results on subsequent operations.
+
+C++ tests run when testing is enabled and a C++ compiler is available. Disable them with `-DXRIF_BUILD_CPP_TESTS=OFF`. The C library requires only a C compiler and keeps its C linkage.
 
 ## Temporal mean prediction
 
@@ -178,7 +205,8 @@ configure/run and rerun this workflow using `_build`.
 
 The `coverage` target creates a fresh `_build/coverage-build` with GCC coverage
 instrumentation, `-O0`, debug information, and atomic counter updates for OpenMP.
-It retains the parent build's enabled zlib/Zstandard backends and OpenMP setting.
+It retains the parent build's enabled zlib, Zstandard and XZ backends and OpenMP setting.
+When the C++ tests are enabled and G++ is available, the report also includes the C++17 wrapper.
 The ordinary build remains optimized and uninstrumented. All registered CTest
 suites must pass before a new report is published. Coverage builds require Check
 and Subunit even if the parent build uses `BUILD_TESTING=OFF`.

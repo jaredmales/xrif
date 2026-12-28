@@ -27,3 +27,9 @@ Use method 400 with one UINT64 frame per record, optional leading counter and an
 A first implementation left negative jitter close to a billion and interleaved the fields. On 100,000 synthetic 1 kHz records it expanded the five-word BYTEPACK/LZ4 result from 755,831 bytes with PREVIOUS to 1,192,415. Centering the residuals and grouping columns reduced that to 415,947 bytes (10.4% of raw). A standalone clock used 206,391 bytes versus 318,811 for PREVIOUS. Inputs used a counter from zero, epoch 1700000000, clocks separated by 30 µs, and 0–2047 ns jitter per clock from the top 11 bits of a 32-bit LCG seeded at 1 (1664525, 1013904223). These are synthetic measurements.
 
 Release and ASan/UBSan tests passed for clock reversals, counter wrap, carries, malformed records, output preservation, header restoration and compression of uniform sequences. C11/C++17 static and shared probes passed with BITPACK and LZ4. Verified both accessors in Doxygen.
+
+## Camera plots
+
+Use the non-interactive Matplotlib backend and keep Python sweep execution independent of plotting dependencies. Read archived or verified sweep CSVs, pair workers and check camera fingerprints and payloads, distinguish the combined BITPACK Rice controls from the original fixed-predictor controls and compute the median of paired ratios for interleaved MEAN trials. Keep the stock star, filled/open diamonds, logarithmic relative-time axes, and raw throughput table for JPEG XL. The renderer writes PDF and PNG into a new ignored results directory before publishing it. Historical engineering links target the previous revision. Remove generated figures and retired Gnuplot templates from the current tree only. Keep the measurement CSV files and Git history.
+
+Matplotlib 3.10.7 rendered all 15 archived figures in both formats. Inspected timing, Rice, JPEG XL, interleaved MEAN and fixed-predictor outputs. The three benchmark tests passed.

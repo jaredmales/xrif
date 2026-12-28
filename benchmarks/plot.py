@@ -6,7 +6,6 @@ from collections import defaultdict
 import csv
 from pathlib import Path
 import shutil
-import subprocess
 import tempfile
 
 import sweep
@@ -86,43 +85,6 @@ def convert(run, build, target):
     return suite
 
 
-def render(target, suite):
-    if suite == "rice":
-        return
-    scripts = []
-    includes = ["camera_data"]
-    if suite in ("auto", "bitpack", "cameras", "archive"):
-        scripts.extend(["bitpack_auto", "bitpack_auto_rice"])
-        includes.extend(["bitpack_auto_data", "rice_data"])
-    if suite in ("jxl", "archive"):
-        scripts.append("jxl")
-    if suite in ("mean", "mean-optimization"):
-        includes.extend(["bitpack_auto", "bitpack_auto_data"])
-    if suite in ("mean", "mean-optimization", "archive"):
-        scripts.append("mean")
-    if suite == "mean-optimization":
-        scripts.append("mean_optimization")
-    if suite == "archive":
-        includes.append("mean_optimization")
-        scripts.append("mean_interleaved")
-    fixed = []
-    if suite in ("cameras", "archive"):
-        includes.append("rice_comparison")
-        fixed = [name + "_rice" for name in CAMERAS] + ["zlib_adaptive"]
-        scripts += fixed
-    if suite == "archive":
-        scripts.append("pwfs2_bitplanes_pixell")
-    for stem in includes + scripts:
-        shutil.copy(TEMPLATES / (stem + ".gp"), target)
-    for stem in scripts:
-        subprocess.run(["gnuplot", stem + ".gp"], cwd=target, check=True)
-        if stem in fixed:
-            subprocess.run(["gnuplot", "-e", "pixell=1", stem + ".gp"], cwd=target, check=True)
-    for pdf in target.glob("*.pdf"):
-        subprocess.run(["pdftoppm", "-singlefile", "-scale-to", "2400", "-png", pdf.name, pdf.stem],
-                       cwd=target, check=True)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", type=Path, help="sweep directory, default to checked-in CSVs")
@@ -142,9 +104,10 @@ def main():
                 suite = "archive"
                 for path in TEMPLATES.glob("*.csv"):
                     shutil.copy(path, target)
+            from figures import render
             render(target, suite)
             target.rename(args.out)
-    except (OSError, ValueError, TypeError, csv.Error, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, TypeError, csv.Error, ImportError, KeyError, ZeroDivisionError) as error:
         parser.error(str(error))
 
 

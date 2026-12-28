@@ -2,7 +2,7 @@
 
 ## Question
 
-Where does zlib gain space over Zstd and LZ4 on PWFS2, and how much more could selecting a codec per plane save? Compare the four encoders used in the [PIXELL camera plots](2026-12-25-pixell-camera-plots.md). The [figure](../../../benchmarks/plots/pwfs2_bitplanes_pixell.png) and [byte counts](../../../benchmarks/plots/pwfs2_bitplanes_pixell.csv) describe a size experiment. The XRIF format and benchmark runner are unchanged.
+Where does zlib gain space over Zstd and LZ4 on PWFS2, and how much more could selecting a codec per plane save? Compare the four encoders used in the [PIXELL camera plots](2026-12-25-pixell-camera-plots.md). The [figure](https://github.com/jaredmales/xrif/blob/b376733/benchmarks/plots/pwfs2_bitplanes_pixell.png) and [byte counts](../../../benchmarks/plots/pwfs2_bitplanes_pixell.csv) describe a size experiment. The XRIF format and benchmark runner are unchanged.
 
 ## Method
 

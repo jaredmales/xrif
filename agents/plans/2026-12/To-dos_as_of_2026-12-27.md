@@ -5,8 +5,8 @@ To-dos as of 2026-12-27:
    - any additional things needed to configure exactly as is
 [x] add 32 and 64 bit support
 [x] add support for timespec (i.e. a vector of timespecs as tv_sec and tv_nsec)
-[] update benchmark plotting to use matplotlip
-[] stop committing plots under benchmarks and purge old ones for space 
+[x] update benchmark plotting to use Matplotlib
+[x] stop committing plots under benchmarks and purge old ones for space
 [] implement paeth predictor as option (an alternative to PIXELL)
 [] test the 2x2 and 9x9 fixed predictors of: https://doi.org/10.1088/1538-3873/ae54ca / https://github.com/xavifeme00/Astronomy-Compressor?utm_source=chatgpt.com.  I think these are also mainly alternatives to PIXELL
 [] add the https://doi.org/10.1088/1538-3873/ae54ca codec as a benchmark

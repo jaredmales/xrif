@@ -15,7 +15,7 @@ Run [the same full cubes](2026-12-27-bitpack-comparison.md) with the benchmark i
 | Science | Adaptive zlib | −5.55% | −7.64% | 0.962× | 0.297× |
 | Science | Hybrid | −5.55% | −7.65% | 0.786× | 0.315× |
 
-Stock Rice is always single-worker. The older AUTO selected PREVIOUS on PWFS1 and PIXELL on PWFS2 and science. The [encode](../../../benchmarks/plots/bitpack_auto_rice_encode.png), [decode](../../../benchmarks/plots/bitpack_auto_rice_decode.png) and [elapsed time](../../../benchmarks/plots/bitpack_auto.png) figures preserve this baseline. A new `--suite bitpack` sweep also includes the extra codecs but runs the current three-way AUTO.
+Stock Rice is always single-worker. The older AUTO selected PREVIOUS on PWFS1 and PIXELL on PWFS2 and science. The [encode](https://github.com/jaredmales/xrif/blob/b376733/benchmarks/plots/bitpack_auto_rice_encode.png), [decode](https://github.com/jaredmales/xrif/blob/b376733/benchmarks/plots/bitpack_auto_rice_decode.png) and [elapsed time](https://github.com/jaredmales/xrif/blob/b376733/benchmarks/plots/bitpack_auto.png) figures preserve this baseline. A new `--suite bitpack` sweep also includes the extra codecs but runs the current three-way AUTO.
 
 ## Short stacks
 

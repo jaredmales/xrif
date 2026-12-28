@@ -100,7 +100,7 @@ The script checks settings, input identity, effective worker counts, iteration n
 | `comparison.csv` | With `--against`, candidate median time divided by baseline median time and percentage change in bytes relative to baseline. |
 | `run.json` | Matrix, commands, timestamps, platform, CPU, affinity, power, OpenMP environment, capabilities and binary hashes. Includes Linux shared library paths and hashes when available through `ldd`, plus compiler and CMake metadata when available beside the binary. Configure with `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` for exact compilation commands on supported generators. |
 
-[Render figures](plot.py) with Gnuplot, Poppler's `pdftoppm` and the Lato and DejaVu Sans fonts. Without `--run`, the script uses the checked-in CSVs. With `--run`, it accepts the complete little-endian camera presets at one warm-up and six repeats, checks the raw samples and recomputes medians. Use `--build baseline` for the other build of a pair. The rice suite produces only `rice.csv`. The mean suite generates `mean.csv` and a timing and size comparison. The mean-optimization suite adds `mean_optimization.csv` and a relative timing figure. The jxl suite produces a separate comparison CSV and figure with its own Rice timings. The auto suite adds three figures. The bitpack suite expands those figures with sampled MEAN and JPEG XL and keeps its Rice controls in the same CSV. The cameras suite also generates the six fixed-predictor and two adaptive zlib figures. The separate plane experiment is available only from the checked-in data. Review axis limits if Gnuplot flags a point outside a figure.
+[Render figures](plot.py) with Matplotlib and the non-interactive Agg backend. The renderer writes PNG and PDF files to a new directory. Only the source CSVs and plotting code are tracked. Without `--run`, the script uses the checked-in CSVs. With `--run`, it accepts the complete little-endian camera presets at one warm-up and six repeats, checks the raw samples and recomputes medians. Use `--build baseline` for the other build of a pair. The rice suite produces only `rice.csv`. The mean suite generates `mean.csv` and a timing and size comparison. The mean-optimization suite adds `mean_optimization.csv` and a relative timing figure. The jxl suite produces a separate comparison CSV and figure with its own Rice timings. The auto suite adds three figures. The bitpack suite expands those figures with sampled MEAN and JPEG XL and keeps its Rice controls in the same CSV. The cameras suite also generates the six fixed-predictor and two adaptive zlib figures. The separate plane experiment is available only from the checked-in data.
 
 ## Camera inputs
 
@@ -147,7 +147,7 @@ Each sampled index is the center of an equal time interval over the selected ran
 
 See the [sampling experiment](../agents/plans/2026-12/2026-12-27-sampled-mean.md), [individual timings](../experiments/mean/sampled.csv) and [native implementation and crossover results](../agents/plans/2026-12/2026-12-27-native-mean.md).
 
-The runner exposes four implementations of the full mean predictor. The comparison uses BITPACK for all four. The [implementation comparison](plots/mean_interleaved.png) shows elapsed time relative to the original staged implementation at matching worker counts. The [measurements](plots/mean_interleaved.csv) include 12 interleaved rounds per case on the frame ranges shown.
+The runner exposes four implementations of the full mean predictor. The comparison uses BITPACK for all four. The implementation comparison (`mean_interleaved.png`) shows elapsed time relative to the original staged implementation at matching worker counts. The [measurements](plots/mean_interleaved.csv) include 12 interleaved rounds per case on the frame ranges shown.
 
 | `--difference` | Mean calculation | Residual processing |
 |---|---|---|
@@ -160,7 +160,7 @@ The last three implementations share the fused decoder. It unpacks the final ref
 
 The fast paths require little-endian frames with a multiple of eight samples across all depth planes so each frame starts on a byte boundary in every bit plane. On other inputs native MEAN separates differencing from reordering. The three experimental controls require an extra handle for the reference. Explicit `mean-fused` and `mean-tiled` requests fail on those inputs. Use `--suite mean-optimization` in place of `--suite mean` below to generate both comparisons on full cubes with six consecutive measurements per case. The separate interleaved figure is available from the archive. See the [optimization notes](../agents/plans/2026-12/2026-12-27-mean-bitpack-optimization.md) for the timing boundaries and choice of default.
 
-The [original full-cube figure](plots/mean.png) and [individual runs](plots/mean.csv) predate these optimizations. Their `mean` rows correspond to today’s `mean-staged`. The [experiment notes](../agents/plans/2026-12/2026-12-27-mean-prediction.md) cover residual entropy, the cost of computing and storing the mean, and the crossover on short sequences.
+The original full-cube figure (`mean.png`) and [individual runs](plots/mean.csv) predate these optimizations. Their `mean` rows correspond to today’s `mean-staged`. The [experiment notes](../agents/plans/2026-12/2026-12-27-mean-prediction.md) cover residual entropy, the cost of computing and storing the mean, and the crossover on short sequences.
 
 ```sh
 runner=build-bench/benchmarks/xrif_benchmark
@@ -228,7 +228,7 @@ Workers process different planes. Each owns a serial libjxl encoder and decoder.
 
 ### JPEG XL camera comparison
 
-The [figure](plots/jxl.png) and [measurements](plots/jxl.csv) include JPEG XL e1, XRIF Rice and XRIF LZ4 with automatic BITPACK at one and four workers. The star is single-worker stock Rice. The horizontal axes show median **elapsed time divided by the matching stock Rice median** for that camera and operation. Smaller payloads appear lower. The table gives throughput in raw MiB/s. See the [measurement notes](../agents/plans/2026-12/2026-12-27-jpeg-xl-benchmarks.md) for the comparison and limitations.
+The figure (`jxl.png`) and [measurements](plots/jxl.csv) include JPEG XL e1, XRIF Rice and XRIF LZ4 with automatic BITPACK at one and four workers. The star is single-worker stock Rice. The horizontal axes show median **elapsed time divided by the matching stock Rice median** for that camera and operation. Smaller payloads appear lower. The table gives throughput in raw MiB/s. See the [measurement notes](../agents/plans/2026-12/2026-12-27-jpeg-xl-benchmarks.md) for the comparison and limitations.
 
 With CFITSIO, stock Rice, OpenMP and the three local FITS cubes available, run the following commands. Choose CPU IDs appropriate for your host. Omit the Linux affinity and mains checks on hosts without those facilities.
 
@@ -262,7 +262,7 @@ Both comparisons use one worker and fixed settings. Omit `--codec`, `--differenc
 
 ### Automatic prediction with BITPACK
 
-The [BITPACK timing comparison](plots/bitpack_auto.png) shows median encode and decode times and payload size on each full camera cube with one and four workers. The first five rows use `xrif_encode_auto()` with LZ4, LZ4HC (level 9), Zstd, adaptive zlib and hybrid. The camera header shows the selected predictor for these rows. Each camera has separate linear scales for encode and decode.
+The BITPACK timing comparison (`bitpack_auto.png`) shows median encode and decode times and payload size on each full camera cube with one and four workers. The first five rows use `xrif_encode_auto()` with LZ4, LZ4HC (level 9), Zstd, adaptive zlib and hybrid. Each row identifies the selected predictor. Each camera has separate linear scales for encode and decode.
 
 The four **MEAN 100** rows use [sampled mean prediction](#mean-image) with LZ4, Zstd, adaptive zlib (zlib-A) and hybrid. Computing the reference and encoding it with PIXELL count toward encode time. The payload includes the reference. **JPEG XL e1** compresses each original image independently at lossless effort 1 without XRIF prediction or packing.
 
@@ -274,38 +274,24 @@ OMP_WAIT_POLICY=PASSIVE python3 benchmarks/sweep.py --runner build-bench/benchma
 python3 benchmarks/plot.py --run benchmarks/results/bitpack --out benchmarks/results/bitpack-plots
 ```
 
-To regenerate the figure from the CSV, run the [plot script](plots/bitpack_auto.gp) from `benchmarks/plots`.
-
-```sh
-gnuplot bitpack_auto.gp
-pdftoppm -singlefile -scale-to 2400 -png bitpack_auto.pdf bitpack_auto
-```
-
-The [encode](plots/bitpack_auto_rice_encode.png) and [decode](plots/bitpack_auto_rice_decode.png) plots compare these same cases with stock and XRIF Rice on each cube. The horizontal axis and worker columns show **relative time**, the case median divided by the single-worker stock Rice median for that operation. A value of 0.25× means the codec took one quarter of the stock Rice time. Faster results appear farther left and smaller payloads appear lower. The last column reports the percentage change in bytes from the Rice payload.
+The encode (`bitpack_auto_rice_encode.png`) and decode (`bitpack_auto_rice_decode.png`) plots compare these same cases with stock and XRIF Rice on each cube. The horizontal axis and worker columns show **relative time**, the case median divided by the single-worker stock Rice median for that operation. A value of 0.25× means the codec took one quarter of the stock Rice time. Faster results appear farther left and smaller payloads appear lower. The last column reports the percentage change in bytes from the Rice payload.
 
 The star marks stock Rice at 1×. The filled and open diamonds show XRIF Rice with one and four workers. Both sizes include the length directory and all independently coded chunks. Teal downward triangles mark LZ4HC and gray downward triangles mark JPEG XL. The LZ4HC encoder runs serially at both worker counts. XRIF can parallelize the transforms.
 
-The [Rice comparison script](plots/bitpack_auto_rice.gp) and the timing figure share the [same data loader](plots/bitpack_auto_data.gp). The combined figures use the stock and XRIF Rice rows in the combined CSV. The fixed-predictor figures retain their [original Rice controls](plots/rice.csv). A fresh `auto` or `cameras` sweep still produces the five-codec comparison with its own separate Rice CSV. To regenerate both comparisons in `benchmarks/plots`, run
-
-```sh
-gnuplot bitpack_auto_rice.gp
-for plot in bitpack_auto_rice_encode bitpack_auto_rice_decode; do
-    pdftoppm -singlefile -scale-to 2400 -png "$plot.pdf" "$plot"
-done
-```
+The combined figures use the stock and XRIF Rice rows in the combined CSV. The fixed-predictor figures retain their [original Rice controls](plots/rice.csv). A fresh `auto` or `cameras` sweep produces the five-codec comparison with its own separate Rice CSV.
 
 ### Fixed predictors with Rice as the reference
 
 The PREVIOUS and PIXELL figures use the same full INT16 cubes and the same stock Rice reference. PREVIOUS predicts later frames from the preceding frame. PIXELL predicts within each image, from the left or from above at a row start.
 
-Each Rice comparison shows **31 cases**. LZ4, Zstd, ordinary zlib and adaptive zlib each have a one-worker control without transforms, plus bytepack, renibble and bitpack at one and four workers with the indicated predictor. Stock Rice uses one worker. XRIF Rice uses one and four workers. The header compares four-worker Bitpack with adaptive and ordinary zlib.
+Each Rice comparison shows **31 cases**. LZ4, Zstd, ordinary zlib and adaptive zlib each have a one-worker control without transforms, plus bytepack, renibble and bitpack at one and four workers with the indicated predictor. Stock Rice uses one worker. XRIF Rice uses one and four workers.
 
-| Full cube | PREVIOUS | PIXELL | Gnuplot entry point |
-|---|---|---|---|
-| PWFS1 | [PNG](plots/pwfs1_rice.png) · [CSV](plots/pwfs1_rice.csv) | [PNG](plots/pwfs1_rice_pixell.png) · [CSV](plots/pwfs1_rice_pixell.csv) | [pwfs1_rice.gp](plots/pwfs1_rice.gp) |
-| PWFS2 | [PNG](plots/pwfs2_rice.png) · [CSV](plots/pwfs2_rice.csv) | [PNG](plots/pwfs2_rice_pixell.png) · [CSV](plots/pwfs2_rice_pixell.csv) | [pwfs2_rice.gp](plots/pwfs2_rice.gp) |
-| Science | [PNG](plots/science_rice.png) · [CSV](plots/science_rice.csv) | [PNG](plots/science_rice_pixell.png) · [CSV](plots/science_rice_pixell.csv) | [science_rice.gp](plots/science_rice.gp) |
-| Adaptive zlib summary | [PNG](plots/zlib_adaptive.png) | [PNG](plots/zlib_adaptive_pixell.png) | [zlib_adaptive.gp](plots/zlib_adaptive.gp) |
+| Full cube | PREVIOUS | PIXELL |
+|---|---|---|
+| PWFS1 | [CSV](plots/pwfs1_rice.csv) | [CSV](plots/pwfs1_rice_pixell.csv) |
+| PWFS2 | [CSV](plots/pwfs2_rice.csv) | [CSV](plots/pwfs2_rice_pixell.csv) |
+| Science | [CSV](plots/science_rice.csv) | [CSV](plots/science_rice_pixell.csv) |
+| Adaptive zlib summary | `zlib_adaptive.png` | `zlib_adaptive_pixell.png` |
 
 The adaptive zlib summaries compare adaptive and ordinary zlib at matching worker counts. The speedup is ordinary encode time divided by adaptive encode time, so values above 1× are faster. The table gives four-worker times and the percentage change in payload bytes relative to ordinary zlib.
 
@@ -313,21 +299,14 @@ In the fixed-predictor Rice comparisons, the horizontal axis and the two worker 
 
 Each CSV row gives a case, input fingerprint and byte counts, followed by the encode median and six individual encode times, then the decode median and six individual decode times. All times are in nanoseconds. The [adaptive measurements](../agents/plans/2026-12/2026-12-25-adaptive-camera-plots.md) extend the [earlier AC suite](../agents/plans/2026-12/2026-12-25-ac-camera-benchmarks.md). The [PIXELL measurements](../agents/plans/2026-12/2026-12-25-pixell-camera-plots.md) rerun every packed case with `--difference pixell` and reuse the four no-transform controls per cube. Both sets omit Blosc2. These fixed-predictor measurements predate the new Rice sweep. The original automatic BITPACK and Rice measurements were collected together. LZ4HC was measured separately on the same machine.
 
-The [shared Gnuplot layout](plots/rice_comparison.gp) reads the measurements directly. To rebuild the PDFs and PNGs from the repository root with Gnuplot and Poppler, run
+The PWFS2 bit-plane comparison (`pwfs2_bitplanes_pixell.png`) shows the size of each PIXELL + BITPACK plane compressed independently with all four codecs. The [CSV](plots/pwfs2_bitplanes_pixell.csv) gives exact byte counts. The [experiment notes](../agents/plans/2026-12/2026-12-25-pwfs2-bitplanes.md) explain padding and the difference from whole-buffer compression.
+
+### Regenerating the figures
+
+Run this command from the repository root with Matplotlib installed. The output directory must be new. The [renderer](figures.py) reads the archived measurements without opening the FITS inputs.
 
 ```sh
-cd benchmarks/plots
-for plot in pwfs1_rice pwfs2_rice science_rice zlib_adaptive; do
-    gnuplot "$plot.gp" && pdftoppm -singlefile -scale-to 2400 -png "$plot.pdf" "$plot"
-    gnuplot -e 'pixell=1' "$plot.gp" && pdftoppm -singlefile -scale-to 2400 -png "$plot"_pixell.pdf "$plot"_pixell
-done
-```
-
-The [PWFS2 bit-plane comparison](plots/pwfs2_bitplanes_pixell.png) shows the size of each PIXELL + BITPACK plane compressed independently with all four codecs. The [CSV](plots/pwfs2_bitplanes_pixell.csv) gives exact byte counts. The [experiment notes](../agents/plans/2026-12/2026-12-25-pwfs2-bitplanes.md) explain padding and the difference from whole-buffer compression. Rebuild from `benchmarks/plots` with
-
-```sh
-gnuplot pwfs2_bitplanes_pixell.gp
-pdftoppm -singlefile -scale-to 2400 -png pwfs2_bitplanes_pixell.pdf pwfs2_bitplanes_pixell
+python3 benchmarks/plot.py --out benchmarks/results/figures
 ```
 
 ## Case options

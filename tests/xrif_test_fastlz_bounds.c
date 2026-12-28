@@ -123,7 +123,11 @@ static void check_xrif( const stream_case *s, int on_raw, int path, int fault )
 }
 /// \endcond
 
-/// \test \c fastlz_decompress rejects short input and unusable output before forming pointers.
+/// empty_and_short
+/**
+ * \c fastlz_decompress rejects short input and unusable output before forming pointers.
+ * \ingroup xrif_test_fastlz_bounds
+ */
 START_TEST( empty_and_short )
 {
     unsigned char output[4] = { 0 };
@@ -143,7 +147,11 @@ START_TEST( empty_and_short )
 }
 END_TEST
 
-/// \test Exact allocations expose \c fastlz_decompress overreads; complete terminal matches stay valid.
+/// backend_streams
+/**
+ * Exact allocations expose \c fastlz_decompress overreads; complete terminal matches stay valid.
+ * \ingroup xrif_test_fastlz_bounds
+ */
 START_TEST( backend_streams )
 {
     const stream_case *s      = &streams[_i];
@@ -167,25 +175,45 @@ START_TEST( backend_streams )
 }
 END_TEST
 
-/// \test \ref xrif_decompress_fastlz, \ref xrif_decompress, and \ref xrif_decode preserve bounded errors in both modes.
+/// xrif_streams
+/**
+ * xrif_decompress_fastlz(), xrif_decompress(), and xrif_decode() preserve bounded errors in both modes.
+ * \ingroup xrif_test_fastlz_bounds
+ */
 START_TEST( xrif_streams )
 {
+#ifdef __DOXY_ONLY__
+    xrif_decompress_fastlz();
+    xrif_decompress();
+    xrif_decode();
+#endif
     for( int on_raw = 0; on_raw <= 1; ++on_raw )
         for( int path = 0; path < 3; ++path )
             check_xrif( &streams[_i], on_raw, path, 0 );
 }
 END_TEST
 
-/// \test \ref xrif_decompress_fastlz rejects invalid lengths and short destinations before backend access.
+/// xrif_preflight
+/**
+ * xrif_decompress_fastlz() rejects invalid lengths and short destinations before backend access.
+ * \ingroup xrif_test_fastlz_bounds
+ */
 START_TEST( xrif_preflight )
 {
+#ifdef __DOXY_ONLY__
+    xrif_decompress_fastlz();
+#endif
     for( int on_raw = 0; on_raw <= 1; ++on_raw )
         for( int path = 0; path < 3; ++path )
             check_xrif( &streams[3], on_raw, path, _i );
 }
 END_TEST
 
-/// \test \c fastlz_decompress bounds far-distance tokens at every truncated input prefix.
+/// far_match
+/**
+ * \c fastlz_decompress bounds far-distance tokens at every truncated input prefix.
+ * \ingroup xrif_test_fastlz_bounds
+ */
 START_TEST( far_match )
 {
     /* 8192 literal A bytes, a three-byte far match at distance 8192, then one literal. */
@@ -221,9 +249,17 @@ START_TEST( far_match )
 }
 END_TEST
 
-/// \test Both FastLZ levels round-trip tiny, literal-heavy, and match-heavy data through \ref xrif_encode / \ref xrif_decode.
+/// roundtrips
+/**
+ * Both FastLZ levels round-trip tiny, literal-heavy, and match-heavy data through xrif_encode() / xrif_decode().
+ * \ingroup xrif_test_fastlz_bounds
+ */
 START_TEST( roundtrips )
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#endif
     const size_t sizes[] = { 1, 2, 15, 16, 32, 259, 4096, 9000, 70000 };
     int          level   = _i / 2 + 1;
     int          on_raw  = _i % 2;

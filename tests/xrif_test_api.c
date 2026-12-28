@@ -6,7 +6,11 @@
 #include <check.h>
 #include <string.h>
 
-/// Verify the method names used for human-readable configuration reports.
+/// method_names
+/**
+ * Verify the method names used for human-readable configuration reports.
+ * \ingroup xrif_test_api
+ */
 START_TEST( method_names )
 {
     ck_assert_str_eq( xrif_difference_method_string( XRIF_DIFFERENCE_NONE ), "none" );
@@ -38,7 +42,11 @@ START_TEST( method_names )
 }
 END_TEST
 
-/// Verify clamping and the lifetime of native compression and decompression contexts.
+/// codec_settings
+/**
+ * Verify clamping and the lifetime of native compression and decompression contexts.
+ * \ingroup xrif_test_api
+ */
 START_TEST( codec_settings )
 {
     xrif_t id;
@@ -80,7 +88,11 @@ START_TEST( codec_settings )
 }
 END_TEST
 
-/// Verify direct transforms and compare recorded stage rates with recomputed values.
+/// stage_measurements
+/**
+ * Verify direct transforms and compare recorded stage rates with recomputed values.
+ * \ingroup xrif_test_api
+ */
 START_TEST( stage_measurements )
 {
     xrif_t id;
@@ -130,7 +142,11 @@ START_TEST( stage_measurements )
 }
 END_TEST
 
-/// Check long Rice quotients spanning a word and every truncated prefix of the stream.
+/// rice_long_quotient
+/**
+ * Check long Rice quotients spanning a word and every truncated prefix of the stream.
+ * \ingroup xrif_test_api
+ */
 START_TEST( rice_long_quotient )
 {
     uint16_t input[32] = { 0 }, output[32];

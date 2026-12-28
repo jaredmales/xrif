@@ -1,3 +1,7 @@
+/** \file xrif_test_whitenoise.c
+ * \brief Verify lossless round trips with white noise.
+ * \ingroup xrif_test_files
+ */
 
 /* This file is part of the xrif library.
 
@@ -107,11 +111,18 @@ int ps[] = {1,2,4,5,27,63,64}; //planes of the cube
  * 
  *=====================================================================================*/
 
-/** Verify full encode/decode for white-noise int16_t values for previous / bytepack / LZ4
-  * \anchor encode_previous_bytepack_lz4_int16_white
-  */
+/// encode_previous_bytepack_lz4_int16_white
+/**
+ * Verify full encode/decode for white-noise int16_t values for previous / bytepack / LZ4
+ * \anchor encode_previous_bytepack_lz4_int16_white
+ * \ingroup xrif_test_whitenoise
+ */
 START_TEST (encode_previous_bytepack_lz4_int16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -121,14 +132,22 @@ START_TEST (encode_previous_bytepack_lz4_int16_white)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST
 
-/** Verify full encode/decode for white-noise int16_t values for previous / bytepack / FastLZ
-  * \anchor encode_previous_bytepack_fastlz_int16_white
-  */
+/// encode_previous_bytepack_fastlz_int16_white
+/**
+ * Verify full encode/decode for white-noise int16_t values for previous / bytepack / FastLZ
+ * \anchor encode_previous_bytepack_fastlz_int16_white
+ * \ingroup xrif_test_whitenoise
+ */
 START_TEST (encode_previous_bytepack_fastlz_int16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -138,14 +157,22 @@ START_TEST (encode_previous_bytepack_fastlz_int16_white)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST
 
-/** Verify full encode/decode for white-noise int16_t values for previous / bytepack / zstd
-  * \anchor encode_previous_bytepack_zstd_int16_white
-  */
+/// encode_previous_bytepack_zstd_int16_white
+/**
+ * Verify full encode/decode for white-noise int16_t values for previous / bytepack / zstd
+ * \anchor encode_previous_bytepack_zstd_int16_white
+ * \ingroup xrif_test_whitenoise
+ */
 START_TEST (encode_previous_bytepack_zstd_int16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -155,14 +182,22 @@ START_TEST (encode_previous_bytepack_zstd_int16_white)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST
 
-/** Verify full encode/decode for white-noise int16_t values for first / bytepack / LZ4
-  * \anchor encode_first_bytepack_lz4_int16_white
-  */
+/// encode_first_bytepack_lz4_int16_white
+/**
+ * Verify full encode/decode for white-noise int16_t values for first / bytepack / LZ4
+ * \anchor encode_first_bytepack_lz4_int16_white
+ * \ingroup xrif_test_whitenoise
+ */
 START_TEST (encode_first_bytepack_lz4_int16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_FIRST)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -172,14 +207,22 @@ START_TEST (encode_first_bytepack_lz4_int16_white)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for white-noise int16_t values for first / bytepack / FastLZ
-  * \anchor encode_first_bytepack_fastlz_int16_white
-  */
+/// encode_first_bytepack_fastlz_int16_white
+/**
+ * Verify full encode/decode for white-noise int16_t values for first / bytepack / FastLZ
+ * \anchor encode_first_bytepack_fastlz_int16_white
+ * \ingroup xrif_test_whitenoise
+ */
 START_TEST (encode_first_bytepack_fastlz_int16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_FIRST)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -189,14 +232,22 @@ START_TEST (encode_first_bytepack_fastlz_int16_white)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for white-noise int16_t values for pixel / bytepack / LZ4
-  * \anchor encode_pixel_bytepack_lz4_int16_white
-  */
+/// encode_pixel_bytepack_lz4_int16_white
+/**
+ * Verify full encode/decode for white-noise int16_t values for pixel / bytepack / LZ4
+ * \anchor encode_pixel_bytepack_lz4_int16_white
+ * \ingroup xrif_test_whitenoise
+ */
 START_TEST (encode_pixel_bytepack_lz4_int16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -206,14 +257,22 @@ START_TEST (encode_pixel_bytepack_lz4_int16_white)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST
 
-/** Verify full encode/decode for white-noise int16_t values for pixel / bytepack / FastLZ
-  * \anchor encode_pixel_bytepack_fastlz_int16_white
-  */
+/// encode_pixel_bytepack_fastlz_int16_white
+/**
+ * Verify full encode/decode for white-noise int16_t values for pixel / bytepack / FastLZ
+ * \anchor encode_pixel_bytepack_fastlz_int16_white
+ * \ingroup xrif_test_whitenoise
+ */
 START_TEST (encode_pixel_bytepack_fastlz_int16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -223,14 +282,22 @@ START_TEST (encode_pixel_bytepack_fastlz_int16_white)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST
 
-/** Verify full encode/decode for white-noise int16_t values for previous / bytepack-renibble / LZ4
-  * \anchor encode_previous_bytepack_renibble_lz4_int16_white
-  */
+/// encode_previous_bytepack_renibble_lz4_int16_white
+/**
+ * Verify full encode/decode for white-noise int16_t values for previous / bytepack-renibble / LZ4
+ * \anchor encode_previous_bytepack_renibble_lz4_int16_white
+ * \ingroup xrif_test_whitenoise
+ */
 START_TEST (encode_previous_bytepack_renibble_lz4_int16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -240,14 +307,22 @@ START_TEST (encode_previous_bytepack_renibble_lz4_int16_white)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST
 
-/** Verify full encode/decode for white-noise int16_t values for previous / bytepack-renibble / FastLZ
-  * \anchor encode_previous_bytepack_renibble_fastlz_int16_white
-  */
+/// encode_previous_bytepack_renibble_fastlz_int16_white
+/**
+ * Verify full encode/decode for white-noise int16_t values for previous / bytepack-renibble / FastLZ
+ * \anchor encode_previous_bytepack_renibble_fastlz_int16_white
+ * \ingroup xrif_test_whitenoise
+ */
 START_TEST (encode_previous_bytepack_renibble_fastlz_int16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -257,14 +332,22 @@ START_TEST (encode_previous_bytepack_renibble_fastlz_int16_white)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST
 
-/** Verify full encode/decode for white-noise int16_t values for first / bytepack-renibble / LZ4
-  * \anchor encode_first_bytepack_renibble_lz4_int16_white
-  */
+/// encode_first_bytepack_renibble_lz4_int16_white
+/**
+ * Verify full encode/decode for white-noise int16_t values for first / bytepack-renibble / LZ4
+ * \anchor encode_first_bytepack_renibble_lz4_int16_white
+ * \ingroup xrif_test_whitenoise
+ */
 START_TEST (encode_first_bytepack_renibble_lz4_int16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_FIRST)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -274,14 +357,22 @@ START_TEST (encode_first_bytepack_renibble_lz4_int16_white)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST
 
-/** Verify full encode/decode for white-noise int16_t values for first / bytepack-renibble / FastLZ
-  * \anchor encode_first_bytepack_renibble_fastlz_int16_white
-  */
+/// encode_first_bytepack_renibble_fastlz_int16_white
+/**
+ * Verify full encode/decode for white-noise int16_t values for first / bytepack-renibble / FastLZ
+ * \anchor encode_first_bytepack_renibble_fastlz_int16_white
+ * \ingroup xrif_test_whitenoise
+ */
 START_TEST (encode_first_bytepack_renibble_fastlz_int16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_FIRST)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -291,14 +382,22 @@ START_TEST (encode_first_bytepack_renibble_fastlz_int16_white)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST
 
-/** Verify full encode/decode for white-noise int16_t values for pixel / bytepack-renibble / LZ4
-  * \anchor encode_pixel_bytepack_renibble_lz4_int16_white
-  */
+/// encode_pixel_bytepack_renibble_lz4_int16_white
+/**
+ * Verify full encode/decode for white-noise int16_t values for pixel / bytepack-renibble / LZ4
+ * \anchor encode_pixel_bytepack_renibble_lz4_int16_white
+ * \ingroup xrif_test_whitenoise
+ */
 START_TEST (encode_pixel_bytepack_renibble_lz4_int16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -308,14 +407,22 @@ START_TEST (encode_pixel_bytepack_renibble_lz4_int16_white)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST
 
-/** Verify full encode/decode for white-noise int16_t values for pixel / bytepack-renibble / FastLZ
-  * \anchor encode_pixel_bytepack_renibble_fastlz_int16_white
-  */
+/// encode_pixel_bytepack_renibble_fastlz_int16_white
+/**
+ * Verify full encode/decode for white-noise int16_t values for pixel / bytepack-renibble / FastLZ
+ * \anchor encode_pixel_bytepack_renibble_fastlz_int16_white
+ * \ingroup xrif_test_whitenoise
+ */
 START_TEST (encode_pixel_bytepack_renibble_fastlz_int16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -325,14 +432,22 @@ START_TEST (encode_pixel_bytepack_renibble_fastlz_int16_white)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST
 
-/** Verify full encode/decode for white-noise int16_t values for previous / bitpack / LZ4
-  * \anchor encode_previous_bitpack_lz4_int16_white
-  */
+/// encode_previous_bitpack_lz4_int16_white
+/**
+ * Verify full encode/decode for white-noise int16_t values for previous / bitpack / LZ4
+ * \anchor encode_previous_bitpack_lz4_int16_white
+ * \ingroup xrif_test_whitenoise
+ */
 START_TEST (encode_previous_bitpack_lz4_int16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -342,14 +457,22 @@ START_TEST (encode_previous_bitpack_lz4_int16_white)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST
 
-/** Verify full encode/decode for white-noise int16_t values for previous / bitpack / FastLZ
-  * \anchor encode_previous_bitpack_fastlz_int16_white
-  */
+/// encode_previous_bitpack_fastlz_int16_white
+/**
+ * Verify full encode/decode for white-noise int16_t values for previous / bitpack / FastLZ
+ * \anchor encode_previous_bitpack_fastlz_int16_white
+ * \ingroup xrif_test_whitenoise
+ */
 START_TEST (encode_previous_bitpack_fastlz_int16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -359,14 +482,22 @@ START_TEST (encode_previous_bitpack_fastlz_int16_white)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST
 
-/** Verify full encode/decode for white-noise int16_t values for first / bitpack / LZ4
-  * \anchor encode_first_bitpack_lz4_int16_white
-  */
+/// encode_first_bitpack_lz4_int16_white
+/**
+ * Verify full encode/decode for white-noise int16_t values for first / bitpack / LZ4
+ * \anchor encode_first_bitpack_lz4_int16_white
+ * \ingroup xrif_test_whitenoise
+ */
 START_TEST (encode_first_bitpack_lz4_int16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_FIRST)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -376,14 +507,22 @@ START_TEST (encode_first_bitpack_lz4_int16_white)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST
 
-/** Verify full encode/decode for white-noise int16_t values for first / bitpack / FastLZ
-  * \anchor encode_first_bitpack_fastlz_int16_white
-  */
+/// encode_first_bitpack_fastlz_int16_white
+/**
+ * Verify full encode/decode for white-noise int16_t values for first / bitpack / FastLZ
+ * \anchor encode_first_bitpack_fastlz_int16_white
+ * \ingroup xrif_test_whitenoise
+ */
 START_TEST (encode_first_bitpack_fastlz_int16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_FIRST)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -393,14 +532,22 @@ START_TEST (encode_first_bitpack_fastlz_int16_white)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST
 
-/** Verify full encode/decode for white-noise int16_t values for pixel / bitpack / LZ4
-  * \anchor encode_pixel_bitpack_lz4_int16_white
-  */
+/// encode_pixel_bitpack_lz4_int16_white
+/**
+ * Verify full encode/decode for white-noise int16_t values for pixel / bitpack / LZ4
+ * \anchor encode_pixel_bitpack_lz4_int16_white
+ * \ingroup xrif_test_whitenoise
+ */
 START_TEST (encode_pixel_bitpack_lz4_int16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -410,14 +557,22 @@ START_TEST (encode_pixel_bitpack_lz4_int16_white)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST
 
-/** Verify full encode/decode for white-noise int16_t values for pixel / bitpack / FastLZ
-  * \anchor encode_pixel_bitpack_fastlz_int16_white
-  */
+/// encode_pixel_bitpack_fastlz_int16_white
+/**
+ * Verify full encode/decode for white-noise int16_t values for pixel / bitpack / FastLZ
+ * \anchor encode_pixel_bitpack_fastlz_int16_white
+ * \ingroup xrif_test_whitenoise
+ */
 START_TEST (encode_pixel_bitpack_fastlz_int16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -427,6 +582,7 @@ START_TEST (encode_pixel_bitpack_fastlz_int16_white)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST
 

@@ -1,3 +1,8 @@
+/** \file groups.h
+ * \brief Define the XRIF documentation groups.
+ */
+
+/** \defgroup xrif_files Library sources */
 
 /** \defgroup xrif_interface User Interface 
   * 

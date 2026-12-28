@@ -6,7 +6,11 @@
 #include <check.h>
 #include <string.h>
 
-/// Verify private context checks independently of registry rejection of invalid public IDs.
+/// missing_context
+/**
+ * Verify private context checks independently of registry rejection of invalid public IDs.
+ * \ingroup xrif_test_contracts
+ */
 START_TEST( missing_context )
 {
     ck_assert_int_eq( xrif_impl_configure( NULL, 0, 0, 0 ), XRIF_ERROR_NULLPTR );
@@ -68,7 +72,11 @@ START_TEST( missing_context )
 }
 END_TEST
 
-/// Reject malformed method IDs and check historical zero defaults with allocated storage.
+/// dispatch_boundaries
+/**
+ * Reject malformed method IDs and check historical zero defaults with allocated storage.
+ * \ingroup xrif_test_contracts
+ */
 START_TEST( dispatch_boundaries )
 {
     xrif_context h;
@@ -99,7 +107,11 @@ START_TEST( dispatch_boundaries )
 }
 END_TEST
 
-/// Preserve type metadata while rejecting unsupported operations.
+/// unsuitable_samples
+/**
+ * Preserve type metadata while rejecting unsupported operations.
+ * \ingroup xrif_test_contracts
+ */
 START_TEST( unsuitable_samples )
 {
     ck_assert_uint_eq( xrif_typesize( XRIF_TYPECODE_HALF ), 2 );
@@ -132,7 +144,11 @@ START_TEST( unsuitable_samples )
 }
 END_TEST
 
-/// Verify the two interleaved Bayer rows and the odd-width rejection.
+/// bayer_rows
+/**
+ * Verify the two interleaved Bayer rows and the odd-width rejection.
+ * \ingroup xrif_test_contracts
+ */
 START_TEST( bayer_rows )
 {
     xrif_t id;
@@ -151,7 +167,11 @@ START_TEST( bayer_rows )
 }
 END_TEST
 
-/// Restore the requested MEAN variant after reading a single-frame fallback header.
+/// single_header
+/**
+ * Restore the requested MEAN variant after reading a single-frame fallback header.
+ * \ingroup xrif_test_contracts
+ */
 START_TEST( single_header )
 {
     xrif_t id;
@@ -171,7 +191,11 @@ START_TEST( single_header )
 }
 END_TEST
 
-/// Check signed byte extrema through Paeth with multiple planes.
+/// paeth_bytes
+/**
+ * Check signed byte extrema through Paeth with multiple planes.
+ * \ingroup xrif_test_contracts
+ */
 START_TEST( paeth_bytes )
 {
     xrif_t id;
@@ -188,7 +212,11 @@ START_TEST( paeth_bytes )
 }
 END_TEST
 
-/// Check negative jitter, the half-second boundary and invalid clock layouts.
+/// clock_jitter
+/**
+ * Check negative jitter, the half-second boundary and invalid clock layouts.
+ * \ingroup xrif_test_contracts
+ */
 START_TEST( clock_jitter )
 {
     xrif_t          id;

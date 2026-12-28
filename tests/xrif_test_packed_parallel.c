@@ -227,11 +227,22 @@ static void check_predictor( int difference, int method, int type, int width, in
 }
 /// \endcond
 
-/// \anchor combined_previous_packing
-/// \test Compare \ref xrif_encode with \ref xrif_difference, \ref xrif_reorder and \ref xrif_compress.
-/// Exercise groups spanning row, plane and frame boundaries, then verify \ref xrif_decode.
+/// previous_packing
+/**
+ * \anchor combined_previous_packing
+ * Compare xrif_encode() with xrif_difference(), xrif_reorder() and xrif_compress().
+ * Exercise groups spanning row, plane and frame boundaries, then verify xrif_decode().
+ * \ingroup xrif_test_packed_parallel
+ */
 START_TEST( previous_packing )
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_difference();
+    xrif_reorder();
+    xrif_compress();
+    xrif_decode();
+#endif
     const int methods[] = { XRIF_REORDER_BYTEPACK, XRIF_REORDER_BYTEPACK_RENIBBLE, XRIF_REORDER_BITPACK };
     int       method    = methods[_i % 3];
     int       type      = _i / 3 ? XRIF_TYPECODE_INT16 : XRIF_TYPECODE_UINT16;
@@ -254,10 +265,18 @@ START_TEST( previous_packing )
 }
 END_TEST
 
-/// \anchor combined_pixell_packing
-/// \test Compare PIXELL and BITPACK in \ref xrif_encode and \ref xrif_decode with the staged transforms.
+/// pixell_packing
+/**
+ * \anchor combined_pixell_packing
+ * Compare PIXELL and BITPACK in xrif_encode() and xrif_decode() with the staged transforms.
+ * \ingroup xrif_test_packed_parallel
+ */
 START_TEST( pixell_packing )
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#endif
     int       type     = _i ? XRIF_TYPECODE_INT16 : XRIF_TYPECODE_UINT16;
     const int widths[] = { 1, 7, 31, 32, 33, 48, 65, 120 };
     for( size_t i = 0; i < sizeof( widths ) / sizeof( widths[0] ); ++i )
@@ -268,10 +287,18 @@ START_TEST( pixell_packing )
 }
 END_TEST
 
-/// \anchor plain_bitpack
-/// \test Compare BITPACK of precomputed residuals in \ref xrif_encode and \ref xrif_decode with the staged path.
+/// plain_packing
+/**
+ * \anchor plain_bitpack
+ * Compare BITPACK of precomputed residuals in xrif_encode() and xrif_decode() with the staged path.
+ * \ingroup xrif_test_packed_parallel
+ */
 START_TEST( plain_packing )
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#endif
     int type = _i ? XRIF_TYPECODE_INT16 : XRIF_TYPECODE_UINT16;
     check_predictor( XRIF_DIFFERENCE_NONE, XRIF_REORDER_BITPACK, type, 65536, 1, 1, 2 );
     check_predictor( XRIF_DIFFERENCE_NONE, XRIF_REORDER_BITPACK, type, 1024, 1, 1, 31 );
@@ -281,8 +308,12 @@ START_TEST( plain_packing )
 }
 END_TEST
 
-/// \anchor automatic_predictor
-/// \test Check \ref xrif_encode_auto on reused handles and decode each header on a fresh handle.
+/// auto_selection
+/**
+ * \anchor automatic_predictor
+ * Check xrif_encode_auto() on reused handles and decode each header on a fresh handle.
+ * \ingroup xrif_test_packed_parallel
+ */
 START_TEST( auto_selection )
 {
     const int on_raw = _i % 2;
@@ -335,7 +366,11 @@ START_TEST( auto_selection )
 }
 END_TEST
 
-/// \test Check \ref xrif_encode_auto with a single image, unsupported samples and invalid handles.
+/// auto_inputs
+/**
+ * Check xrif_encode_auto() with a single image, unsupported samples and invalid handles.
+ * \ingroup xrif_test_packed_parallel
+ */
 START_TEST( auto_inputs )
 {
     xrif_t id;
@@ -358,7 +393,11 @@ START_TEST( auto_inputs )
 }
 END_TEST
 
-/// \test Combined \ref xrif_encode must check reordered storage before accessing either buffer.
+/// previous_capacity
+/**
+ * Combined xrif_encode() must check reordered storage before accessing either buffer.
+ * \ingroup xrif_test_packed_parallel
+ */
 START_TEST( previous_capacity )
 {
     const int methods[] = { XRIF_REORDER_BYTEPACK, XRIF_REORDER_BYTEPACK_RENIBBLE, XRIF_REORDER_BITPACK };
@@ -379,11 +418,21 @@ START_TEST( previous_capacity )
 }
 END_TEST
 
-/// \anchor packed_parallel_references
-/// \test Compare \ref xrif_reorder_bytepack_renibble and \ref xrif_reorder_bitpack through \ref xrif_reorder
-/// with independent layouts, then check \ref xrif_unreorder with complete and partial groups.
+/// packed_layout
+/**
+ * \anchor packed_parallel_references
+ * Compare xrif_reorder_bytepack_renibble() and xrif_reorder_bitpack() through xrif_reorder()
+ * with independent layouts, then check xrif_unreorder() with complete and partial groups.
+ * \ingroup xrif_test_packed_parallel
+ */
 START_TEST( packed_layout )
 {
+#ifdef __DOXY_ONLY__
+    xrif_reorder_bytepack_renibble();
+    xrif_reorder_bitpack();
+    xrif_reorder();
+    xrif_unreorder();
+#endif
     int method = _i ? XRIF_REORDER_BITPACK : XRIF_REORDER_BYTEPACK_RENIBBLE;
     workers( 4 );
     check_layout( method, XRIF_DIFFERENCE_NONE, XRIF_TYPECODE_INT16, 2 * 65536, 1 );
@@ -402,8 +451,12 @@ START_TEST( packed_layout )
 }
 END_TEST
 
-/// \test Check \ref xrif_undifference_previous directly on a long sequence with uneven worker partitions.
-/// The first frame is a spatial ramp in each plane. Each pixel then has its own constant increment.
+/// previous_decode
+/**
+ * Check xrif_undifference_previous() directly on a long sequence with uneven worker partitions.
+ * The first frame is a spatial ramp in each plane. Each pixel then has its own constant increment.
+ * \ingroup xrif_test_packed_parallel
+ */
 START_TEST( previous_decode )
 {
     enum
@@ -450,7 +503,11 @@ START_TEST( previous_decode )
 }
 END_TEST
 
-/// \test Repeated \ref xrif_encode and \ref xrif_decode on uneven partitions must match a serial LZ4 payload.
+/// packed_pipeline
+/**
+ * Repeated xrif_encode() and xrif_decode() on uneven partitions must match a serial LZ4 payload.
+ * \ingroup xrif_test_packed_parallel
+ */
 START_TEST( packed_pipeline )
 {
     int     method = _i % 2 ? XRIF_REORDER_BITPACK : XRIF_REORDER_BYTEPACK_RENIBBLE;
@@ -500,7 +557,11 @@ START_TEST( packed_pipeline )
 }
 END_TEST
 
-/// \test \ref xrif_reorder_bitpack rejects overlapping bit planes before touching the destination.
+/// overlapping_planes
+/**
+ * xrif_reorder_bitpack() rejects overlapping bit planes before touching the destination.
+ * \ingroup xrif_test_packed_parallel
+ */
 START_TEST( overlapping_planes )
 {
     xrif_t id;

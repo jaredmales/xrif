@@ -1,7 +1,6 @@
 /** \file xrif_test_difference_first_whitenoise.c
   * \brief Test the first differencing method with white noise.
   *
-  * \author Jared R. Males (jaredmales@gmail.com)
   *
   * \ingroup xrif_test_files
   */
@@ -101,19 +100,20 @@ matter of this Agreement.
 int test_trials;
 
 /************************************************************/
-/* Fuzz testing differencing with the first method
+/* Fuzz testing differencing with the first method */
 /************************************************************/
 
 
 int ws[] = {2,4,8,21, 33, 47, 64}; //widths of images
 int hs[] = {2,4,8,21, 33, 47, 64}; //heights of images
 int ps[] = {1,2,4,5,27,63,64}; //planes of the cube
- 
 
-/** Verify first differencing for int16_t
-  * Verify that xrif difference/un-difference cycle using the first image works with white noise for int16_t.
-  * \anchor diff_first_int16_white
-  */
+/// diff_first_int16_white
+/**
+ * Round-trip int16_t white noise with first differencing.
+ * \anchor diff_first_int16_white
+ * \ingroup xrif_test_difference_first_whitenoise
+ */
 START_TEST (diff_first_int16_white)
 {
    fprintf(stderr, "Testing first differencing for signed 16-bit white noise.\n");
@@ -176,10 +176,12 @@ START_TEST (diff_first_int16_white)
 }
 END_TEST;
 
-/** Verify first differencing for uint16_t
-  * Verify that xrif difference/un-difference cycle using the first image works with white noise for uint16_t.
-  * \anchor diff_first_uint16_white
-  */
+/// diff_first_uint16_white
+/**
+ * Round-trip uint16_t white noise with first differencing.
+ * \anchor diff_first_uint16_white
+ * \ingroup xrif_test_difference_first_whitenoise
+ */
 START_TEST (diff_first_uint16_white)
 {
    fprintf(stderr, "Testing first differencing for unsigned 16-bit white noise.\n");
@@ -242,10 +244,12 @@ START_TEST (diff_first_uint16_white)
 }
 END_TEST;
 
-/** Verify first differencing for int32_t
-  * Verify that xrif difference/un-difference cycle using the first image works with white noise for int32_t.
-  * \anchor diff_first_int32_white
-  */
+/// diff_first_int32_white
+/**
+ * Round-trip int32_t white noise with first differencing.
+ * \anchor diff_first_int32_white
+ * \ingroup xrif_test_difference_first_whitenoise
+ */
 START_TEST (diff_first_int32_white)
 {
    fprintf(stderr, "Testing first differencing for signed 32-bit white noise.\n");
@@ -308,10 +312,12 @@ START_TEST (diff_first_int32_white)
 }
 END_TEST;
 
-/** Verify first differencing for uint32_t
-  * Verify that xrif difference/un-difference cycle using the first image works with white noise for uint32_t.
-  * \anchor diff_first_uint32_white
-  */
+/// diff_first_uint32_white
+/**
+ * Round-trip uint32_t white noise with first differencing.
+ * \anchor diff_first_uint32_white
+ * \ingroup xrif_test_difference_first_whitenoise
+ */
 START_TEST (diff_first_uint32_white)
 {
    fprintf(stderr, "Testing first differencing for unsigned 32-bit white noise.\n");
@@ -374,10 +380,12 @@ START_TEST (diff_first_uint32_white)
 }
 END_TEST;
 
-/** Verify first differencing for int64_t
-  * Verify that xrif difference/un-difference cycle using the first image works with white noise for int64_t.
-  * \anchor diff_first_int64_white
-  */
+/// diff_first_int64_white
+/**
+ * Round-trip int64_t white noise with first differencing.
+ * \anchor diff_first_int64_white
+ * \ingroup xrif_test_difference_first_whitenoise
+ */
 START_TEST (diff_first_int64_white)
 {
    fprintf(stderr, "Testing first differencing for signed 64-bit white noise.\n");
@@ -440,10 +448,12 @@ START_TEST (diff_first_int64_white)
 }
 END_TEST;
 
-/** Verify first differencing for uint64_t
-  * Verify that xrif difference/un-difference cycle using the first image works with white noise for uint64_t.
-  * \anchor diff_first_uint64_white
-  */
+/// diff_first_uint64_white
+/**
+ * Round-trip uint64_t white noise with first differencing.
+ * \anchor diff_first_uint64_white
+ * \ingroup xrif_test_difference_first_whitenoise
+ */
 START_TEST (diff_first_uint64_white)
 {
    fprintf(stderr, "Testing first differencing for unsigned 64-bit white noise.\n");

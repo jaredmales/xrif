@@ -77,7 +77,11 @@ static void unchanged( xrif_context h, const xrif_handle *before )
 }
 /// \endcond
 
-/// \test \ref xrif_set_compress_direction and other configuration entry points reject zero IDs.
+/// null_configuration
+/**
+ * xrif_set_compress_direction() and other configuration entry points reject zero IDs.
+ * \ingroup xrif_test_configuration
+ */
 START_TEST( null_configuration )
 {
     ck_assert_int_eq( xrif_compress_direction( XRIF_NULL_HANDLE ), XRIF_ERROR_INVALID_HANDLE );
@@ -106,9 +110,17 @@ START_TEST( null_configuration )
 }
 END_TEST
 
-/// \test \ref xrif_encode, \ref xrif_decode and individual pipeline operations reject a zero ID.
+/// null_operations
+/**
+ * xrif_encode(), xrif_decode() and individual pipeline operations reject a zero ID.
+ * \ingroup xrif_test_configuration
+ */
 START_TEST( null_operations )
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#endif
     xrif_error_t ( *calls[] )( xrif_t ) = {
         xrif_reset,          xrif_delete,           xrif_encode,          xrif_decode,
         xrif_difference,     xrif_undifference,     xrif_compress,        xrif_decompress,
@@ -122,7 +134,11 @@ START_TEST( null_operations )
 }
 END_TEST
 
-/// \test Geometry, configuration and codec accessors return their documented invalid-ID values.
+/// null_accessors
+/**
+ * Geometry, configuration and codec accessors return their documented invalid-ID values.
+ * \ingroup xrif_test_configuration
+ */
 START_TEST( null_accessors )
 {
     ck_assert( xrif_width( XRIF_NULL_HANDLE ) == 0 );
@@ -150,9 +166,17 @@ START_TEST( null_accessors )
 }
 END_TEST
 
-/// \test \ref xrif_compress checks both buffers. It and \ref xrif_decompress require live codec contexts.
+/// missing_codec_storage
+/**
+ * xrif_compress() checks both buffers. It and xrif_decompress() require live codec contexts.
+ * \ingroup xrif_test_configuration
+ */
 START_TEST( missing_codec_storage )
 {
+#ifdef __DOXY_ONLY__
+    xrif_compress();
+    xrif_decompress();
+#endif
     xrif_context h = configured( methods[_i] );
     /* Borrow the buffers and contexts so the owning handle stays intact for cleanup. */
     xrif_handle missing        = *h;
@@ -181,7 +205,11 @@ START_TEST( missing_codec_storage )
 }
 END_TEST
 
-/// \test \ref xrif_set_omp_parallel and \ref xrif_set_omp_numthreads store configuration in all builds.
+/// parallel_settings
+/**
+ * xrif_set_omp_parallel() and xrif_set_omp_numthreads() store configuration in all builds.
+ * \ingroup xrif_test_configuration
+ */
 START_TEST( parallel_settings )
 {
     xrif_t h;
@@ -200,7 +228,11 @@ START_TEST( parallel_settings )
 }
 END_TEST
 
-/// \test Buffer accessors track ownership and byte capacities independently of \ref xrif_compress_on_raw.
+/// buffer_accessors
+/**
+ * Buffer accessors track ownership and byte capacities independently of xrif_compress_on_raw().
+ * \ingroup xrif_test_configuration
+ */
 START_TEST( buffer_accessors )
 {
     xrif_t h = public_handle( XRIF_COMPRESS_NONE );
@@ -247,8 +279,12 @@ START_TEST( buffer_accessors )
 }
 END_TEST
 
-/// \test \ref xrif_set_compressed_size supplies headerless input while \ref xrif_compression_ratio
-/// retains the last measured result across changes to the live sizes and unmeasured encodes.
+/// payload_and_performance
+/**
+ * xrif_set_compressed_size() supplies headerless input while xrif_compression_ratio()
+ * retains the last measured result across changes to the live sizes and unmeasured encodes.
+ * \ingroup xrif_test_configuration
+ */
 START_TEST( payload_and_performance )
 {
     xrif_t h = public_handle( XRIF_COMPRESS_LZ4 );
@@ -284,7 +320,11 @@ START_TEST( payload_and_performance )
 }
 END_TEST
 
-/// \test Timestamp and cached output getters return the exact stored fields and zero on reset or NULL.
+/// stored_measurements
+/**
+ * Timestamp and cached output getters return the exact stored fields and zero on reset or NULL.
+ * \ingroup xrif_test_configuration
+ */
 START_TEST( stored_measurements )
 {
     xrif_handle handle;
@@ -357,9 +397,16 @@ START_TEST( stored_measurements )
 }
 END_TEST
 
-/// \test Invalid \ref xrif_set_compress_method_direction requests preserve valid live configurations.
+/// invalid_configuration
+/**
+ * Invalid xrif_set_compress_method_direction() requests preserve valid live configurations.
+ * \ingroup xrif_test_configuration
+ */
 START_TEST( invalid_configuration )
 {
+#ifdef __DOXY_ONLY__
+    xrif_set_compress_method_direction();
+#endif
     xrif_context h = configured( methods[_i] );
     if( methods[_i] == XRIF_COMPRESS_FASTLZ )
     {
@@ -394,7 +441,11 @@ START_TEST( invalid_configuration )
 }
 END_TEST
 
-/// \test Disabled codec APIs remain linkable, reject payload operations, and retain readable header metadata.
+/// unavailable_codec
+/**
+ * Disabled codec APIs remain linkable, reject payload operations, and retain readable header metadata.
+ * \ingroup xrif_test_configuration
+ */
 START_TEST( unavailable_codec )
 {
     int         zlib   = _i == 0;
@@ -474,9 +525,16 @@ static void check_bound( xrif_t h )
 }
 /// \endcond
 
-/// \test \ref xrif_min_compressed_size tracks geometry and zlib options in either setup order.
+/// zlib_bound_changes
+/**
+ * xrif_min_compressed_size() tracks geometry and zlib options in either setup order.
+ * \ingroup xrif_test_configuration
+ */
 START_TEST( zlib_bound_changes )
 {
+#ifdef __DOXY_ONLY__
+    xrif_min_compressed_size();
+#endif
     xrif_t h;
     ck_assert_int_eq( xrif_new( &h ), XRIF_NOERROR );
     if( _i )
@@ -505,9 +563,17 @@ START_TEST( zlib_bound_changes )
 }
 END_TEST
 
-/// \test \ref xrif_set_zlib_level / \ref xrif_set_zlib_strategy immediately update reused compressors.
+/// zlib_options
+/**
+ * xrif_set_zlib_level() / xrif_set_zlib_strategy() immediately update reused compressors.
+ * \ingroup xrif_test_configuration
+ */
 START_TEST( zlib_options )
 {
+#ifdef __DOXY_ONLY__
+    xrif_set_zlib_level();
+    xrif_set_zlib_strategy();
+#endif
     xrif_context h           = configured( XRIF_COMPRESS_ZLIB );
     int    saved_level = h->m_zlib_level;
     h->m_zlib_level    = 99; /* Force initialization failure through writable metadata. */
@@ -545,7 +611,11 @@ START_TEST( zlib_options )
 END_TEST
 
     #if defined( XRIF_TEST_ZLIB_FAILURES )
-/// \test \ref xrif_min_compressed_size_zlib uses a temporary deflater only when the cache misses.
+/// zlib_standalone_bound
+/**
+ * xrif_min_compressed_size_zlib() uses a temporary deflater only when the cache misses.
+ * \ingroup xrif_test_configuration
+ */
 START_TEST( zlib_standalone_bound )
 {
     xrif_t h      = public_handle( XRIF_COMPRESS_NONE );
@@ -579,7 +649,11 @@ START_TEST( zlib_standalone_bound )
 }
 END_TEST
 
-/// \test Zlib replacement allocation failure leaves live options/contexts intact and retryable.
+/// zlib_allocation_failure
+/**
+ * Zlib replacement allocation failure leaves live options/contexts intact and retryable.
+ * \ingroup xrif_test_configuration
+ */
 START_TEST( zlib_allocation_failure )
 {
     xrif_context h          = configured( XRIF_COMPRESS_ZLIB );
@@ -603,10 +677,17 @@ END_TEST
     #endif
 #endif
 
-/// \test \ref xrif_calc_compression_ratio and the live time and rate calculations handle missing or invalid
-/// inputs without modifying the saved measurements.
+/// live_measurement_inputs
+/**
+ * xrif_calc_compression_ratio() and the live time and rate calculations handle missing or invalid
+ * inputs without modifying the saved measurements.
+ * \ingroup xrif_test_configuration
+ */
 START_TEST( live_measurement_inputs )
 {
+#ifdef __DOXY_ONLY__
+    xrif_calc_compression_ratio();
+#endif
     xrif_handle h;
     ck_assert_int_eq( xrif_impl_initialize_handle( &h ), XRIF_NOERROR );
     ck_assert_double_eq( xrif_impl_calc_compression_ratio( NULL ), 0.0 );
@@ -672,7 +753,11 @@ START_TEST( live_measurement_inputs )
 }
 END_TEST
 
-/// \test \ref xrif_ts_difference rejects malformed inputs and preserves signed intervals.
+/// timestamp_inputs
+/**
+ * xrif_ts_difference() rejects malformed inputs and preserves signed intervals.
+ * \ingroup xrif_test_configuration
+ */
 START_TEST( timestamp_inputs )
 {
     struct timespec start = { 1, 999999999 };
@@ -691,9 +776,16 @@ START_TEST( timestamp_inputs )
 }
 END_TEST
 
-/// \test Live calculations use their own stage boundaries. Only \ref xrif_encode updates saved encode measurements.
+/// performance_stages
+/**
+ * Live calculations use their own stage boundaries. Only xrif_encode() updates saved encode measurements.
+ * \ingroup xrif_test_configuration
+ */
 START_TEST( performance_stages )
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+#endif
     xrif_context h           = configured( XRIF_COMPRESS_NONE );
     h->m_raw_size            = 120;
     h->m_ts_difference_start = (struct timespec){ 10, 250000000 };
@@ -737,9 +829,16 @@ START_TEST( performance_stages )
 }
 END_TEST
 
-/// \test \ref xrif_calc_decode_time and the other live calculations leave the stored results untouched.
+/// decode_measurements
+/**
+ * xrif_calc_decode_time() and the other live calculations leave the stored results untouched.
+ * \ingroup xrif_test_configuration
+ */
 START_TEST( decode_measurements )
 {
+#ifdef __DOXY_ONLY__
+    xrif_calc_decode_time();
+#endif
     xrif_context h = configured( XRIF_COMPRESS_NONE );
     /* Exercise \ref xrif_ts_difference with realistic epoch seconds and sub-microsecond intervals. */
     h->m_ts_decompress_start   = (struct timespec){ 1760000000, 123456789 };
@@ -776,9 +875,16 @@ START_TEST( decode_measurements )
 }
 END_TEST
 
-/// \test \ref xrif_decode saves all eight results only on measured success, including the all-NONE shortcut.
+/// decode_cache
+/**
+ * xrif_decode() saves all eight results only on measured success, including the all-NONE shortcut.
+ * \ingroup xrif_test_configuration
+ */
 START_TEST( decode_cache )
 {
+#ifdef __DOXY_ONLY__
+    xrif_decode();
+#endif
     xrif_context h = configured( _i ? XRIF_COMPRESS_LZ4 : XRIF_COMPRESS_NONE );
     struct
     {

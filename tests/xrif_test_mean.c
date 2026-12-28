@@ -25,8 +25,12 @@ static xrif_t cube( uint32_t width, uint32_t depth, uint32_t frames, int type, i
 }
 /// \endcond
 
-/// \anchor mean_defaults
-/// \test Check the effective defaults of \ref xrif_new, \ref xrif_reset and \ref xrif_set_size.
+/// defaults
+/**
+ * \anchor mean_defaults
+ * Check the effective defaults of xrif_new(), xrif_reset() and xrif_set_size().
+ * \ingroup xrif_test_mean
+ */
 START_TEST( defaults )
 {
     xrif_t id;
@@ -67,7 +71,11 @@ START_TEST( defaults )
 }
 END_TEST
 
-/// \test Keep an explicit PREVIOUS configuration and its serialized method across changes of geometry.
+/// previous
+/**
+ * Keep an explicit PREVIOUS configuration and its serialized method across changes of geometry.
+ * \ingroup xrif_test_mean
+ */
 START_TEST( previous )
 {
     xrif_t id;
@@ -88,8 +96,12 @@ START_TEST( previous )
 }
 END_TEST
 
-/// \anchor mean_reference
-/// \test Check \ref xrif_set_mean_size, \ref xrif_difference_mean and \ref xrif_undifference_mean.
+/// reference
+/**
+ * \anchor mean_reference
+ * Check xrif_set_mean_size(), xrif_difference_mean() and xrif_undifference_mean().
+ * \ingroup xrif_test_mean
+ */
 START_TEST( reference )
 {
     xrif_t         id         = cube( 2, 1, 6, XRIF_TYPECODE_INT16, XRIF_REORDER_NONE, XRIF_COMPRESS_NONE, 0 );
@@ -119,7 +131,11 @@ START_TEST( reference )
 }
 END_TEST
 
-/// \test Check unsigned means across the 32-bit accumulation boundary and the 64-bit fallback.
+/// limits
+/**
+ * Check unsigned means across the 32-bit accumulation boundary and the 64-bit fallback.
+ * \ingroup xrif_test_mean
+ */
 START_TEST( limits )
 {
     const uint32_t frames = _i ? 32769 : 32768;
@@ -139,8 +155,12 @@ START_TEST( limits )
 }
 END_TEST
 
-/// \test Decode a MEAN header with the encoder's sample limit, using both payload locations.
-START_TEST( roundtrip )
+/// mean_roundtrip
+/**
+ * Decode a MEAN header with the encoder's sample limit, using both payload locations.
+ * \ingroup xrif_test_mean
+ */
+START_TEST( mean_roundtrip )
 {
     const int reorder[] = { XRIF_REORDER_BITPACK,
                             XRIF_REORDER_BITPACK,
@@ -200,7 +220,11 @@ START_TEST( roundtrip )
 }
 END_TEST
 
-/// \test A single image uses PIXELL with no extra reference, even on a reused handle.
+/// single
+/**
+ * A single image uses PIXELL with no extra reference, even on a reused handle.
+ * \ingroup xrif_test_mean
+ */
 START_TEST( single )
 {
     xrif_t id = cube( 17, 2, 1, XRIF_TYPECODE_INT16, XRIF_REORDER_BITPACK, XRIF_COMPRESS_LZ4, 1 );
@@ -219,7 +243,11 @@ START_TEST( single )
 }
 END_TEST
 
-/// \test Exercise \ref xrif_encode_auto with stationary noise, repeated pixels and exact legacy buffers.
+/// automatic
+/**
+ * Exercise xrif_encode_auto() with stationary noise, repeated pixels and exact legacy buffers.
+ * \ingroup xrif_test_mean
+ */
 START_TEST( automatic )
 {
     xrif_t id;
@@ -262,7 +290,11 @@ START_TEST( automatic )
 }
 END_TEST
 
-/// \test Check \ref xrif_auto_selected and version-1 metadata across successful and failed reads.
+/// metadata
+/**
+ * Check xrif_auto_selected() and version-1 metadata across successful and failed reads.
+ * \ingroup xrif_test_mean
+ */
 START_TEST( metadata )
 {
     xrif_t   id = cube( 8, 1, 16, XRIF_TYPECODE_INT16, XRIF_REORDER_BITPACK, XRIF_COMPRESS_LZ4, 1 );
@@ -292,7 +324,11 @@ START_TEST( metadata )
 }
 END_TEST
 
-/// \test Check \ref XRIF_DIFFERENCE_PAETH against an independent signed 16-bit calculation.
+/// paeth
+/**
+ * Check \ref XRIF_DIFFERENCE_PAETH against an independent signed 16-bit calculation.
+ * \ingroup xrif_test_mean
+ */
 START_TEST( paeth )
 {
     int16_t input[] = { -10, 20, 10, -32768, 5, -10, -30, 32767, 8, 3, 2, 1 };
@@ -331,7 +367,7 @@ int main( void )
     tcase_add_test( tests, previous );
     tcase_add_test( tests, reference );
     tcase_add_loop_test( tests, limits, 0, 2 );
-    tcase_add_loop_test( tests, roundtrip, 0, 24 );
+    tcase_add_loop_test( tests, mean_roundtrip, 0, 24 );
     tcase_add_test( tests, single );
     tcase_add_test( tests, paeth );
     tcase_add_test( tests, automatic );

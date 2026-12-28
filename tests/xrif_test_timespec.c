@@ -5,7 +5,11 @@
 #include <check.h>
 #include <string.h>
 
-/// \test Check \ref xrif_set_timespecs, \ref xrif_get_timespecs and \ref XRIF_DIFFERENCE_TIMESPEC.
+/// records
+/**
+ * Check xrif_set_timespecs(), xrif_get_timespecs() and \ref XRIF_DIFFERENCE_TIMESPEC.
+ * \ingroup xrif_test_timespec
+ */
 START_TEST( records )
 {
     enum

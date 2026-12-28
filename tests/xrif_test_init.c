@@ -1,7 +1,6 @@
 /** \file xrif_test_init.c
   * \brief Tests of xrif initialization.
   *
-  * \author Jared R. Males (jaredmales@gmail.com)
   *
   * \ingroup xrif_files
   */
@@ -91,12 +90,13 @@ matter of this Agreement.
 /* Private fixtures exercise deliberately invalid state and allocation boundaries. */
 #include "../src/xrif_internal.h"
 
-/// Verify handle initialization
-/** Tests that each member is properly initialized.
-  *
-  * \anchor tests_initialize_handle_noerror
-  * 
-  */
+/// initialize_handle_noerror
+/**
+ * Verify handle initialization
+ * Tests that each member is properly initialized.
+ * \anchor tests_initialize_handle_noerror
+ * \ingroup xrif_test_init
+ */
 START_TEST (initialize_handle_noerror)
 {
    //Verify that all fields are initialized to their defaults.
@@ -133,12 +133,12 @@ START_TEST (initialize_handle_noerror)
 }
 END_TEST
 
-/// Verify the private initializer rejects missing storage.
+/// initialize_handle_nullptr
 /**
-  *
-  * \anchor tests_initialize_handle_nullptr
-  * 
-  */
+ * Verify the private initializer rejects missing storage.
+ * \anchor tests_initialize_handle_nullptr
+ * \ingroup xrif_test_init
+ */
 START_TEST (initialize_handle_nullptr)
 {
    xrif_handle * hand = NULL;
@@ -149,6 +149,11 @@ START_TEST (initialize_handle_nullptr)
 }
 END_TEST
 
+/// new_delete_noerror
+/**
+ * Create and release a handle.
+ * \ingroup xrif_test_init
+ */
 START_TEST (new_delete_noerror)
 {
    //Verify that all fields are initialized to their defaults.
@@ -190,7 +195,11 @@ START_TEST (new_delete_noerror)
 }
 END_TEST
 
-
+/// setup_noerror
+/**
+ * Check initialization with valid storage.
+ * \ingroup xrif_test_init
+ */
 START_TEST (setup_noerror)
 {
    //Verfiy that the setup function sets only the expected members
@@ -233,6 +242,11 @@ START_TEST (setup_noerror)
 }
 END_TEST
 
+/// setup_nullptr
+/**
+ * Reject missing storage during setup.
+ * \ingroup xrif_test_init
+ */
 START_TEST (setup_nullptr)
 {
    //Verfiy that the setup function returns an error on a null ptr
@@ -244,6 +258,11 @@ START_TEST (setup_nullptr)
 }
 END_TEST
 
+/// set_raw_noerrors
+/**
+ * Attach caller storage to the raw buffer.
+ * \ingroup xrif_test_init
+ */
 START_TEST (set_raw_noerrors)
 {
    //Verfiy that the raw buffer setup works properly
@@ -284,9 +303,16 @@ START_TEST (set_raw_noerrors)
 }
 END_TEST
 
-/// \test Rejected \ref xrif_set_raw attachments preserve owned storage in both buffer modes.
+/// set_raw_errors
+/**
+ * Rejected xrif_set_raw() attachments preserve owned storage in both buffer modes.
+ * \ingroup xrif_test_init
+ */
 START_TEST( set_raw_errors )
 {
+#ifdef __DOXY_ONLY__
+    xrif_set_raw();
+#endif
     ck_assert_int_eq( xrif_impl_set_raw( NULL, NULL, 0 ), XRIF_ERROR_NULLPTR );
     for( int on_raw = 0; on_raw <= 1; ++on_raw )
     {
@@ -320,8 +346,11 @@ START_TEST( set_raw_errors )
 }
 END_TEST
 
-
-
+/// set_reordered_noerrors
+/**
+ * Attach caller storage to the reordered buffer.
+ * \ingroup xrif_test_init
+ */
 START_TEST (set_reordered_noerrors)
 {
    //Verfiy that the reordered buffer setup works properly
@@ -349,6 +378,11 @@ START_TEST (set_reordered_noerrors)
 }
 END_TEST
 
+/// set_reordered_errors
+/**
+ * Reject invalid storage for the reordered buffer.
+ * \ingroup xrif_test_init
+ */
 START_TEST (set_reordered_errors)
 {
    //Verfiy that the raw buffer returns expected errors.
@@ -381,6 +415,11 @@ START_TEST (set_reordered_errors)
 }
 END_TEST
 
+/// set_compressed_noerrors
+/**
+ * Attach caller storage to the compressed buffer.
+ * \ingroup xrif_test_init
+ */
 START_TEST (set_compressed_noerrors)
 {
    //Verfiy that the compress buffer setup works properly
@@ -409,6 +448,11 @@ START_TEST (set_compressed_noerrors)
 }
 END_TEST
 
+/// set_compressed_errors
+/**
+ * Reject invalid storage for the compressed buffer.
+ * \ingroup xrif_test_init
+ */
 START_TEST (set_compressed_errors)
 {
    //Verfiy that the raw buffer returns expected errors.
@@ -446,9 +490,17 @@ START_TEST (set_compressed_errors)
 }
 END_TEST
 
-/// \test \ref xrif_allocate_raw sets the raw buffer, capacity and ownership until \ref xrif_reset.
+/// allocate_raw_noerrors
+/**
+ * xrif_allocate_raw() sets the raw buffer, capacity and ownership until xrif_reset().
+ * \ingroup xrif_test_init
+ */
 START_TEST( allocate_raw_noerrors )
 {
+#ifdef __DOXY_ONLY__
+    xrif_allocate_raw();
+    xrif_reset();
+#endif
     xrif_handle hand;
     ck_assert_int_eq( xrif_impl_initialize_handle( &hand ), XRIF_NOERROR );
     ck_assert_int_eq( xrif_impl_set_size( &hand, 120, 120, 3, 120, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
@@ -475,6 +527,11 @@ static uint64_t header_uint( const char *header, size_t offset, size_t bytes )
     return value;
 }
 
+/// header_write
+/**
+ * Write the default compression header.
+ * \ingroup xrif_test_init
+ */
 START_TEST (header_write)
 {
    //This test verifies that header fields are correctly populated
@@ -519,6 +576,11 @@ START_TEST (header_write)
 }
 END_TEST
 
+/// header_write_lz4hc
+/**
+ * Check the serialized lz4hc settings.
+ * \ingroup xrif_test_init
+ */
 START_TEST (header_write_lz4hc)
 {
    //This test verifies that header fields are correctly populated
@@ -571,6 +633,11 @@ START_TEST (header_write_lz4hc)
 }
 END_TEST
 
+/// header_write_fastlz
+/**
+ * Check the serialized fastlz settings.
+ * \ingroup xrif_test_init
+ */
 START_TEST (header_write_fastlz)
 {
    //This test verifies that header fields are correctly populated
@@ -623,6 +690,11 @@ START_TEST (header_write_fastlz)
 }
 END_TEST
 
+/// header_write_zstd
+/**
+ * Check the serialized zstd settings.
+ * \ingroup xrif_test_init
+ */
 START_TEST (header_write_zstd)
 {
    //This test verifies that header fields are correctly populated
@@ -670,6 +742,11 @@ START_TEST (header_write_zstd)
 }
 END_TEST
 
+/// header_write_zlib
+/**
+ * Check the serialized zlib settings.
+ * \ingroup xrif_test_init
+ */
 START_TEST (header_write_zlib)
 {
    //This test verifies that header fields are correctly populated
@@ -719,6 +796,11 @@ START_TEST (header_write_zlib)
 }
 END_TEST
 
+/// header_read
+/**
+ * Read the header and check the decoded settings.
+ * \ingroup xrif_test_init
+ */
 START_TEST (header_read)
 {
    //This test writes a setup handle to a header

@@ -65,3 +65,11 @@ Measure project sources with GCC and LCOV. In an isolated build with XZ, Zstanda
 Add tests for stored versus recalculated rates, timing boundaries, both bytepack entry points, level clamping, Zstandard context replacement and long Rice quotients with every truncated prefix. Method-name checks exposed missing labels for PIXEL0, LZ4HC, FastLZ, zlib, Zstandard and hybrid. Return the names and document the existing unknown sentinel. The new suite passed with external codecs on and off and with sanitizers. C11/C++17 probes and the three Doxygen utility entries passed.
 
 The full pre-XZ coverage target finished at 480/517 functions and 3,516/3,997 lines, the same 37 functions and 481 lines missed as in the short run. Add a second suite covering private null context rejection, invalid dispatch, unsupported samples, odd and even Bayer rows, narrow Paeth, restored single-frame MEAN metadata and centered negative timestamp jitter. All eight checks passed in Release and under ASan/UBSan. Keep guarded failure paths in the denominator, including redundant post-validation null checks, external library errors and process-fatal mutex failures.
+
+The repeat measurement passed all 30 suites with a single trial per randomized geometry and reached 519/519 C functions and 3,873/4,040 lines (95.9%). The line goal remains open.
+
+## Test documentation
+
+Follow the mxlib and MagAO-X test grouping and reverse-reference conventions with XRIF’s Check runner. Use identifiers as briefs, group by suite, resolve duplicate names, preserve legacy anchors and replace test-list directives with direct references. Expose hidden production calls only in the Doxygen pass. Prevent the shared included loop from swallowing test documentation. Correct the duplicate increment anchor, pixel references and nested block comments.
+
+Checked all 255 C cases in the generated HTML groups and representative reverse references for public handles, encode/decode, pixel differencing and wide input. No unresolved links or groups remain. Doxygen still reports 15 legacy configuration and layout warnings. All ten selected CTest suites passed after the case renames.

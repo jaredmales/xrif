@@ -9,7 +9,11 @@
     #include <omp.h>
 #endif
 
-/// \test Round-trip full-range integers through \ref xrif_encode, \ref xrif_encode_auto and a fresh header.
+/// wide_series
+/**
+ * Round-trip full-range integers through xrif_encode(), xrif_encode_auto() and a fresh header.
+ * \ingroup xrif_test_wide
+ */
 START_TEST( wide_series )
 {
     const int types[]      = { XRIF_TYPECODE_INT32, XRIF_TYPECODE_UINT32, XRIF_TYPECODE_INT64, XRIF_TYPECODE_UINT64 };
@@ -71,7 +75,11 @@ START_TEST( wide_series )
 }
 END_TEST
 
-/// \test Check exact wide means including the full unsigned range and half-way ties.
+/// wide_limits
+/**
+ * Check exact wide means including the full unsigned range and half-way ties.
+ * \ingroup xrif_test_wide
+ */
 START_TEST( wide_limits )
 {
     xrif_t id;

@@ -34,8 +34,12 @@ static void workers( xrif_t id, int n )
 }
 /// \endcond
 
-/// \test Check \ref xrif_configure, \ref xrif_min_compressed_size and incompatible \ref xrif_encode_auto requests.
-START_TEST( configuration )
+/// rice_configuration
+/**
+ * Check xrif_configure(), xrif_min_compressed_size() and incompatible xrif_encode_auto() requests.
+ * \ingroup xrif_test_rice
+ */
+START_TEST( rice_configuration )
 {
     xrif_t id = configured( 65, XRIF_TYPECODE_INT16 );
     ck_assert_str_eq( xrif_compress_method_string( XRIF_COMPRESS_RICE ), "Rice" );
@@ -67,7 +71,11 @@ START_TEST( configuration )
 }
 END_TEST
 
-/// \test Compare \ref xrif_encode with the worked Rice example and check \ref xrif_decode on invalid streams.
+/// wire
+/**
+ * Compare xrif_encode() with the worked Rice example and check xrif_decode() on invalid streams.
+ * \ingroup xrif_test_rice
+ */
 START_TEST( wire )
 {
     const uint16_t      pixels[]   = { 100, 101, 99, 102 };
@@ -103,7 +111,11 @@ START_TEST( wire )
 }
 END_TEST
 
-/// \test Check the fixed chunk boundary, little-endian lengths and predictor restart in \ref xrif_encode.
+/// directory
+/**
+ * Check the fixed chunk boundary, little-endian lengths and predictor restart in xrif_encode().
+ * \ingroup xrif_test_rice
+ */
 START_TEST( directory )
 {
     xrif_t id = configured( 65537, XRIF_TYPECODE_INT16 );
@@ -130,8 +142,12 @@ START_TEST( directory )
 }
 END_TEST
 
-/// \test Compare staged and full \ref xrif_encode and \ref xrif_decode with unaligned storage across worker counts.
-START_TEST( roundtrip )
+/// rice_roundtrip
+/**
+ * Compare staged and full xrif_encode() and xrif_decode() with unaligned storage across worker counts.
+ * \ingroup xrif_test_rice
+ */
+START_TEST( rice_roundtrip )
 {
     const uint32_t sizes[]  = { 1, 31, 32, 33, 65535, 65536, 65537, 4 * 65536 + 3, 64 * 65536 + 1 };
     uint32_t       n        = sizes[_i];
@@ -226,10 +242,10 @@ int main( void )
     Suite *suite = suite_create( "rice" );
     TCase *tests = tcase_create( "chunks" );
     tcase_set_timeout( tests, 60 );
-    tcase_add_test( tests, configuration );
+    tcase_add_test( tests, rice_configuration );
     tcase_add_test( tests, wire );
     tcase_add_test( tests, directory );
-    tcase_add_loop_test( tests, roundtrip, 0, 9 );
+    tcase_add_loop_test( tests, rice_roundtrip, 0, 9 );
     suite_add_tcase( suite, tests );
     SRunner *runner = srunner_create( suite );
     srunner_run_all( runner, CK_NORMAL );

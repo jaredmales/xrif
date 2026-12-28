@@ -5,7 +5,11 @@
 #include <check.h>
 #include <string.h>
 
-/// Verify XZ configuration, stream integrity and both payload locations.
+/// xz_stream
+/**
+ * Verify XZ configuration, stream integrity and both payload locations.
+ * \ingroup xrif_test_xz
+ */
 START_TEST( xz_stream )
 {
     xrif_t id;

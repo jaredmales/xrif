@@ -16,8 +16,8 @@ To-dos as of 2026-12-27:
 [] check test coverage
    - goal is 100% function and line coverage
    - implement additional tests as needed
-[] switch test doxygen documentation to the method used in mxlib and MagAO-X
-   - See those AGENTS.md and examples in code 
+[x] switch test doxygen documentation to the method used in mxlib and MagAO-X
+   - See those AGENTS.md and examples in code
    - update this repo's AGENTS.md as needed
 [] create a c++ class wrapper for xrif, called something like xrif 
    - hide handle creation, etc, in c'tor and d'tor

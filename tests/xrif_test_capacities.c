@@ -714,10 +714,20 @@ static void rejected( fixture *f, transform_fn fn, xrif_error_t expected, const 
 }
 /// \endcond
 
-/// \test Original F03 boundaries through \ref xrif_difference_previous, \ref xrif_difference,
-/// \ref xrif_unreorder_bytepack, and \ref xrif_unreorder, including the independently short source.
+/// original_reproductions
+/**
+ * Original F03 boundaries through xrif_difference_previous(), xrif_difference(),
+ * xrif_unreorder_bytepack(), and xrif_unreorder(), including the independently short source.
+ * \ingroup xrif_test_capacities
+ */
 START_TEST( original_reproductions )
 {
+#ifdef __DOXY_ONLY__
+    xrif_difference_previous();
+    xrif_difference();
+    xrif_unreorder_bytepack();
+    xrif_unreorder();
+#endif
     transform_fn operations[] = { xrif_impl_difference_previous,
                                   xrif_impl_difference,
                                   xrif_impl_unreorder_bytepack,
@@ -751,13 +761,31 @@ START_TEST( original_reproductions )
 }
 END_TEST
 
-/// \test Byte boundaries for \ref xrif_difference, \ref xrif_undifference, and every active
-/// method/typed entry in pairs; reorder coverage includes \ref xrif_reorder, \ref xrif_unreorder,
-/// \ref xrif_reorder_none, \ref xrif_unreorder_none, \ref xrif_reorder_bytepack,
-/// \ref xrif_unreorder_bytepack, \ref xrif_reorder_bytepack_renibble,
-/// \ref xrif_unreorder_bytepack_renibble, \ref xrif_reorder_bitpack, and \ref xrif_unreorder_bitpack.
+/// rejection_matrix
+/**
+ * Byte boundaries for xrif_difference(), xrif_undifference(), and every active
+ * method/typed entry in pairs; reorder coverage includes xrif_reorder(), xrif_unreorder(),
+ * xrif_reorder_none(), xrif_unreorder_none(), xrif_reorder_bytepack(),
+ * xrif_unreorder_bytepack(), xrif_reorder_bytepack_renibble(),
+ * xrif_unreorder_bytepack_renibble(), xrif_reorder_bitpack(), and xrif_unreorder_bitpack().
+ * \ingroup xrif_test_capacities
+ */
 START_TEST( rejection_matrix )
 {
+#ifdef __DOXY_ONLY__
+    xrif_difference();
+    xrif_undifference();
+    xrif_reorder();
+    xrif_unreorder();
+    xrif_reorder_none();
+    xrif_unreorder_none();
+    xrif_reorder_bytepack();
+    xrif_unreorder_bytepack();
+    xrif_reorder_bytepack_renibble();
+    xrif_unreorder_bytepack_renibble();
+    xrif_reorder_bitpack();
+    xrif_unreorder_bitpack();
+#endif
     const transform_pair *pair         = &pairs[_i];
     transform_fn          operations[] = { pair->m_forward, pair->m_inverse };
     int                   prefixes[]   = { pair->m_difference, XRIF_DIFFERENCE_FIRST, XRIF_DIFFERENCE_PREVIOUS0 };
@@ -804,7 +832,11 @@ START_TEST( rejection_matrix )
 }
 END_TEST
 
-/// \test The same direct entries reject null storage, stale cached geometry, and typed-width mismatches.
+/// invalid_prerequisites
+/**
+ * The same direct entries reject null storage, stale cached geometry, and typed-width mismatches.
+ * \ingroup xrif_test_capacities
+ */
 START_TEST( invalid_prerequisites )
 {
     const transform_pair *pair         = &pairs[_i];
@@ -864,7 +896,11 @@ static const transform_pair *positive_pair( int index )
 }
 /// \endcond
 
-/// \test Exact and oversized buffers round-trip the supported difference/NONE/BYTEPACK/RENIBBLE pairs.
+/// exact_and_oversized
+/**
+ * Exact and oversized buffers round-trip the supported difference/NONE/BYTEPACK/RENIBBLE pairs.
+ * \ingroup xrif_test_capacities
+ */
 START_TEST( exact_and_oversized )
 {
     const transform_pair *pair       = positive_pair( _i );
@@ -897,9 +933,17 @@ START_TEST( exact_and_oversized )
 }
 END_TEST
 
-/// \test \ref xrif_encode and \ref xrif_decode check raw and reordered capacities independently.
+/// pipeline_capacities
+/**
+ * xrif_encode() and xrif_decode() check raw and reordered capacities independently.
+ * \ingroup xrif_test_capacities
+ */
 START_TEST( pipeline_capacities )
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#endif
     int codec    = _i / 8 ? XRIF_COMPRESS_LZ4 : XRIF_COMPRESS_NONE;
     int on_raw   = ( _i / 4 ) % 2;
     int decoding = ( _i / 2 ) % 2;
@@ -973,9 +1017,17 @@ START_TEST( pipeline_capacities )
 }
 END_TEST
 
-/// \test All-NONE \ref xrif_encode / \ref xrif_decode need no reordered buffer in either storage mode.
-START_TEST( none_shortcut )
+/// capacities_none_shortcut
+/**
+ * All-NONE xrif_encode() / xrif_decode() need no reordered buffer in either storage mode.
+ * \ingroup xrif_test_capacities
+ */
+START_TEST( capacities_none_shortcut )
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#endif
     int    on_raw = _i % 2;
     int    fault  = _i / 2;
     xrif_context h;
@@ -1029,7 +1081,7 @@ int main( void )
     tcase_add_loop_test( tests, invalid_prerequisites, 0, count );
     tcase_add_loop_test( tests, exact_and_oversized, 0, positives );
     tcase_add_loop_test( tests, pipeline_capacities, 0, 16 );
-    tcase_add_loop_test( tests, none_shortcut, 0, 4 );
+    tcase_add_loop_test( tests, capacities_none_shortcut, 0, 4 );
     suite_add_tcase( suite, tests );
     SRunner *runner = srunner_create( suite );
     srunner_run_all( runner, CK_NORMAL );

@@ -172,7 +172,11 @@ static xrif_t image( void )
 }
 /// \endcond
 
-/// \test \ref xrif_new reserves a slot, rolls back failure and rejects a second creator at capacity.
+/// registry_capacity
+/**
+ * xrif_new() reserves a slot, rolls back failure and rejects a second creator at capacity.
+ * \ingroup xrif_test_registry
+ */
 START_TEST( registry_capacity )
 {
     xrif_t id = 123;
@@ -208,9 +212,16 @@ START_TEST( registry_capacity )
 }
 END_TEST
 
-/// \test Two concurrent \ref xrif_write_header calls keep writers and deletion out until both release.
+/// registry_readers
+/**
+ * Two concurrent xrif_write_header() calls keep writers and deletion out until both release.
+ * \ingroup xrif_test_registry
+ */
 START_TEST( registry_readers )
 {
+#ifdef __DOXY_ONLY__
+    xrif_write_header();
+#endif
     xrif_t id = image();
     worker a, b;
     start( &a, WRITE_HEADER, id );
@@ -239,7 +250,11 @@ START_TEST( registry_readers )
 }
 END_TEST
 
-/// \test \ref xrif_encode and \ref xrif_decode exclude all other access, even when a codec will fail.
+/// registry_writers
+/**
+ * xrif_encode() and xrif_decode() exclude all other access, even when a codec will fail.
+ * \ingroup xrif_test_registry
+ */
 START_TEST( registry_writers )
 {
     xrif_t stale = image();
@@ -293,7 +308,11 @@ START_TEST( registry_writers )
 }
 END_TEST
 
-/// \test \ref xrif_delete invalidates aliases before cleanup and never restores them on cleanup failure.
+/// registry_delete
+/**
+ * xrif_delete() invalidates aliases before cleanup and never restores them on cleanup failure.
+ * \ingroup xrif_test_registry
+ */
 START_TEST( registry_delete )
 {
     xrif_t id = image(), alias = id;
@@ -325,7 +344,11 @@ START_TEST( registry_delete )
 }
 END_TEST
 
-/// \test Invalid indices and exhausted counters never wrap into an unintended slot.
+/// registry_limits
+/**
+ * Invalid indices and exhausted counters never wrap into an unintended slot.
+ * \ingroup xrif_test_registry
+ */
 START_TEST( registry_limits )
 {
     xrif_t id = image();

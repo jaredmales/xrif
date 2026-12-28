@@ -201,15 +201,27 @@ static void equal_bytes( const char *actual,
 }
 /// \endcond
 
-/// \anchor pixel_parallel_references
-/// \test All typed PIXEL0 functions (\ref xrif_difference_pixel0_sint8, \ref xrif_difference_pixel0_sint16,
-/// \ref xrif_difference_pixel0_sint32, \ref xrif_difference_pixel0_sint64, \ref xrif_undifference_pixel0_sint8,
-/// \ref xrif_undifference_pixel0_sint16, \ref xrif_undifference_pixel0_sint32, \ref xrif_undifference_pixel0_sint64)
-/// and their PIXELL counterparts match independent references. Also tests \ref xrif_difference_pixel0,
-/// \ref xrif_undifference_pixel0, \ref xrif_difference_pixelL, \ref xrif_undifference_pixelL,
-/// \ref xrif_difference, and \ref xrif_undifference with 1/2/4 workers and mixed parallel flags.
+/// independent_directions
+/**
+ * \anchor pixel_parallel_references
+ * All typed PIXEL0 functions (xrif_difference_pixel0_sint8(), xrif_difference_pixel0_sint16(),
+ * xrif_difference_pixel0_sint32(), xrif_difference_pixel0_sint64(), xrif_undifference_pixel0_sint8(),
+ * xrif_undifference_pixel0_sint16(), xrif_undifference_pixel0_sint32(), xrif_undifference_pixel0_sint64())
+ * and their PIXELL counterparts match independent references. Also tests xrif_difference_pixel0(),
+ * xrif_undifference_pixel0(), xrif_difference_pixelL(), xrif_undifference_pixelL(),
+ * xrif_difference(), and xrif_undifference() with 1/2/4 workers and mixed parallel flags.
+ * \ingroup xrif_test_pixel_parallel
+ */
 START_TEST( independent_directions )
 {
+#ifdef __DOXY_ONLY__
+    xrif_difference_pixel0();
+    xrif_undifference_pixel0();
+    xrif_difference_pixelL();
+    xrif_undifference_pixelL();
+    xrif_difference();
+    xrif_undifference();
+#endif
     int method = _i / 24;
     int type   = ( _i / 3 ) % 8;
     int path   = _i % 3;
@@ -262,9 +274,17 @@ START_TEST( independent_directions )
 }
 END_TEST
 
-/// \test \ref xrif_encode / \ref xrif_decode preserve PIXEL0 bytes across serial/parallel modes and source choices.
+/// pipeline_modes
+/**
+ * xrif_encode() / xrif_decode() preserve PIXEL0 bytes across serial/parallel modes and source choices.
+ * \ingroup xrif_test_pixel_parallel
+ */
 START_TEST( pipeline_modes )
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#endif
     int type   = _i / 2;
     int on_raw = _i % 2;
     workers( 4 );
@@ -319,7 +339,11 @@ START_TEST( pipeline_modes )
 }
 END_TEST
 
-/// \test PIXEL0 preflight rejects missing/short storage before launching any plane traversal.
+/// parallel_preflight
+/**
+ * PIXEL0 preflight rejects missing/short storage before launching any plane traversal.
+ * \ingroup xrif_test_pixel_parallel
+ */
 START_TEST( parallel_preflight )
 {
     int type = _i;
@@ -351,7 +375,11 @@ START_TEST( parallel_preflight )
 }
 END_TEST
 
-/// \test Repeated single-/multiple-plane PIXEL0 calls remain deterministic with four workers.
+/// repeated_planes
+/**
+ * Repeated single-/multiple-plane PIXEL0 calls remain deterministic with four workers.
+ * \ingroup xrif_test_pixel_parallel
+ */
 START_TEST( repeated_planes )
 {
     workers( 4 );

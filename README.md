@@ -130,9 +130,9 @@ The current writer emits **version 1**, with a **56-byte header** and an unsigne
 | Format | Header byte order | Payload-length field | Codec-options field |
 | --- | --- | --- | --- |
 | Version 0 | Writer's native byte order | Bytes 36–39, `uint32_t` | Bytes 40–47 |
-| Version 1 | Little-endian | Bytes 40–47, `uint64_t` | Bytes 48–55 |
+| Version 1 | Little-endian | Bytes 40–47, `uint64_t` | Bytes 48–51 |
 
-See [the complete header specification](doc/header-format.md) for every field's byte offsets, signed method identifiers, codec options, size limits, and migration guidance. Payload lengths exclude the header. Host address-space and codec limits still apply.
+Version 1 stores the configured MEAN limit, AUTO selection flag, effective predictor, single-image fallback and adaptive zlib preference. Use `xrif_auto_selected(id)` to distinguish an automatic choice from a fixed predictor. See [the complete header specification](doc/header-format.md) for every field's byte offsets, signed method identifiers, codec options, size limits, and migration guidance. Payload lengths exclude the header. Host address-space and codec limits still apply.
 
 Allocate new headers using `XRIF_HEADER_SIZE`, and prefer the capacity-checked `xrif_write_header_sized` / `xrif_read_header_sized` APIs. Recompile callers that used a hard-coded 48-byte writer buffer. Older libraries reject version 1; the new reader retains version-0 support.
 

@@ -139,7 +139,7 @@ START_TEST( limits )
 }
 END_TEST
 
-/// \test Decode a MEAN header without the encoder's sample limit, using both payload locations.
+/// \test Decode a MEAN header with the encoder's sample limit, using both payload locations.
 START_TEST( roundtrip )
 {
     const int reorder[] = { XRIF_REORDER_BITPACK,
@@ -183,7 +183,7 @@ START_TEST( roundtrip )
     ck_assert_int_eq( xrif_read_header_sized( id, &length, header, sizeof( header ) ), XRIF_NOERROR );
     ck_assert_int_eq( xrif_difference_method( id ), XRIF_DIFFERENCE_MEAN );
     ck_assert_uint_eq( xrif_frames( id ), frames );
-    ck_assert_uint_eq( xrif_mean_size( id ), 100 );
+    ck_assert_uint_eq( xrif_mean_size( id ), 3 );
     ck_assert_int_eq( xrif_set_compress_on_raw( id, on_raw ), XRIF_NOERROR );
     ck_assert_int_eq( xrif_set_compress_direction( id, XRIF_DIRECTION_DECOMPRESS ), XRIF_NOERROR );
     ck_assert_int_eq( xrif_allocate( id ), XRIF_NOERROR );
@@ -260,6 +260,36 @@ START_TEST( automatic )
 }
 END_TEST
 
+/// \test Check \ref xrif_auto_selected and version-1 metadata across successful and failed reads.
+START_TEST( metadata )
+{
+    xrif_t   id = cube( 8, 1, 16, XRIF_TYPECODE_INT16, XRIF_REORDER_BITPACK, XRIF_COMPRESS_LZ4, 1 );
+    char     header[XRIF_HEADER_SIZE];
+    uint32_t length = 0;
+    memset( xrif_raw_buffer( id ), 0, xrif_raw_size( id ) );
+    ck_assert_int_eq( xrif_set_mean_size( id, 0 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_encode_auto( id ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_auto_selected( id ), 1 );
+    ck_assert_int_eq( xrif_write_header( header, id ), XRIF_NOERROR );
+    ck_assert_int_eq( header[52], 5 );
+    ck_assert_int_eq( xrif_reset( id ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_auto_selected( id ), 0 );
+    ck_assert_int_eq( xrif_read_header( id, &length, header ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_auto_selected( id ), 1 );
+    ck_assert_int_eq( xrif_difference_method( id ), XRIF_DIFFERENCE_PREVIOUS );
+    ck_assert_uint_eq( xrif_mean_size( id ), 0 );
+    header[52] = 8;
+    ck_assert_int_eq( xrif_read_header( id, &length, header ), XRIF_ERROR_BADHEADER );
+    ck_assert_int_eq( xrif_auto_selected( id ), 1 );
+    header[52] = 0;
+    ck_assert_int_eq( xrif_read_header( id, &length, header ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_auto_selected( id ), 0 );
+    ck_assert_uint_eq( xrif_mean_size( id ), 100 );
+    ck_assert_int_eq( xrif_delete( id ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_auto_selected( id ), XRIF_ERROR_INVALID_HANDLE );
+}
+END_TEST
+
 /// Run the MEAN regression suite.
 int main( void )
 {
@@ -275,6 +305,7 @@ int main( void )
     tcase_add_loop_test( tests, roundtrip, 0, 12 );
     tcase_add_test( tests, single );
     tcase_add_test( tests, automatic );
+    tcase_add_test( tests, metadata );
     suite_add_tcase( suite, tests );
     SRunner *runner = srunner_create( suite );
     srunner_run_all( runner, CK_NORMAL );

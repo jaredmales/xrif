@@ -628,7 +628,7 @@ xrif_error_t xrif_set_difference_method( xrif_t handle,        ///< [in/out] the
  * taking the center of each equal interval. Shorter stacks use every frame.
  * Average each pixel independently, rounding ties away from zero. The initial
  * limit is \ref XRIF_MEAN_SIZE_DEFAULT. This encoder setting is independent of
- * buffer sizes and is not serialized. Decoders recover the reference from the payload.
+ * buffer sizes and is recorded in version 1. Decoders recover the reference from the payload.
  *
  * \returns \ref XRIF_NOERROR on success.
  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or \ref XRIF_ERROR_BUSY on conflict.
@@ -1142,6 +1142,15 @@ size_t xrif_compressed_size( xrif_t handle /**< [in] the xrif handle*/);
   */
 xrif_int_t xrif_difference_method( xrif_t handle /**< [in] the xrif handle*/);
 
+/// Check whether AUTO selected the current difference method.
+/** A successful fixed encode, reset or explicit method selection clears the flag.
+ * Reading a header restores it. Use \ref xrif_difference_method for the actual predictor.
+ * \returns 1 for AUTO, 0 for fixed selection or older files without the flag.
+ * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or \ref XRIF_ERROR_BUSY on conflict.
+ * \ingroup access
+ */
+int xrif_auto_selected( xrif_t handle /**< [in] Live handle ID. */ );
+
 /// Get the reorder method of the configured handle.
 /** This simply returns the current value of reorder method.
   *
@@ -1258,6 +1267,8 @@ xrif_error_t xrif_read_header( xrif_t    handle /**< [in/out] Initialized handle
   * XRIF_ERROR_INSUFFICIENT_SIZE for truncated input,
   * XRIF_ERROR_BADHEADER for invalid magic/declared length, XRIF_ERROR_WRONGVERSION for a newer
   * version, or XRIF_ERROR_INVALID_SIZE / XRIF_ERROR_INVALID_TYPE for invalid stream geometry.
+  * The reader restores the MEAN limit, AUTO selection flag and adaptive zlib preference.
+  * Headers without these fields use 100 frames, fixed selection and ordinary zlib.
   * Bytes beyond the version's fixed fields are skipped according to the declared header length.
   * \ingroup header
   */
@@ -2372,8 +2383,8 @@ xrif_error_t xrif_shutdown_zlib(xrif_t handle );
 /** Disabled by default. At nonzero levels with Z_RLE, reordered inputs of at least 256 KiB
  * are sampled in blocks to choose between stored and run-length encoded DEFLATE data.
  * Parallel compression follows \ref xrif_set_omp_parallel. Other settings and smaller
- * inputs use ordinary zlib. The preference persists across direction changes and header
- * reads, is cleared by \ref xrif_reset and is never serialized. No reallocation is required.
+ * inputs use ordinary zlib. The preference persists across direction changes. Version 1
+ * headers restore the preference. Legacy headers and \ref xrif_reset clear it.
  *
  * \returns \ref XRIF_NOERROR on success.
  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID.

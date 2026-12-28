@@ -514,7 +514,7 @@ START_TEST (header_write)
    ck_assert( header_uint( header, 40, 8 ) == (uint64_t)hand.m_compressed_size );
    ck_assert( header_uint( header, 48, 2 ) == (uint64_t)hand.m_lz4_acceleration );
    ck_assert( header_uint( header, 50, 2 ) == 0 );
-   ck_assert( header_uint( header, 52, 2 ) == 0 );
+   ck_assert( header_uint( header, 52, 2 ) == 4 );
    ck_assert( header_uint( header, 54, 2 ) == 0 );
 }
 END_TEST
@@ -566,7 +566,7 @@ START_TEST (header_write_lz4hc)
    ck_assert( header_uint( header, 40, 8 ) == (uint64_t)hand.m_compressed_size );
    ck_assert( header_uint( header, 48, 2 ) == (uint64_t)hand.m_lz4hc_level );
    ck_assert( header_uint( header, 50, 2 ) == 0 );
-   ck_assert( header_uint( header, 52, 2 ) == 0 );
+   ck_assert( header_uint( header, 52, 2 ) == 4 );
    ck_assert( header_uint( header, 54, 2 ) == 0 );
 }
 END_TEST
@@ -618,7 +618,7 @@ START_TEST (header_write_fastlz)
    ck_assert( header_uint( header, 40, 8 ) == (uint64_t)hand.m_compressed_size );
    ck_assert( header_uint( header, 48, 2 ) == (uint64_t)hand.m_fastlz_level );
    ck_assert( header_uint( header, 50, 2 ) == 0 );
-   ck_assert( header_uint( header, 52, 2 ) == 0 );
+   ck_assert( header_uint( header, 52, 2 ) == 4 );
    ck_assert( header_uint( header, 54, 2 ) == 0 );
 }
 END_TEST
@@ -665,7 +665,7 @@ START_TEST (header_write_zstd)
    ck_assert( header_uint( header, 34, 2 ) == (uint64_t)hand.m_compress_method );
    ck_assert( header_uint( header, 40, 8 ) == (uint64_t)hand.m_compressed_size );
    ck_assert( (int32_t)header_uint( header, 48, 4 ) == hand.m_zstd_level );
-   ck_assert( header_uint( header, 52, 2 ) == 0 );
+   ck_assert( header_uint( header, 52, 2 ) == 4 );
    ck_assert( header_uint( header, 54, 2 ) == 0 );
 }
 END_TEST
@@ -714,7 +714,7 @@ START_TEST (header_write_zlib)
    ck_assert( header_uint( header, 48, 1 ) == (uint64_t)hand.m_zlib_level );
    ck_assert( header_uint( header, 49, 1 ) == (uint64_t)hand.m_zlib_strategy );
    ck_assert( header_uint( header, 50, 2 ) == 0 );
-   ck_assert( header_uint( header, 52, 2 ) == 0 );
+   ck_assert( header_uint( header, 52, 2 ) == 4 );
    ck_assert( header_uint( header, 54, 2 ) == 0 );
 }
 END_TEST

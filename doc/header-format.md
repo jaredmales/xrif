@@ -22,8 +22,10 @@ Offsets are zero-based and inclusive. These are byte layouts, not C structs; rea
 | Reorder method | `int16_t` | 32–33 | 32–33 |
 | Compression method | `int16_t` | 34–35 | 34–35 |
 | Compressed payload length | `uint32_t` in v0; `uint64_t` in v1 | 36–39 | 40–47 |
-| Reserved, written as zero | Four bytes | — | 36–39 |
-| Codec options | Eight bytes, described below | 40–47 | 48–55 |
+| MEAN sample limit when present | `uint32_t` | — | 36–39 |
+| Codec options | Up to four active bytes | 40–47 | 48–51 |
+| Encoder flags | `uint8_t` | — | 52 |
+| Reserved | Three zero bytes | — | 53–55 |
 
 Version 0 used the writer's **native byte order** for multi-byte fields and had no endianness marker. Legacy files must therefore be read with the same byte order as their writer. Version 1 defines **little-endian** header integers, with signed fields encoded in two's complement. Its encoder writes reserved and unused option bytes as zero; readers ignore them. This header convention does not convert the image payload's element byte order or make existing reorder algorithms endian-independent.
 
@@ -31,7 +33,7 @@ The version-1 writer emits exactly 56 bytes (`XRIF_HEADER_SIZE`); `XRIF_HEADER_S
 
 ## Codec options
 
-Offsets here are relative to the beginning of the eight-byte options area: byte 40 in version 0 or byte 48 in version 1. Multi-byte options follow the corresponding version's byte order.
+Offsets here are relative to the beginning of the codec options area: byte 40 in version 0 or byte 48 in version 1. Multi-byte options follow the corresponding version's byte order.
 
 | Compression method | Option offset | Type | Meaning |
 | --- | --- | --- | --- |
@@ -45,7 +47,20 @@ Offsets here are relative to the beginning of the eight-byte options area: byte 
 | HYBRID (140) | — | — | Fixed BITPACK plane mapping, all option bytes unused |
 | RICE (150) | — | — | Independent 65,536-sample chunks, all option bytes unused |
 
-Remaining option bytes are unused. There is no additional method metadata in the header.
+Unused option bytes are zero. Write the header after encoding and before changing the settings.
+
+## Version 1 encoder flags
+
+| Bit mask | Meaning |
+| --- | --- |
+| 1 | AUTO selected the concrete method at bytes 30–31. Query with `xrif_auto_selected` and repeat selection with `xrif_encode_auto`. |
+| 2 | Adaptive zlib requested. The decoder still uses ordinary inflate. |
+| 4 | Bytes 36–39 hold the MEAN limit. Zero uses all frames. Other values use the smaller of the limit and frame count. |
+| 8 | MEAN requested for one image. The concrete predictor is PIXELL. |
+
+Older headers without these flags restore fixed selection, ordinary zlib and a limit of 100. Ignore unknown flag bits. Runtime settings such as thread count, compression direction and buffer ownership stay local.
+
+MEAN stores one residual per input sample followed by a spatially differenced reference image. The frame count excludes this reference. The decoder reconstructs it from the payload without computing a mean. A single image has no reference.
 
 Codec identifiers and header layouts are independent of build-time codec availability. LZ4/LZ4HC, FastLZ and Rice are bundled. zlib and Zstandard are optional. The generated `xrif_config.h` reports support through `XRIF_HAVE_ZLIB` and `XRIF_HAVE_ZSTD`. Header parsing can read metadata for a disabled codec, but selecting that codec or processing its payload returns `XRIF_ERROR_NOTIMPL`; compression-bound queries return zero. Do not substitute a different codec for the identifier stored in a file.
 
@@ -71,6 +86,7 @@ These are size/type identifiers; not every transform supports every element type
 | 100 | PREVIOUS0: previous-frame reference, first frame left unchanged (deprecated) |
 | 101 | PREVIOUS: previous-frame reference with first-frame pixelL differencing |
 | 200 | FIRST: first-frame reference |
+| 210 | MEAN with a stored spatially differenced reference |
 | 300 | PIXEL0: preceding-pixel differencing |
 | 310 | PIXELL: row/column differencing |
 
@@ -121,7 +137,7 @@ Uncompressed bytes are `width × height × depth × frames × xrif_typesize(type
 
 - **LZ4/LZ4HC:** one block is limited to bundled `LZ4_MAX_INPUT_SIZE` (2,113,929,216 input bytes). The API uses signed `int` lengths. XRIF does not add a chunked LZ4 container.
 - **FastLZ:** signed `int` input/output limits apply, including the worst-case output bound. For inputs below the bundled API's documented 16-byte minimum, XRIF writes the same literal-run encoding directly, preserving tiny-image support without calling the backend on an unsupported length. Output capacity is at least 66 bytes and at least input plus 5% rounded upward.
-- **zlib:** XRIF uses a single zlib stream. The ordinary encoder and decoder use windows of at most `UINT_MAX` bytes and maintain wide totals between calls. The optional adaptive encoder assembles byte-aligned DEFLATE fragments under one zlib header and one Adler-32 trailer. The adaptive preference and worker count are local settings. The serialized level and strategy still describe the configured zlib compressor. The bound query must fit `uLong`, `size_t`, and the checked 64-bit bound arithmetic. On ordinary 64-bit Linux this permits streams larger than 4 GiB.
+- **zlib:** XRIF uses a single zlib stream. The ordinary encoder and decoder use windows of at most `UINT_MAX` bytes and maintain wide totals between calls. The optional adaptive encoder assembles byte-aligned DEFLATE fragments under one zlib header and one Adler-32 trailer. Version 1 records the adaptive preference. Worker count remains local. The serialized level and strategy still describe the configured zlib compressor. The bound query must fit `uLong`, `size_t`, and the checked 64-bit bound arithmetic. On ordinary 64-bit Linux this permits streams larger than 4 GiB.
 - **Zstandard:** uses its native `size_t` interface and checked `ZSTD_compressBound` result. Backend size/object limits still apply; data calls reject extents exceeding `PTRDIFF_MAX`.
 - **Rice (150)** requires a compressed bound of 2 × N + ceil(N / 64) + 6 × C bytes within PTRDIFF_MAX. Only per-chunk lengths use the codec's signed `int` interface. The reordered buffer reserves the same bound for scratch. Full encode/decode with separate compressed storage can omit this buffer. Staged compression and decompression require it and operate on the first 2 × N pixel bytes. For more than 64 chunks the codec allocates a temporary table of C + 1 offsets of type `size_t`.
 - **NONE:** uses the checked representation size without a codec-imposed 32-bit limit.

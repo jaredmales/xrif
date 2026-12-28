@@ -323,7 +323,8 @@ xrif_error_t xrif_impl_initialize_handle( xrif_context handle )
    handle->m_difference_method = XRIF_DIFFERENCE_DEFAULT;
    handle->m_default_difference = 1;
    handle->m_mean_size = XRIF_MEAN_SIZE_DEFAULT;
-   
+   handle->m_auto_selected      = 0;
+
    handle->m_reorder_method = XRIF_REORDER_DEFAULT;
    
    handle->m_compress_method = XRIF_COMPRESS_DEFAULT;
@@ -413,6 +414,7 @@ xrif_error_t xrif_impl_set_difference_method( xrif_context handle, int differenc
         return XRIF_ERROR_NULLPTR;
     }
 
+    handle->m_auto_selected = 0;
     switch( difference_method )
     {
     case XRIF_DIFFERENCE_DEFAULT:
@@ -435,6 +437,12 @@ xrif_error_t xrif_impl_set_difference_method( xrif_context handle, int differenc
         return XRIF_ERROR_BADARG;
     }
     return XRIF_NOERROR;
+}
+
+/// Report whether automatic prediction selected the current method.
+int xrif_impl_auto_selected( xrif_context handle )
+{
+    return handle ? handle->m_auto_selected : XRIF_ERROR_NULLPTR;
 }
 
 /// Set the encoder's sample limit without changing the current payload or its reference.
@@ -1098,6 +1106,15 @@ static int xrif_header_method( const char *header, size_t offset, int legacy )
     return value <= INT16_MAX ? (int)value : (int)value - 65536;
 }
 
+/// Version-1 encoder metadata flags at byte 52. Zero preserves early v1 semantics.
+enum
+{
+    header_auto        = 1,
+    header_adaptive    = 2,
+    header_mean_limit  = 4,
+    header_single_mean = 8
+};
+
 xrif_error_t xrif_impl_write_header_sized( char *header, size_t capacity, xrif_context handle )
 {
     if( header == NULL || handle == NULL )
@@ -1127,7 +1144,18 @@ xrif_error_t xrif_impl_write_header_sized( char *header, size_t capacity, xrif_c
     xrif_header_put( header, 30, 2, (uint16_t)xrif_impl_difference_method( handle ) );
     xrif_header_put( header, 32, 2, (uint16_t)handle->m_reorder_method );
     xrif_header_put( header, 34, 2, (uint16_t)handle->m_compress_method );
-    /* Bytes 36..39 are reserved; the 64-bit payload length starts at byte 40. */
+    unsigned flags = handle->m_auto_selected ? header_auto : 0;
+    if( handle->m_zlib_adaptive )
+        flags |= header_adaptive;
+    if( handle->m_difference_method == XRIF_DIFFERENCE_MEAN || handle->m_auto_selected ||
+        handle->m_mean_size != XRIF_MEAN_SIZE_DEFAULT )
+    {
+        flags |= header_mean_limit;
+        xrif_header_put( header, 36, 4, handle->m_mean_size );
+    }
+    if( handle->m_difference_method == XRIF_DIFFERENCE_MEAN && handle->m_frames == 1 )
+        flags |= header_single_mean;
+    xrif_header_put( header, 52, 1, flags );
     xrif_header_put( header, 40, 8, handle->m_compressed_size );
     if( handle->m_compress_method == XRIF_COMPRESS_LZ4 )
         xrif_header_put( header, 48, 2, handle->m_lz4_acceleration );
@@ -1187,7 +1215,18 @@ xrif_impl_read_header_sized( xrif_context handle, uint32_t *header_size, const c
     parsed.m_difference_method  = xrif_header_method( header, 30, legacy );
     parsed.m_reorder_method     = xrif_header_method( header, 32, legacy );
     parsed.m_compress_method    = xrif_header_method( header, 34, legacy );
-    size_t options              = legacy ? 40 : 48;
+    unsigned flags              = legacy ? 0 : (unsigned char)header[52];
+    parsed.m_auto_selected      = !!( flags & header_auto );
+    parsed.m_zlib_adaptive      = !!( flags & header_adaptive );
+    parsed.m_mean_size =
+        flags & header_mean_limit ? (uint32_t)xrif_header_get( header, 36, 4, 0 ) : XRIF_MEAN_SIZE_DEFAULT;
+    if( flags & header_single_mean )
+    {
+        if( parsed.m_frames != 1 || parsed.m_difference_method != XRIF_DIFFERENCE_PIXELL )
+            return XRIF_ERROR_BADHEADER;
+        parsed.m_difference_method = XRIF_DIFFERENCE_MEAN;
+    }
+    size_t options = legacy ? 40 : 48;
     if( parsed.m_compress_method == XRIF_COMPRESS_LZ4 )
         parsed.m_lz4_acceleration = (int)xrif_header_get( header, options, 2, legacy );
     else if( parsed.m_compress_method == XRIF_COMPRESS_LZ4HC )
@@ -1388,7 +1427,10 @@ static xrif_error_t encode( xrif_context handle, int automatic )
  */
 xrif_error_t xrif_impl_encode( xrif_context handle )
 {
-    return encode( handle, 0 );
+    xrif_error_t rv = encode( handle, 0 );
+    if( rv == XRIF_NOERROR )
+        handle->m_auto_selected = 0;
+    return rv;
 }
 
 /// Select a predictor and encode a 16-bit integer cube.
@@ -1406,7 +1448,10 @@ xrif_error_t xrif_impl_encode_auto( xrif_context handle )
     if( rv != XRIF_NOERROR )
         handle->m_difference_method = original;
     else
+    {
         handle->m_default_difference = 0;
+        handle->m_auto_selected      = 1;
+    }
     return rv;
 }
 

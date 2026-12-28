@@ -1,5 +1,5 @@
 To-dos as of 2026-12-27:
-[] update header specification to include new parameters, to include but limited to:
+[x] update header specification to include new parameters, to include but limited to:
    - if auto, which was selected
    - if mean, what the size was
    - any additional things needed to configure exactly as is

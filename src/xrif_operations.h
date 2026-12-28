@@ -28,6 +28,7 @@ XRIF_UPDATE( reset )
 XRIF_SET( set_difference_method, int, difference_method )
 XRIF_SET( set_mean_size, xrif_dimension_t, frames )
 XRIF_GET( xrif_dimension_t, mean_size, 0 )
+XRIF_GET( int, auto_selected, status )
 XRIF_SET( set_reorder_method, int, reorder_method )
 XRIF_OPERATION( xrif_error_t,
                 set_compress_method_direction,

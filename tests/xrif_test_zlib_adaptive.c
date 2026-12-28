@@ -66,7 +66,7 @@ static void check_reader( xrif_t id, const unsigned char *payload, const unsigne
     xrif_t reader;
     ck_assert_int_eq( xrif_new( &reader ), XRIF_NOERROR );
     ck_assert_int_eq( xrif_read_header_sized( reader, &length, header, sizeof( header ) ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_zlib_adaptive( reader ), 0 );
+    ck_assert_int_eq( xrif_zlib_adaptive( reader ), 1 );
     ck_assert_int_eq( xrif_zlib_strategy( reader ), Z_RLE );
     ck_assert_int_eq( xrif_set_compress_direction( reader, XRIF_DIRECTION_DECOMPRESS ), XRIF_NOERROR );
     ck_assert_int_eq( xrif_allocate( reader ), XRIF_NOERROR );

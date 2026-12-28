@@ -56,6 +56,7 @@ typedef struct
      */
 
     xrif_int_t       m_difference_method;  ///< The difference method to use.
+    int              m_auto_selected;      ///< Last successful encoding or parsed header used AUTO.
     int              m_default_difference; ///< Resolve the default again when the sample type changes.
     xrif_dimension_t m_mean_size;          ///< Encoder sample limit, or zero for all frames.
 
@@ -103,7 +104,7 @@ typedef struct
                              /**< Is allocated and configured when the compression method is set to zlib.
                          */
 
-    int m_zlib_adaptive; ///< Opt in to adaptive RLE encoding independently of serialized codec settings.
+    int m_zlib_adaptive; ///< Adaptive RLE encoding preference stored in version 1.
 
     xrif_int_t m_zlib_level; ///< zlib compression level
                              /**< Valid values 0 to 9.  0 is no compression.  1 is fastest, 9 highest compression.

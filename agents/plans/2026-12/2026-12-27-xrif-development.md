@@ -57,3 +57,9 @@ All 36 measured trials and 12 warmups passed. Astronomy used 15,692 / 12,851 / 9
 liblzma is installed locally. Use method 160 with the same AUTO/ON/OFF discovery and installed-package behavior as the other external codecs. Choose preset 1 to favor encoding throughput and use a CRC64 stream. Limit decoder workspace to 64 MiB and reject corrupt data, truncation, trailing bytes or an incorrect output size. No new handle state is needed. Benchmarks expose `--codec xz` for single cases and custom sweep matrices, keeping historical presets stable.
 
 Seven enabled Release tests and two disabled tests passed, including CLI and header-based round trips in both buffer modes. The XZ tests passed with ASan and UBSan. C11 and C++17 static/shared probes round-tripped an XZ stream. Verified the method in the generated Doxygen compression group.
+
+## Coverage and reporting
+
+Measure project sources with GCC and LCOV. In an isolated build with XZ, Zstandard, zlib and OpenMP enabled, all 28 C suites with one randomized trial per geometry reached 482/519 functions and 3,547/4,028 lines. The normal coverage target is also running with full repetition counts. Preserve the baseline and source inventory, including untouched error paths.
+
+Add tests for stored versus recalculated rates, timing boundaries, both bytepack entry points, level clamping, Zstandard context replacement and long Rice quotients with every truncated prefix. Method-name checks exposed missing labels for PIXEL0, LZ4HC, FastLZ, zlib, Zstandard and hybrid. Return the names and document the existing unknown sentinel. The new suite passed with external codecs on and off and with sanitizers. C11/C++17 probes and the three Doxygen utility entries passed.

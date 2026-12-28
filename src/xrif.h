@@ -2933,29 +2933,29 @@ double xrif_ts_difference( struct timespec *ts1 /**< [in] End time or NULL. */,
 /** Returns a pointer to a string describing the difference method.
   *
   * \returns a pointer to the string if `diff_method` is valid
-  * \returns NULL if `diff_method` is not valid
+  * \returns the static string "unknown" for an invalid difference method
   * 
   * \ingroup xrif_utils
-  */  
+  */
 const char * xrif_difference_method_string( int diff_method /**< [in] the difference method */);
 
 /// Get a string describing the reordering method
 /** Returns a pointer to a string describing the reordering method.
   *
   * \returns a pointer to the string if `reorder_method` is valid
-  * \returns NULL if `reorder_method` is not valid
+  * \returns the static string "unknown" for an invalid reorder method
   * 
   * \ingroup xrif_utils
-  */  
+  */
 const char * xrif_reorder_method_string( int reorder_method /**< [in] the reorder method*/);
 
 /// Get a string describing the compression method
 /** Returns a pointer to a string describing the compression method.
   *
-  * \returns a static string for NONE, LZ4 or RICE, or "unknown" for other method identifiers.
+  * \returns a static method name or "unknown" for an invalid compression method.
   * 
   * \ingroup xrif_utils
-  */  
+  */
 const char * xrif_compress_method_string( int compress_method /**< [in] the compression method*/);
 
 #ifdef __cplusplus

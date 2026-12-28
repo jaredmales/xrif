@@ -2200,6 +2200,8 @@ XRIF_EXPORT const char *xrif_difference_method_string( int diff_method )
           return "timespec";
       case XRIF_DIFFERENCE_PREVIOUS:
          return "previous";
+      case XRIF_DIFFERENCE_PIXEL0:
+          return "pixel0";
       case XRIF_DIFFERENCE_PIXELL:
          return "pixell";
       default:
@@ -2232,6 +2234,16 @@ XRIF_EXPORT const char *xrif_compress_method_string( int compress_method )
          return "none";
       case XRIF_COMPRESS_LZ4:
          return "LZ4";
+      case XRIF_COMPRESS_LZ4HC:
+          return "LZ4HC";
+      case XRIF_COMPRESS_FASTLZ:
+          return "FastLZ";
+      case XRIF_COMPRESS_ZLIB:
+          return "zlib";
+      case XRIF_COMPRESS_ZSTD:
+          return "zstd";
+      case XRIF_COMPRESS_HYBRID:
+          return "hybrid";
       case XRIF_COMPRESS_RICE:
          return "Rice";
       case XRIF_COMPRESS_XZ:

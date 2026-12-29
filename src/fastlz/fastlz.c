@@ -105,9 +105,17 @@ static void fastlz_memcpy(uint8_t* dest, const uint8_t* src, uint32_t count) { m
 
 #if defined(FLZ_ARCH64)
 
-static uint32_t flz_readu32(const void* ptr) { return *(const uint32_t*)ptr; }
+static uint32_t flz_readu32(const void* ptr) {
+  uint32_t value;
+  fastlz_memcpy((uint8_t*)&value, (const uint8_t*)ptr, sizeof(value));
+  return value;
+}
 
-static uint64_t flz_readu64(const void* ptr) { return *(const uint64_t*)ptr; }
+static uint64_t flz_readu64(const void* ptr) {
+  uint64_t value;
+  fastlz_memcpy((uint8_t*)&value, (const uint8_t*)ptr, sizeof(value));
+  return value;
+}
 
 static uint32_t flz_cmp(const uint8_t* p, const uint8_t* q, const uint8_t* r) {
   const uint8_t* start = p;
@@ -125,38 +133,13 @@ static uint32_t flz_cmp(const uint8_t* p, const uint8_t* q, const uint8_t* r) {
   return p - start;
 }
 
-static void flz_copy64(uint8_t* dest, const uint8_t* src, uint32_t count) {
-  const uint64_t* p = (const uint64_t*)src;
-  uint64_t* q = (uint64_t*)dest;
-  if (count < 16) {
-    if (count >= 8) {
-      *q++ = *p++;
-    }
-    *q++ = *p++;
-  } else {
-    *q++ = *p++;
-    *q++ = *p++;
-    *q++ = *p++;
-    *q++ = *p++;
-  }
-}
-
-static void flz_copy256(void* dest, const void* src) {
-  const uint64_t* p = (const uint64_t*)src;
-  uint64_t* q = (uint64_t*)dest;
-  *q++ = *p++;
-  *q++ = *p++;
-  *q++ = *p++;
-  *q++ = *p++;
-}
-
 #endif /* FLZ_ARCH64 */
 
 #if !defined(FLZ_ARCH64)
 
 static uint32_t flz_readu32(const void* ptr) {
   const uint8_t* p = (const uint8_t*)ptr;
-  return (p[3] << 24) | (p[2] << 16) | (p[1] << 8) | p[0];
+  return ((uint32_t)p[3] << 24) | (p[2] << 16) | (p[1] << 8) | p[0];
 }
 
 static uint32_t flz_cmp(const uint8_t* p, const uint8_t* q, const uint8_t* r) {
@@ -164,24 +147,6 @@ static uint32_t flz_cmp(const uint8_t* p, const uint8_t* q, const uint8_t* r) {
   while (q < r)
     if (*p++ != *q++) break;
   return p - start;
-}
-
-static void flz_copy64(uint8_t* dest, const uint8_t* src, uint32_t count) {
-  const uint8_t* p = (const uint8_t*)src;
-  uint8_t* q = (uint8_t*)dest;
-  int c;
-  for (c = 0; c < count * 8; ++c) {
-    *q++ = *p++;
-  }
-}
-
-static void flz_copy256(void* dest, const void* src) {
-  const uint8_t* p = (const uint8_t*)src;
-  uint8_t* q = (uint8_t*)dest;
-  int c;
-  for (c = 0; c < 32; ++c) {
-    *q++ = *p++;
-  }
 }
 
 #endif /* !FLZ_ARCH64 */
@@ -204,47 +169,30 @@ static uint16_t flz_hash(uint32_t v) {
 static uint8_t* flz_literals(uint32_t runs, const uint8_t* src, uint8_t* dest) {
   while (runs >= MAX_COPY) {
     *dest++ = MAX_COPY - 1;
-    flz_copy256(dest, src);
+    fastlz_memcpy(dest, src, MAX_COPY);
     src += MAX_COPY;
     dest += MAX_COPY;
     runs -= MAX_COPY;
   }
   if (runs > 0) {
     *dest++ = runs - 1;
-    flz_copy64(dest, src, runs);
+    fastlz_memcpy(dest, src, runs);
     dest += runs;
   }
   return dest;
 }
 
-/* special case of memcpy: at most 32 bytes */
-static void flz_smallcopy(uint8_t* dest, const uint8_t* src, uint32_t count) {
-#if defined(FLZ_ARCH64)
-  if (count >= 8) {
-    const uint64_t* p = (const uint64_t*)src;
-    uint64_t* q = (uint64_t*)dest;
-    while (count > 8) {
-      *q++ = *p++;
-      count -= 8;
-      dest += 8;
-      src += 8;
-    }
-  }
-#endif
-  fastlz_memcpy(dest, src, count);
-}
-
 static uint8_t* flz_finalize(uint32_t runs, const uint8_t* src, uint8_t* dest) {
   while (runs >= MAX_COPY) {
     *dest++ = MAX_COPY - 1;
-    flz_smallcopy(dest, src, MAX_COPY);
+    fastlz_memcpy(dest, src, MAX_COPY);
     src += MAX_COPY;
     dest += MAX_COPY;
     runs -= MAX_COPY;
   }
   if (runs > 0) {
     *dest++ = runs - 1;
-    flz_smallcopy(dest, src, runs);
+    fastlz_memcpy(dest, src, runs);
     dest += runs;
   }
   return dest;
@@ -316,6 +264,11 @@ int fastlz1_compress(const void* input, int length, void* output) {
 
     /* update the hash at match boundary */
     ip += len;
+    /* The final match may leave only three bytes. No more hash probes follow. */
+    if (FASTLZ_UNLIKELY(ip > ip_bound)) {
+      anchor = ip + 2;
+      break;
+    }
     seq = flz_readu32(ip);
     hash = flz_hash(seq & 0xffffff);
     htab[hash] = ip++ - ip_start;
@@ -460,6 +413,11 @@ int fastlz2_compress(const void* input, int length, void* output) {
 
     /* update the hash at match boundary */
     ip += len;
+    /* The final match may leave only three bytes. No more hash probes follow. */
+    if (FASTLZ_UNLIKELY(ip > ip_bound)) {
+      anchor = ip + 2;
+      break;
+    }
     seq = flz_readu32(ip);
     hash = flz_hash(seq & 0xffffff);
     htab[hash] = ip++ - ip_start;

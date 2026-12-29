@@ -123,7 +123,11 @@ static void check_xrif( const stream_case *s, int on_raw, int path, int fault )
 }
 /// \endcond
 
-/// \test \c fastlz_decompress rejects short input and unusable output before forming pointers.
+/// empty_and_short
+/**
+ * \c fastlz_decompress rejects short input and unusable output before forming pointers.
+ * \ingroup xrif_test_fastlz_bounds
+ */
 START_TEST( empty_and_short )
 {
     unsigned char output[4] = { 0 };
@@ -143,7 +147,11 @@ START_TEST( empty_and_short )
 }
 END_TEST
 
-/// \test Exact allocations expose \c fastlz_decompress overreads; complete terminal matches stay valid.
+/// backend_streams
+/**
+ * Exact allocations expose \c fastlz_decompress overreads; complete terminal matches stay valid.
+ * \ingroup xrif_test_fastlz_bounds
+ */
 START_TEST( backend_streams )
 {
     const stream_case *s      = &streams[_i];
@@ -167,25 +175,45 @@ START_TEST( backend_streams )
 }
 END_TEST
 
-/// \test \ref xrif_decompress_fastlz, \ref xrif_decompress, and \ref xrif_decode preserve bounded errors in both modes.
+/// xrif_streams
+/**
+ * xrif_decompress_fastlz(), xrif_decompress(), and xrif_decode() preserve bounded errors in both modes.
+ * \ingroup xrif_test_fastlz_bounds
+ */
 START_TEST( xrif_streams )
 {
+#ifdef __DOXY_ONLY__
+    xrif_decompress_fastlz();
+    xrif_decompress();
+    xrif_decode();
+#endif
     for( int on_raw = 0; on_raw <= 1; ++on_raw )
         for( int path = 0; path < 3; ++path )
             check_xrif( &streams[_i], on_raw, path, 0 );
 }
 END_TEST
 
-/// \test \ref xrif_decompress_fastlz rejects invalid lengths and short destinations before backend access.
+/// xrif_preflight
+/**
+ * xrif_decompress_fastlz() rejects invalid lengths and short destinations before backend access.
+ * \ingroup xrif_test_fastlz_bounds
+ */
 START_TEST( xrif_preflight )
 {
+#ifdef __DOXY_ONLY__
+    xrif_decompress_fastlz();
+#endif
     for( int on_raw = 0; on_raw <= 1; ++on_raw )
         for( int path = 0; path < 3; ++path )
             check_xrif( &streams[3], on_raw, path, _i );
 }
 END_TEST
 
-/// \test \c fastlz_decompress bounds far-distance tokens at every truncated input prefix.
+/// far_match
+/**
+ * \c fastlz_decompress bounds far-distance tokens at every truncated input prefix.
+ * \ingroup xrif_test_fastlz_bounds
+ */
 START_TEST( far_match )
 {
     /* 8192 literal A bytes, a three-byte far match at distance 8192, then one literal. */
@@ -221,9 +249,17 @@ START_TEST( far_match )
 }
 END_TEST
 
-/// \test Both FastLZ levels round-trip tiny, literal-heavy, and match-heavy data through \ref xrif_encode / \ref xrif_decode.
+/// roundtrips
+/**
+ * Both FastLZ levels round-trip tiny, literal-heavy, and match-heavy data through xrif_encode() / xrif_decode().
+ * \ingroup xrif_test_fastlz_bounds
+ */
 START_TEST( roundtrips )
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#endif
     const size_t sizes[] = { 1, 2, 15, 16, 32, 259, 4096, 9000, 70000 };
     int          level   = _i / 2 + 1;
     int          on_raw  = _i % 2;
@@ -266,7 +302,34 @@ START_TEST( roundtrips )
 }
 END_TEST
 
-/// Run decoder boundaries separately from compression compatibility to isolate existing vendor UBSan warnings.
+/// unaligned_literals
+/** Verify byte-aligned buffers, a short literal run before a match and the final partial run.
+ * \ingroup xrif_test_fastlz_bounds
+ */
+START_TEST( unaligned_literals )
+{
+    for( int n = 16; n <= 128; ++n )
+    {
+        unsigned char *source  = malloc( n + 1 );
+        unsigned char *payload = malloc( 2 * n + 67 );
+        unsigned char *decoded = malloc( n + 3 );
+        ck_assert_ptr_nonnull( source );
+        ck_assert_ptr_nonnull( payload );
+        ck_assert_ptr_nonnull( decoded );
+        for( int i = 0; i < n; ++i )
+            source[i + 1] = (unsigned char)( i % 23 );
+        int bytes = fastlz_compress_level( _i, source + 1, n, payload + 1 );
+        ck_assert_int_gt( bytes, 0 );
+        ck_assert_int_eq( fastlz_decompress( payload + 1, bytes, decoded + 3, n ), n );
+        ck_assert_int_eq( memcmp( source + 1, decoded + 3, n ), 0 );
+        free( decoded );
+        free( payload );
+        free( source );
+    }
+}
+END_TEST
+
+/// Run decoder and compressor boundary checks.
 int main( void )
 {
     Suite *suite  = suite_create( "fastlz_bounds" );
@@ -281,6 +344,7 @@ int main( void )
     suite_add_tcase( suite, bounds );
     TCase *compatibility = tcase_create( "roundtrips" );
     tcase_add_loop_test( compatibility, roundtrips, 0, 4 );
+    tcase_add_loop_test( compatibility, unaligned_literals, 1, 3 );
     suite_add_tcase( suite, compatibility );
     SRunner *runner = srunner_create( suite );
     srunner_run_all( runner, CK_NORMAL );

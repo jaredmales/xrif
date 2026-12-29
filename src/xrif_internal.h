@@ -56,7 +56,8 @@ typedef struct
      */
 
     xrif_int_t       m_difference_method;  ///< The difference method to use.
-    int              m_default_difference; ///< Resolve the default again when the sample type changes.
+    int              m_auto_selected;      ///< Last successful encoding or parsed header used AUTO.
+    int              m_default_difference; ///< 0 fixed, 1 implicit default, 2 explicit MEAN including wide integers.
     xrif_dimension_t m_mean_size;          ///< Encoder sample limit, or zero for all frames.
 
     xrif_int_t m_reorder_method; ///< The method to use for bit reordering.
@@ -103,7 +104,7 @@ typedef struct
                              /**< Is allocated and configured when the compression method is set to zlib.
                          */
 
-    int m_zlib_adaptive; ///< Opt in to adaptive RLE encoding independently of serialized codec settings.
+    int m_zlib_adaptive; ///< Adaptive RLE encoding preference stored in version 1.
 
     xrif_int_t m_zlib_level; ///< zlib compression level
                              /**< Valid values 0 to 9.  0 is no compression.  1 is fastest, 9 highest compression.
@@ -252,6 +253,14 @@ size_t xrif_rice_bound( xrif_context handle );
  */
 xrif_error_t xrif_rice_transfer( xrif_context handle, int decoding, int full );
 
+#if XRIF_HAVE_XZ
+/// Return the XZ output capacity in bytes, or zero for an invalid size.
+size_t xrif_xz_bound( xrif_context handle );
+
+/// Transfer a single XZ stream with exclusive access to the configured buffers.
+xrif_error_t xrif_xz_transfer( xrif_context handle, int decoding );
+#endif
+
 /// Return the maximum hybrid payload size, or zero for unavailable codecs or an incompatible layout.
 size_t xrif_hybrid_bound( xrif_context handle );
 
@@ -346,11 +355,28 @@ xrif_error_t xrif_pack_previous_bytepack( xrif_context handle );
  */
 xrif_error_t xrif_pack_previous_renibble( xrif_context handle );
 
-/// Difference or reconstruct the complete 16-bit MEAN stream, optionally fused with BITPACK.
+/// Difference or reconstruct the complete integer MEAN stream, optionally fused with BITPACK.
 xrif_error_t xrif_mean_transform( xrif_context handle, int inverse, int packed );
 
-/// Choose PREVIOUS, PIXELL or MEAN for validated 16-bit raw data using plane and frame sizes in samples.
+/// Choose PREVIOUS, PIXELL or MEAN for validated integer raw data using plane and frame sizes in samples.
 int xrif_choose_predictor( xrif_context handle, size_t plane, size_t frame );
+/// Predict or reconstruct each integer plane independently with Paeth.
+xrif_error_t xrif_paeth_transform( xrif_context handle, int inverse );
+
+/// Apply the spatial predictor selected by the MEAN variant to a single-frame view.
+xrif_error_t xrif_reference_transform( xrif_context handle, int inverse );
+
+/// Apply or undo second differences on columns of normalized timestamps.
+xrif_error_t xrif_timespec_transform( xrif_context handle, int inverse );
+
+/// Pack or unpack signed and unsigned 32-bit and 64-bit integers in independent groups.
+xrif_error_t xrif_wide_pack( xrif_context handle, int method, int inverse );
+
+/// Apply or reverse the temporal reference for wide integer samples.
+xrif_error_t xrif_wide_mean( xrif_context handle, int inverse );
+
+/// Select a wide integer predictor using sampled folded residuals.
+int xrif_wide_predictor( xrif_context handle, size_t plane, size_t frame, int consider_mean );
 
 /// Pack or unpack 16-bit integers with optional PREVIOUS or PIXELL differencing.
 /** The caller holds exclusive access to a little-endian INT16 or UINT16 series with NONE, PREVIOUS or PIXELL.

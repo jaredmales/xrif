@@ -112,11 +112,8 @@ static inline void pack_bytes( char *low, char *high, size_t i, char first, char
 /** Split the modulo-65536 difference in the same byte order as the raw buffer. */
 static inline void pack_delta( char *low, char *high, size_t i, uint16_t delta )
 {
-    const uint16_t one = 1;
-    if( *(const unsigned char *)&one )
-        pack_bytes( low, high, i, (char)delta, (char)( delta >> 8 ) );
-    else
-        pack_bytes( low, high, i, (char)( delta >> 8 ), (char)delta );
+    const char *bytes = (const char *)&delta;
+    pack_bytes( low, high, i, bytes[0], bytes[1] );
 }
 
 xrif_error_t xrif_pack_previous_bytepack( xrif_context handle )
@@ -208,78 +205,8 @@ xrif_error_t xrif_reorder_bytepack_sint16( xrif_context handle )
 xrif_error_t xrif_reorder_bytepack_sint32( xrif_context handle )
 {
     xrif_geometry geometry;
-    xrif_error_t  size_rv = xrif_validate_reorder( handle, &geometry, 4, XRIF_REORDER_BYTEPACK );
-    if( size_rv != XRIF_NOERROR )
-        return size_rv;
-
-    size_t one_frame, npix;
-
-    if( handle == NULL )
-    {
-        XRIF_ERROR_PRINT( "xrif_reorder_bytepack_sint32", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
-    }
-   
-   if(handle->m_difference_method != XRIF_DIFFERENCE_FIRST && handle->m_difference_method != XRIF_DIFFERENCE_PREVIOUS0)
-   {
-      one_frame = 0;
-      npix      = geometry.m_total_pixels; //pixels not bytes
-   }
-   else //For the deprecated frame-to-frame methods we don't do the first frame.
-   {
-       one_frame = geometry.m_frame_bytes;                                //bytes
-       npix      = ( geometry.m_total_pixels - geometry.m_frame_pixels ); //pixels not bytes
-   }
-
-   if( handle->m_raw_buffer_size < one_frame + npix*handle->m_data_size )
-   {
-      return XRIF_ERROR_INSUFFICIENT_SIZE;
-   }
-   
-   if( handle->m_reordered_buffer_size < one_frame + npix*handle->m_data_size )
-   {
-      return XRIF_ERROR_INSUFFICIENT_SIZE;
-   }
-
-   char * m_raw_buffer = handle->m_raw_buffer + one_frame ;
-   char * m_reordered_buffer = handle->m_reordered_buffer + one_frame;
-   char * m_reordered_buffer2 = m_reordered_buffer + npix;
-   char * m_reordered_buffer3 = m_reordered_buffer2 + npix;
-   char * m_reordered_buffer4 = m_reordered_buffer3 + npix;
-
-   //transfer the reference frame if it's not reordered
-   if(one_frame > 0)  memcpy(handle->m_reordered_buffer,handle->m_raw_buffer, one_frame);
-   
-   #ifndef XRIF_NO_OMP
-   #pragma omp parallel if (handle->m_omp_parallel > 0) 
-   {
-   #pragma omp for
-   #endif
-   for(size_t pix = 0; pix < npix; ++pix)
-   {
-      //Note: a lookup table for this was found to be 2x slower than the following algorithm.
-      int_fast8_t x4 = m_raw_buffer[2*pix];
-      int_fast8_t x3 = m_raw_buffer[2*pix+1];
-      int_fast8_t x2 = m_raw_buffer[2*pix+2];
-      int_fast8_t x1 = m_raw_buffer[2*pix+3];
-
-      if(x4 < 0)
-      {
-         if(x1 == -1)  x1 = 0;
-         else if(x1 == 0) x1 = -1;
-      }
-         
-      m_reordered_buffer[pix] = x4;
-      m_reordered_buffer2[pix] = x3;
-      m_reordered_buffer3[pix] = x2; 
-      m_reordered_buffer4[pix] = x1;
-   }
-   
-   #ifndef XRIF_NO_OMP
-   }
-   #endif
-
-   return XRIF_NOERROR;
+    xrif_error_t  rv = xrif_validate_reorder( handle, &geometry, 4, XRIF_REORDER_BYTEPACK );
+    return rv ? rv : xrif_wide_pack( handle, XRIF_REORDER_BYTEPACK, 0 );
 }
 
 //Dispatch bytepack reordering according to type
@@ -290,24 +217,13 @@ xrif_error_t xrif_impl_reorder_bytepack( xrif_context handle )
     if( size_rv != XRIF_NOERROR )
         return size_rv;
 
-    if( handle == NULL )
-    {
-        XRIF_ERROR_PRINT( "xrif_reorder_bytepack", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
-    }
-   
    if(handle->m_type_code == XRIF_TYPECODE_INT16 || handle->m_type_code == XRIF_TYPECODE_UINT16)
    {
       return xrif_reorder_bytepack_sint16(handle);
    }
-   else if(handle->m_type_code == XRIF_TYPECODE_INT32 || handle->m_type_code == XRIF_TYPECODE_UINT32)
+   else if( xrif_wide_integer( handle ) )
    {
-      return xrif_reorder_bytepack_sint32(handle);
-   }
-   else if(handle->m_type_code == XRIF_TYPECODE_INT64 || handle->m_type_code == XRIF_TYPECODE_UINT64)
-   {
-      XRIF_ERROR_PRINT("xrif_reorder_bytepack", "bytepack reordering not implemented for 64 bit ints");
-      return XRIF_ERROR_NOTIMPL;
+       return xrif_wide_pack( handle, XRIF_REORDER_BYTEPACK, 0 );
    }
    else
    {
@@ -343,12 +259,6 @@ xrif_error_t xrif_unreorder_bytepack_sint16( xrif_context handle )
 
     size_t one_frame, npix;
 
-    if( handle == NULL )
-    {
-        XRIF_ERROR_PRINT( "xrif_unreorder_bytepack_sint16", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
-    }
-   
    if(handle->m_difference_method != XRIF_DIFFERENCE_FIRST && handle->m_difference_method != XRIF_DIFFERENCE_PREVIOUS0)
    {
       one_frame = 0;
@@ -404,25 +314,13 @@ xrif_error_t xrif_impl_unreorder_bytepack( xrif_context handle )
     if( size_rv != XRIF_NOERROR )
         return size_rv;
 
-    if( handle == NULL )
-    {
-        XRIF_ERROR_PRINT( "xrif_unreorder_bytepack", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
-    }
-   
    if(handle->m_type_code == XRIF_TYPECODE_INT16 || handle->m_type_code == XRIF_TYPECODE_UINT16)
    {
       return xrif_unreorder_bytepack_sint16(handle);
    }
-   else if(handle->m_type_code == XRIF_TYPECODE_INT32 || handle->m_type_code == XRIF_TYPECODE_UINT32)
+   else if( xrif_wide_integer( handle ) )
    {
-      XRIF_ERROR_PRINT("xrif_unreorder_bytepack", "bytepack unreordering not implemented for 32 bit ints");
-      return XRIF_ERROR_NOTIMPL;
-   }
-   else if(handle->m_type_code == XRIF_TYPECODE_INT64 || handle->m_type_code == XRIF_TYPECODE_UINT64)
-   {
-      XRIF_ERROR_PRINT("xrif_unreorder_bytepack", "bytepack unreordering not implemented for 64 bit ints");
-      return XRIF_ERROR_NOTIMPL;
+       return xrif_wide_pack( handle, XRIF_REORDER_BYTEPACK, 1 );
    }
    else
    {

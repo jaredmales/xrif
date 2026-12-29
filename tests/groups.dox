@@ -1,0 +1,123 @@
+/** \defgroup xrif_tests XRIF unit tests
+ * \brief Check suites and C++ interface tests grouped by executable.
+ */
+
+/** \defgroup xrif_test_allocations xrif_test_allocations
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_api xrif_test_api
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_ascii xrif_test_ascii
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_capacities xrif_test_capacities
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_configuration xrif_test_configuration
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_contracts xrif_test_contracts
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_decoder_bounds xrif_test_decoder_bounds
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_difference_first_whitenoise xrif_test_difference_first_whitenoise
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_difference_pixel0_whitenoise xrif_test_difference_pixel0_whitenoise
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_difference_pixelL_whitenoise xrif_test_difference_pixelL_whitenoise
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_difference_previous0_whitenoise xrif_test_difference_previous0_whitenoise
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_difference_previous_whitenoise xrif_test_difference_previous_whitenoise
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_fastlz_bounds xrif_test_fastlz_bounds
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_hybrid xrif_test_hybrid
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_increment xrif_test_increment
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_init xrif_test_init
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_mean xrif_test_mean
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_packed_parallel xrif_test_packed_parallel
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_pixel_parallel xrif_test_pixel_parallel
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_registry xrif_test_registry
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_rice xrif_test_rice
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_sizes xrif_test_sizes
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_timespec xrif_test_timespec
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_whitenoise xrif_test_whitenoise
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_wide xrif_test_wide
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_xz xrif_test_xz
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_zlib_adaptive xrif_test_zlib_adaptive
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_files Test sources
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_cpp C++17 interface
+ * \ingroup xrif_tests
+ */
+
+/** \defgroup xrif_test_codec_failures Codec failure handling
+ * \ingroup xrif_tests
+ */

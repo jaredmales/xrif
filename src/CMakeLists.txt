@@ -14,6 +14,9 @@ set(libsrc xrif.c
            xrif_reorder_bitpack.c
            xrif_bitpack_predict.c
            xrif_difference_mean.c
+           xrif_wide.c
+           xrif_paeth.c
+           xrif_timespec.c
            xrif_compress_lz4.c 
            xrif_compress_lz4hc.c 
            xrif_compress_fastlz.c 
@@ -29,6 +32,9 @@ set(libsrc xrif.c
 
 if(XRIF_HAVE_ZLIB)
     list(APPEND libsrc xrif_compress_zlib.c xrif_zlib_adaptive.c)
+endif()
+if(XRIF_HAVE_XZ)
+    list(APPEND libsrc xrif_compress_xz.c)
 endif()
 if(XRIF_HAVE_ZSTD)
     list(APPEND libsrc xrif_compress_zstd.c)
@@ -80,6 +86,9 @@ foreach(library objlib xrif-shared xrif-static)
     if(XRIF_HAVE_ZLIB)
         target_link_libraries(${library} PUBLIC ZLIB::ZLIB)
     endif()
+    if(XRIF_HAVE_XZ)
+        target_link_libraries(${library} PUBLIC LibLZMA::LibLZMA)
+    endif()
     if(XRIF_HAVE_ZSTD)
         target_link_libraries(${library} PUBLIC ZSTD::ZSTD)
     endif()
@@ -101,5 +110,16 @@ include(CMakePackageConfigHelpers)
 configure_package_config_file(${PROJECT_SOURCE_DIR}/cmake/xrifConfig.cmake.in
     ${PROJECT_BINARY_DIR}/xrifConfig.cmake INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/xrif)
 install(EXPORT xrifTargets NAMESPACE xrif:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/xrif)
-install(FILES ${PROJECT_BINARY_DIR}/xrifConfig.cmake ${PROJECT_SOURCE_DIR}/cmake/FindZSTD.cmake
+install(FILES ${PROJECT_BINARY_DIR}/xrifConfig.cmake ${PROJECT_SOURCE_DIR}/cmake/FindZSTD.cmake ${PROJECT_SOURCE_DIR}/cmake/FindXZ.cmake
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/xrif)
+
+# A header-only owner adds no C++ compiler or runtime requirement to the C targets.
+foreach(linkage shared static)
+    set(wrapper xrif-cpp-${linkage})
+    add_library(${wrapper} INTERFACE)
+    target_compile_features(${wrapper} INTERFACE cxx_std_17)
+    target_link_libraries(${wrapper} INTERFACE xrif-${linkage})
+    add_library(xrif::${wrapper} ALIAS ${wrapper})
+    install(TARGETS ${wrapper} EXPORT xrifTargets)
+endforeach()
+install(FILES xrif.hpp DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/xrif)

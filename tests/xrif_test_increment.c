@@ -1,7 +1,6 @@
 /** \file xrif_test_increment.c
   * \brief Test encoding and decoding with incrementing values
   *
-  * \author Jared R. Males (jaredmales@gmail.com)
   *
   * \ingroup xrif_test_files
   */
@@ -119,11 +118,18 @@ int ps[] = {1,2,4,5,27,63,64}; //planes of the cube
 //     pixel0 - none  //
 //***************************************************************//
 
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / none / none
-  * \anchor encode_pixel0_none_none_int16_inc
-  */
+/// encode_pixel0_none_none_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / none / none
+ * \anchor encode_pixel0_none_none_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_none_none_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_NONE)
@@ -133,14 +139,22 @@ START_TEST (encode_pixel0_none_none_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / none / lz4
-  * \anchor encode_pixel0_none_lz4_int16_inc
-  */
+/// encode_pixel0_none_lz4_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / none / lz4
+ * \anchor encode_pixel0_none_lz4_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_none_lz4_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_NONE)
@@ -150,14 +164,22 @@ START_TEST (encode_pixel0_none_lz4_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / none / lz4hc
-  * \anchor encode_pixel0_none_lz4hc_int16_inc
-  */
+/// encode_pixel0_none_lz4hc_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / none / lz4hc
+ * \anchor encode_pixel0_none_lz4hc_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_none_lz4hc_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_NONE)
@@ -167,14 +189,22 @@ START_TEST (encode_pixel0_none_lz4hc_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / none / fastlz
-  * \anchor encode_pixel0_none_fastlz_int16_inc
-  */
+/// encode_pixel0_none_fastlz_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / none / fastlz
+ * \anchor encode_pixel0_none_fastlz_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_none_fastlz_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_NONE)
@@ -184,15 +214,23 @@ START_TEST (encode_pixel0_none_fastlz_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
 #if XRIF_HAVE_ZSTD
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / none / zstd
-  * \anchor encode_pixel0_none_zstd_int16_inc
-  */
+/// encode_pixel0_none_zstd_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / none / zstd
+ * \anchor encode_pixel0_none_zstd_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_none_zstd_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_NONE)
@@ -202,16 +240,24 @@ START_TEST (encode_pixel0_none_zstd_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
 #if XRIF_HAVE_ZLIB
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / none / zlib
-  * \anchor encode_pixel0_none_zlib_int16_inc
-  */
+/// encode_pixel0_none_zlib_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / none / zlib
+ * \anchor encode_pixel0_none_zlib_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_none_zlib_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_NONE)
@@ -221,6 +267,7 @@ START_TEST (encode_pixel0_none_zlib_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
@@ -229,11 +276,18 @@ END_TEST;
 //     pixelL - none  //
 //***************************************************************//
 
-/** Verify full encode/decode for incrementing int16_t values for pixelL / none / none
-  * \anchor encode_pixelL_none_none_int16_inc
-  */
+/// encode_pixelL_none_none_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixelL / none / none
+ * \anchor encode_pixelL_none_none_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixelL_none_none_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_NONE)
@@ -243,14 +297,22 @@ START_TEST (encode_pixelL_none_none_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for pixelL / none / lz4
-  * \anchor encode_pixelL_none_lz4_int16_inc
-  */
+/// encode_pixelL_none_lz4_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixelL / none / lz4
+ * \anchor encode_pixelL_none_lz4_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixelL_none_lz4_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_NONE)
@@ -260,14 +322,22 @@ START_TEST (encode_pixelL_none_lz4_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for pixelL / none / lz4hc
-  * \anchor encode_pixelL_none_lz4hc_int16_inc
-  */
+/// encode_pixelL_none_lz4hc_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixelL / none / lz4hc
+ * \anchor encode_pixelL_none_lz4hc_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixelL_none_lz4hc_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_NONE)
@@ -277,14 +347,22 @@ START_TEST (encode_pixelL_none_lz4hc_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for pixelL / none / fastlz
-  * \anchor encode_pixelL_none_fastlz_int16_inc
-  */
+/// encode_pixelL_none_fastlz_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixelL / none / fastlz
+ * \anchor encode_pixelL_none_fastlz_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixelL_none_fastlz_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_NONE)
@@ -294,15 +372,23 @@ START_TEST (encode_pixelL_none_fastlz_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
 #if XRIF_HAVE_ZSTD
-/** Verify full encode/decode for incrementing int16_t values for pixelL / none / zstd
-  * \anchor encode_pixelL_none_zstd_int16_inc
-  */
+/// encode_pixelL_none_zstd_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixelL / none / zstd
+ * \anchor encode_pixelL_none_zstd_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixelL_none_zstd_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_NONE)
@@ -312,16 +398,24 @@ START_TEST (encode_pixelL_none_zstd_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
 #if XRIF_HAVE_ZLIB
-/** Verify full encode/decode for incrementing int16_t values for pixelL / none / zlib
-  * \anchor encode_pixelL_none_zlib_int16_inc
-  */
+/// encode_pixelL_none_zlib_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixelL / none / zlib
+ * \anchor encode_pixelL_none_zlib_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixelL_none_zlib_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_NONE)
@@ -331,6 +425,7 @@ START_TEST (encode_pixelL_none_zlib_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
@@ -339,21 +434,33 @@ END_TEST;
 //     previous - bytepack  //
 //***************************************************************//
 
-/** \test Verify full encode/decode for incrementing int16_t values for previous / bytepack / LZ4
-  * \anchor encode_previous_bytepack_lz4_int16_inc
-  * 
-  * Functions tested:
-  *  - \ref xrif_encode(xrif_t)
-  *  - \ref xrif_difference(xrif_t)
-  *  - \ref xrif_difference_previous(xrif_t)
-  *  - \ref xrif_difference_previous_sint16(xrif_context)
-  *  - \ref xrif_reorder(xrif_t)
-  *  - \ref xrif_reorder_bytepack_sint16(xrif_context)
-  *  - \ref xrif_compress(xrif_t)
-  *  - \ref xrif_compress_lz4(xrif_t)
-  */
+/// encode_previous_bytepack_lz4_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for previous / bytepack / LZ4
+ * \anchor encode_previous_bytepack_lz4_int16_inc
+ *
+ * Functions tested:
+ * - xrif_encode()(xrif_t)
+ * - xrif_difference()(xrif_t)
+ * - xrif_difference_previous()(xrif_t)
+ * - xrif_difference_previous_sint16()(xrif_context)
+ * - xrif_reorder()(xrif_t)
+ * - xrif_reorder_bytepack_sint16()(xrif_context)
+ * - xrif_compress()(xrif_t)
+ * - xrif_compress_lz4()(xrif_t)
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_previous_bytepack_lz4_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+    xrif_difference();
+    xrif_difference_previous();
+    xrif_reorder();
+    xrif_compress();
+    xrif_compress_lz4();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -363,14 +470,22 @@ START_TEST (encode_previous_bytepack_lz4_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for previous / bytepack / LZ4HC
-  * \anchor encode_previous_bytepack_lz4hc_int16_inc
-  */
+/// encode_previous_bytepack_lz4hc_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for previous / bytepack / LZ4HC
+ * \anchor encode_previous_bytepack_lz4hc_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_previous_bytepack_lz4hc_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -380,15 +495,22 @@ START_TEST (encode_previous_bytepack_lz4hc_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-
-/** Verify full encode/decode for incrementing int16_t values for previous / bytepack / FastLZ
-  * \anchor encode_previous_bytepack_fastlz_int16_inc
-  */
+/// encode_previous_bytepack_fastlz_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for previous / bytepack / FastLZ
+ * \anchor encode_previous_bytepack_fastlz_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_previous_bytepack_fastlz_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -398,15 +520,23 @@ START_TEST (encode_previous_bytepack_fastlz_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
 #if XRIF_HAVE_ZSTD
-/** Verify full encode/decode for incrementing int16_t values for previous / bytepack / zstd
-  * \anchor encode_previous_bytepack_zstd_int16_inc
-  */
+/// encode_previous_bytepack_zstd_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for previous / bytepack / zstd
+ * \anchor encode_previous_bytepack_zstd_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_previous_bytepack_zstd_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -416,16 +546,24 @@ START_TEST (encode_previous_bytepack_zstd_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
 #if XRIF_HAVE_ZLIB
-/** Verify full encode/decode for incrementing int16_t values for previous / bytepack / zlib
-  * \anchor encode_previous_bytepack_zlib_int16_inc
-  */
+/// encode_previous_bytepack_zlib_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for previous / bytepack / zlib
+ * \anchor encode_previous_bytepack_zlib_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_previous_bytepack_zlib_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -435,15 +573,23 @@ START_TEST (encode_previous_bytepack_zlib_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
-/** Verify full encode/decode for incrementing int16_t values for first / bytepack / LZ4
-  * \anchor encode_first_bytepack_lz4_int16_inc
-  */
+/// encode_first_bytepack_lz4_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for first / bytepack / LZ4
+ * \anchor encode_first_bytepack_lz4_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_first_bytepack_lz4_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_FIRST)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -453,14 +599,22 @@ START_TEST (encode_first_bytepack_lz4_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for first / bytepack / LZ4HC
-  * \anchor encode_first_bytepack_lz4hc_int16_inc
-  */
+/// encode_first_bytepack_lz4hc_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for first / bytepack / LZ4HC
+ * \anchor encode_first_bytepack_lz4hc_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_first_bytepack_lz4hc_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_FIRST)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -470,14 +624,22 @@ START_TEST (encode_first_bytepack_lz4hc_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for first / bytepack / FastLZ
-  * \anchor encode_first_bytepack_fastlz_int16_inc
-  */
+/// encode_first_bytepack_fastlz_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for first / bytepack / FastLZ
+ * \anchor encode_first_bytepack_fastlz_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_first_bytepack_fastlz_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_FIRST)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -487,15 +649,23 @@ START_TEST (encode_first_bytepack_fastlz_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
 #if XRIF_HAVE_ZSTD
-/** Verify full encode/decode for incrementing int16_t values for first / bytepack / zstd
-  * \anchor encode_first_bytepack_zstd_int16_inc
-  */
+/// encode_first_bytepack_zstd_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for first / bytepack / zstd
+ * \anchor encode_first_bytepack_zstd_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_first_bytepack_zstd_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_FIRST)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -505,16 +675,24 @@ START_TEST (encode_first_bytepack_zstd_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
 #if XRIF_HAVE_ZLIB
-/** Verify full encode/decode for incrementing int16_t values for first / bytepack / zlib
-  * \anchor encode_first_bytepack_zlib_int16_inc
-  */
+/// encode_first_bytepack_zlib_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for first / bytepack / zlib
+ * \anchor encode_first_bytepack_zlib_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_first_bytepack_zlib_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_FIRST)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -524,6 +702,7 @@ START_TEST (encode_first_bytepack_zlib_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
@@ -532,11 +711,18 @@ END_TEST;
 //     pixel0 - bytepack  //
 //***************************************************************//
 
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack / none
-  * \anchor encode_pixel0_bytepack_lz4_int16_inc
-  */
+/// encode_pixel0_bytepack_none_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack / none
+ * \anchor encode_pixel0_bytepack_none_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_bytepack_none_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -546,14 +732,22 @@ START_TEST (encode_pixel0_bytepack_none_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack / LZ4
-  * \anchor encode_pixel0_bytepack_lz4_int16_inc
-  */
+/// encode_pixel0_bytepack_lz4_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack / LZ4
+ * \anchor encode_pixel0_bytepack_lz4_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_bytepack_lz4_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -563,14 +757,22 @@ START_TEST (encode_pixel0_bytepack_lz4_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack / LZ4HC
-  * \anchor encode_pixel0_bytepack_lz4hc_int16_inc
-  */
+/// encode_pixel0_bytepack_lz4hc_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack / LZ4HC
+ * \anchor encode_pixel0_bytepack_lz4hc_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_bytepack_lz4hc_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -580,14 +782,22 @@ START_TEST (encode_pixel0_bytepack_lz4hc_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack / FastLZ
-  * \anchor encode_pixel0_bytepack_fastlz_int16_inc
-  */
+/// encode_pixel0_bytepack_fastlz_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack / FastLZ
+ * \anchor encode_pixel0_bytepack_fastlz_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_bytepack_fastlz_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -597,15 +807,23 @@ START_TEST (encode_pixel0_bytepack_fastlz_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
 #if XRIF_HAVE_ZSTD
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack / zstd
-  * \anchor encode_pixel0_bytepack_zstd_int16_inc
-  */
+/// encode_pixel0_bytepack_zstd_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack / zstd
+ * \anchor encode_pixel0_bytepack_zstd_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_bytepack_zstd_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -615,16 +833,24 @@ START_TEST (encode_pixel0_bytepack_zstd_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
 #if XRIF_HAVE_ZLIB
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack / zlib
-  * \anchor encode_pixel0_bytepack_zlib_int16_inc
-  */
+/// encode_pixel0_bytepack_zlib_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack / zlib
+ * \anchor encode_pixel0_bytepack_zlib_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_bytepack_zlib_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -634,15 +860,23 @@ START_TEST (encode_pixel0_bytepack_zlib_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
-/** Verify full encode/decode for incrementing int16_t values for pixelL / bytepack / LZ4
-  * \anchor encode_pixelL_bytepack_lz4_int16_inc
-  */
+/// encode_pixelL_bytepack_lz4_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixelL / bytepack / LZ4
+ * \anchor encode_pixelL_bytepack_lz4_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixelL_bytepack_lz4_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -652,14 +886,22 @@ START_TEST (encode_pixelL_bytepack_lz4_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for pixelL / bytepack / LZ4HC
-  * \anchor encode_pixelL_bytepack_lz4hc_int16_inc
-  */
+/// encode_pixelL_bytepack_lz4hc_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixelL / bytepack / LZ4HC
+ * \anchor encode_pixelL_bytepack_lz4hc_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixelL_bytepack_lz4hc_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -669,14 +911,22 @@ START_TEST (encode_pixelL_bytepack_lz4hc_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for pixelL / bytepack / FastLZ
-  * \anchor encode_pixelL_bytepack_fastlz_int16_inc
-  */
+/// encode_pixelL_bytepack_fastlz_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixelL / bytepack / FastLZ
+ * \anchor encode_pixelL_bytepack_fastlz_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixelL_bytepack_fastlz_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -686,15 +936,23 @@ START_TEST (encode_pixelL_bytepack_fastlz_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
 #if XRIF_HAVE_ZSTD
-/** Verify full encode/decode for incrementing int16_t values for pixelL / bytepack / zstd
-  * \anchor encode_pixelL_bytepack_zstd_int16_inc
-  */
+/// encode_pixelL_bytepack_zstd_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixelL / bytepack / zstd
+ * \anchor encode_pixelL_bytepack_zstd_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixelL_bytepack_zstd_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -704,16 +962,24 @@ START_TEST (encode_pixelL_bytepack_zstd_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
 #if XRIF_HAVE_ZLIB
-/** Verify full encode/decode for incrementing int16_t values for pixelL / bytepack / zlib
-  * \anchor encode_pixelL_bytepack_zlib_int16_inc
-  */
+/// encode_pixelL_bytepack_zlib_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixelL / bytepack / zlib
+ * \anchor encode_pixelL_bytepack_zlib_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixelL_bytepack_zlib_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK)
@@ -723,15 +989,23 @@ START_TEST (encode_pixelL_bytepack_zlib_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
-/** Verify full encode/decode for incrementing int16_t values for previous / bytepack-renibble / LZ4
-  * \anchor encode_previous_bytepack_renibble_lz4_int16_inc
-  */
+/// encode_previous_bytepack_renibble_lz4_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for previous / bytepack-renibble / LZ4
+ * \anchor encode_previous_bytepack_renibble_lz4_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_previous_bytepack_renibble_lz4_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -741,14 +1015,22 @@ START_TEST (encode_previous_bytepack_renibble_lz4_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for previous / bytepack-renibble / LZ4HC
-  * \anchor encode_previous_bytepack_renibble_lz4hc_int16_inc
-  */
+/// encode_previous_bytepack_renibble_lz4hc_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for previous / bytepack-renibble / LZ4HC
+ * \anchor encode_previous_bytepack_renibble_lz4hc_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_previous_bytepack_renibble_lz4hc_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -758,14 +1040,22 @@ START_TEST (encode_previous_bytepack_renibble_lz4hc_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for previous / bytepack-renibble / FastLZ
-  * \anchor encode_previous_bytepack_renibble_fastlz_int16_inc
-  */
+/// encode_previous_bytepack_renibble_fastlz_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for previous / bytepack-renibble / FastLZ
+ * \anchor encode_previous_bytepack_renibble_fastlz_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_previous_bytepack_renibble_fastlz_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -775,15 +1065,23 @@ START_TEST (encode_previous_bytepack_renibble_fastlz_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
 #if XRIF_HAVE_ZSTD
-/** Verify full encode/decode for incrementing int16_t values for previous / bytepack-renibble / zstd
-  * \anchor encode_previous_bytepack_renibble_zstd_int16_inc
-  */
+/// encode_previous_bytepack_renibble_zstd_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for previous / bytepack-renibble / zstd
+ * \anchor encode_previous_bytepack_renibble_zstd_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_previous_bytepack_renibble_zstd_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -793,16 +1091,24 @@ START_TEST (encode_previous_bytepack_renibble_zstd_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
 #if XRIF_HAVE_ZLIB
-/** Verify full encode/decode for incrementing int16_t values for previous / bytepack-renibble / zlib
-  * \anchor encode_previous_bytepack_renibble_zlib_int16_inc
-  */
+/// encode_previous_bytepack_renibble_zlib_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for previous / bytepack-renibble / zlib
+ * \anchor encode_previous_bytepack_renibble_zlib_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_previous_bytepack_renibble_zlib_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -812,15 +1118,23 @@ START_TEST (encode_previous_bytepack_renibble_zlib_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
-/** Verify full encode/decode for incrementing int16_t values for first / bytepack-renibble / LZ4
-  * \anchor encode_first_bytepack_renibble_lz4_int16_inc
-  */
+/// encode_first_bytepack_renibble_lz4_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for first / bytepack-renibble / LZ4
+ * \anchor encode_first_bytepack_renibble_lz4_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_first_bytepack_renibble_lz4_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_FIRST)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -830,14 +1144,22 @@ START_TEST (encode_first_bytepack_renibble_lz4_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for first / bytepack-renibble / LZ4HC
-  * \anchor encode_first_bytepack_renibble_lz4hc_int16_inc
-  */
+/// encode_first_bytepack_renibble_lz4hc_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for first / bytepack-renibble / LZ4HC
+ * \anchor encode_first_bytepack_renibble_lz4hc_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_first_bytepack_renibble_lz4hc_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_FIRST)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -847,14 +1169,22 @@ START_TEST (encode_first_bytepack_renibble_lz4hc_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for first / bytepack-renibble / FastLZ
-  * \anchor encode_first_bytepack_renibble_fastlz_int16_inc
-  */
+/// encode_first_bytepack_renibble_fastlz_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for first / bytepack-renibble / FastLZ
+ * \anchor encode_first_bytepack_renibble_fastlz_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_first_bytepack_renibble_fastlz_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_FIRST)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -864,15 +1194,23 @@ START_TEST (encode_first_bytepack_renibble_fastlz_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
 #if XRIF_HAVE_ZSTD
-/** Verify full encode/decode for incrementing int16_t values for first / bytepack-renibble / zstd
-  * \anchor encode_first_bytepack_renibble_zstd_int16_inc
-  */
+/// encode_first_bytepack_renibble_zstd_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for first / bytepack-renibble / zstd
+ * \anchor encode_first_bytepack_renibble_zstd_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_first_bytepack_renibble_zstd_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_FIRST)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -882,16 +1220,24 @@ START_TEST (encode_first_bytepack_renibble_zstd_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
 #if XRIF_HAVE_ZLIB
-/** Verify full encode/decode for incrementing int16_t values for first / bytepack-renibble / zlib
-  * \anchor encode_first_bytepack_renibble_zlib_int16_inc
-  */
+/// encode_first_bytepack_renibble_zlib_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for first / bytepack-renibble / zlib
+ * \anchor encode_first_bytepack_renibble_zlib_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_first_bytepack_renibble_zlib_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_FIRST)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -901,15 +1247,23 @@ START_TEST (encode_first_bytepack_renibble_zlib_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack-renibble / LZ4
-  * \anchor encode_pixel0_bytepack_renibble_lz4_int16_inc
-  */
+/// encode_pixel0_bytepack_renibble_lz4_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack-renibble / LZ4
+ * \anchor encode_pixel0_bytepack_renibble_lz4_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_bytepack_renibble_lz4_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -919,14 +1273,22 @@ START_TEST (encode_pixel0_bytepack_renibble_lz4_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack-renibble / LZ4HC
-  * \anchor encode_pixel0_bytepack_renibble_lz4hc_int16_inc
-  */
+/// encode_pixel0_bytepack_renibble_lz4hc_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack-renibble / LZ4HC
+ * \anchor encode_pixel0_bytepack_renibble_lz4hc_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_bytepack_renibble_lz4hc_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -936,14 +1298,22 @@ START_TEST (encode_pixel0_bytepack_renibble_lz4hc_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack-renibble / FastLZ
-  * \anchor encode_pixel0_bytepack_renibble_fastlz_int16_inc
-  */
+/// encode_pixel0_bytepack_renibble_fastlz_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack-renibble / FastLZ
+ * \anchor encode_pixel0_bytepack_renibble_fastlz_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_bytepack_renibble_fastlz_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -953,15 +1323,23 @@ START_TEST (encode_pixel0_bytepack_renibble_fastlz_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
 #if XRIF_HAVE_ZSTD
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack-renibble / zstd
-  * \anchor encode_pixel0_bytepack_renibble_zstd_int16_inc
-  */
+/// encode_pixel0_bytepack_renibble_zstd_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack-renibble / zstd
+ * \anchor encode_pixel0_bytepack_renibble_zstd_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_bytepack_renibble_zstd_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -971,16 +1349,24 @@ START_TEST (encode_pixel0_bytepack_renibble_zstd_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
 #if XRIF_HAVE_ZLIB
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack-renibble / zlib
-  * \anchor encode_pixel0_bytepack_renibble_zlib_int16_inc
-  */
+/// encode_pixel0_bytepack_renibble_zlib_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / bytepack-renibble / zlib
+ * \anchor encode_pixel0_bytepack_renibble_zlib_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_bytepack_renibble_zlib_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -990,15 +1376,23 @@ START_TEST (encode_pixel0_bytepack_renibble_zlib_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
-/** Verify full encode/decode for incrementing int16_t values for pixelL / bytepack-renibble / LZ4
-  * \anchor encode_pixelL_bytepack_renibble_lz4_int16_inc
-  */
+/// encode_pixelL_bytepack_renibble_lz4_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixelL / bytepack-renibble / LZ4
+ * \anchor encode_pixelL_bytepack_renibble_lz4_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixelL_bytepack_renibble_lz4_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -1008,14 +1402,22 @@ START_TEST (encode_pixelL_bytepack_renibble_lz4_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for pixelL / bytepack-renibble / LZ4HC
-  * \anchor encode_pixelL_bytepack_renibble_lz4hc_int16_inc
-  */
+/// encode_pixelL_bytepack_renibble_lz4hc_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixelL / bytepack-renibble / LZ4HC
+ * \anchor encode_pixelL_bytepack_renibble_lz4hc_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixelL_bytepack_renibble_lz4hc_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -1025,14 +1427,22 @@ START_TEST (encode_pixelL_bytepack_renibble_lz4hc_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for pixelL / bytepack-renibble / FastLZ
-  * \anchor encode_pixelL_bytepack_renibble_fastlz_int16_inc
-  */
+/// encode_pixelL_bytepack_renibble_fastlz_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixelL / bytepack-renibble / FastLZ
+ * \anchor encode_pixelL_bytepack_renibble_fastlz_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixelL_bytepack_renibble_fastlz_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -1042,15 +1452,23 @@ START_TEST (encode_pixelL_bytepack_renibble_fastlz_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
 #if XRIF_HAVE_ZSTD
-/** Verify full encode/decode for incrementing int16_t values for pixelL / bytepack-renibble / zstd
-  * \anchor encode_pixelL_bytepack_renibble_zstd_int16_inc
-  */
+/// encode_pixelL_bytepack_renibble_zstd_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixelL / bytepack-renibble / zstd
+ * \anchor encode_pixelL_bytepack_renibble_zstd_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixelL_bytepack_renibble_zstd_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -1060,16 +1478,24 @@ START_TEST (encode_pixelL_bytepack_renibble_zstd_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
 #if XRIF_HAVE_ZLIB
-/** Verify full encode/decode for incrementing int16_t values for pixelL / bytepack-renibble / zlib
-  * \anchor encode_pixelL_bytepack_renibble_zlib_int16_inc
-  */
+/// encode_pixelL_bytepack_renibble_zlib_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixelL / bytepack-renibble / zlib
+ * \anchor encode_pixelL_bytepack_renibble_zlib_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixelL_bytepack_renibble_zlib_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BYTEPACK_RENIBBLE)
@@ -1079,15 +1505,23 @@ START_TEST (encode_pixelL_bytepack_renibble_zlib_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
-/** Verify full encode/decode for incrementing int16_t values for previous / bitpack / LZ4
-  * \anchor encode_previous_bitpack_lz4_int16_inc
-  */
+/// encode_previous_bitpack_lz4_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for previous / bitpack / LZ4
+ * \anchor encode_previous_bitpack_lz4_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_previous_bitpack_lz4_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -1097,14 +1531,22 @@ START_TEST (encode_previous_bitpack_lz4_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for previous / bitpack / LZ4HC
-  * \anchor encode_previous_bitpack_lz4hc_int16_inc
-  */
+/// encode_previous_bitpack_lz4hc_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for previous / bitpack / LZ4HC
+ * \anchor encode_previous_bitpack_lz4hc_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_previous_bitpack_lz4hc_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -1114,14 +1556,22 @@ START_TEST (encode_previous_bitpack_lz4hc_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for previous / bitpack / FastLZ
-  * \anchor encode_previous_bitpack_fastlz_int16_inc
-  */
+/// encode_previous_bitpack_fastlz_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for previous / bitpack / FastLZ
+ * \anchor encode_previous_bitpack_fastlz_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_previous_bitpack_fastlz_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -1131,15 +1581,23 @@ START_TEST (encode_previous_bitpack_fastlz_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
 #if XRIF_HAVE_ZSTD
-/** Verify full encode/decode for incrementing int16_t values for previous / bitpack / zstd
-  * \anchor encode_previous_bitpack_zstd_int16_inc
-  */
+/// encode_previous_bitpack_zstd_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for previous / bitpack / zstd
+ * \anchor encode_previous_bitpack_zstd_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_previous_bitpack_zstd_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -1149,16 +1607,24 @@ START_TEST (encode_previous_bitpack_zstd_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
 #if XRIF_HAVE_ZLIB
-/** Verify full encode/decode for incrementing int16_t values for previous / bitpack / zlib
-  * \anchor encode_previous_bitpack_zlib_int16_inc
-  */
+/// encode_previous_bitpack_zlib_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for previous / bitpack / zlib
+ * \anchor encode_previous_bitpack_zlib_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_previous_bitpack_zlib_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -1168,15 +1634,23 @@ START_TEST (encode_previous_bitpack_zlib_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
-/** Verify full encode/decode for incrementing int16_t values for first / bitpack / LZ4
-  * \anchor encode_first_bitpack_lz4_int16_inc
-  */
+/// encode_first_bitpack_lz4_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for first / bitpack / LZ4
+ * \anchor encode_first_bitpack_lz4_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_first_bitpack_lz4_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_FIRST)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -1186,14 +1660,22 @@ START_TEST (encode_first_bitpack_lz4_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for first / bitpack / LZ4HC
-  * \anchor encode_first_bitpack_lz4hc_int16_inc
-  */
+/// encode_first_bitpack_lz4hc_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for first / bitpack / LZ4HC
+ * \anchor encode_first_bitpack_lz4hc_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_first_bitpack_lz4hc_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_FIRST)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -1203,14 +1685,22 @@ START_TEST (encode_first_bitpack_lz4hc_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for first / bitpack / FastLZ
-  * \anchor encode_first_bitpack_fastlz_int16_inc
-  */
+/// encode_first_bitpack_fastlz_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for first / bitpack / FastLZ
+ * \anchor encode_first_bitpack_fastlz_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_first_bitpack_fastlz_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_FIRST)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -1220,15 +1710,23 @@ START_TEST (encode_first_bitpack_fastlz_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
 #if XRIF_HAVE_ZSTD
-/** Verify full encode/decode for incrementing int16_t values for first / bitpack / zstd
-  * \anchor encode_first_bitpack_zstd_int16_inc
-  */
+/// encode_first_bitpack_zstd_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for first / bitpack / zstd
+ * \anchor encode_first_bitpack_zstd_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_first_bitpack_zstd_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_FIRST)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -1238,16 +1736,24 @@ START_TEST (encode_first_bitpack_zstd_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
 #if XRIF_HAVE_ZLIB
-/** Verify full encode/decode for incrementing int16_t values for first / bitpack / zlib
-  * \anchor encode_first_bitpack_zlib_int16_inc
-  */
+/// encode_first_bitpack_zlib_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for first / bitpack / zlib
+ * \anchor encode_first_bitpack_zlib_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_first_bitpack_zlib_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_FIRST)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -1257,15 +1763,23 @@ START_TEST (encode_first_bitpack_zlib_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / bitpack / LZ4
-  * \anchor encode_pixel0_bitpack_lz4_int16_inc
-  */
+/// encode_pixel0_bitpack_lz4_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / bitpack / LZ4
+ * \anchor encode_pixel0_bitpack_lz4_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_bitpack_lz4_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -1275,14 +1789,22 @@ START_TEST (encode_pixel0_bitpack_lz4_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / bitpack / LZ4HC
-  * \anchor encode_pixel0_bitpack_lz4hc_int16_inc
-  */
+/// encode_pixel0_bitpack_lz4hc_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / bitpack / LZ4HC
+ * \anchor encode_pixel0_bitpack_lz4hc_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_bitpack_lz4hc_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -1292,14 +1814,22 @@ START_TEST (encode_pixel0_bitpack_lz4hc_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / bitpack / FastLZ
-  * \anchor encode_pixel0_bitpack_fastlz_int16_inc
-  */
+/// encode_pixel0_bitpack_fastlz_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / bitpack / FastLZ
+ * \anchor encode_pixel0_bitpack_fastlz_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_bitpack_fastlz_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -1309,15 +1839,23 @@ START_TEST (encode_pixel0_bitpack_fastlz_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
 #if XRIF_HAVE_ZSTD
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / bitpack / zstd
-  * \anchor encode_pixel0_bitpack_zstd_int16_inc
-  */
+/// encode_pixel0_bitpack_zstd_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / bitpack / zstd
+ * \anchor encode_pixel0_bitpack_zstd_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_bitpack_zstd_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -1327,16 +1865,24 @@ START_TEST (encode_pixel0_bitpack_zstd_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
 #if XRIF_HAVE_ZLIB
-/** Verify full encode/decode for incrementing int16_t values for pixel0 / bitpack / zlib
-  * \anchor encode_pixel0_bitpack_zlib_int16_inc
-  */
+/// encode_pixel0_bitpack_zlib_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixel0 / bitpack / zlib
+ * \anchor encode_pixel0_bitpack_zlib_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixel0_bitpack_zlib_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXEL0)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -1346,15 +1892,23 @@ START_TEST (encode_pixel0_bitpack_zlib_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
-/** Verify full encode/decode for incrementing int16_t values for pixelL / bitpack / LZ4
-  * \anchor encode_pixelL_bitpack_lz4_int16_inc
-  */
+/// encode_pixelL_bitpack_lz4_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixelL / bitpack / LZ4
+ * \anchor encode_pixelL_bitpack_lz4_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixelL_bitpack_lz4_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -1364,14 +1918,22 @@ START_TEST (encode_pixelL_bitpack_lz4_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for pixelL / bitpack / LZ4HC
-  * \anchor encode_pixelL_bitpack_lz4hc_int16_inc
-  */
+/// encode_pixelL_bitpack_lz4hc_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixelL / bitpack / LZ4HC
+ * \anchor encode_pixelL_bitpack_lz4hc_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixelL_bitpack_lz4hc_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -1381,14 +1943,22 @@ START_TEST (encode_pixelL_bitpack_lz4hc_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify full encode/decode for incrementing int16_t values for pixelL / bitpack / FastLZ
-  * \anchor encode_pixelL_bitpack_fastlz_int16_inc
-  */
+/// encode_pixelL_bitpack_fastlz_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixelL / bitpack / FastLZ
+ * \anchor encode_pixelL_bitpack_fastlz_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixelL_bitpack_fastlz_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -1398,15 +1968,23 @@ START_TEST (encode_pixelL_bitpack_fastlz_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
 #if XRIF_HAVE_ZSTD
-/** Verify full encode/decode for incrementing int16_t values for pixelL / bitpack / zstd
-  * \anchor encode_pixelL_bitpack_zstd_int16_inc
-  */
+/// encode_pixelL_bitpack_zstd_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixelL / bitpack / zstd
+ * \anchor encode_pixelL_bitpack_zstd_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixelL_bitpack_zstd_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -1416,16 +1994,24 @@ START_TEST (encode_pixelL_bitpack_zstd_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif
 
 #if XRIF_HAVE_ZLIB
-/** Verify full encode/decode for incrementing int16_t values for pixelL / bitpack / zlib
-  * \anchor encode_pixelL_bitpack_zlib_int16_inc
-  */
+/// encode_pixelL_bitpack_zlib_int16_inc
+/**
+ * Verify full encode/decode for incrementing int16_t values for pixelL / bitpack / zlib
+ * \anchor encode_pixelL_bitpack_zlib_int16_inc
+ * \ingroup xrif_test_increment
+ */
 START_TEST (encode_pixelL_bitpack_zlib_int16_inc)
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#else
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
    #define XRIF_TESTLOOP_REORDER (XRIF_REORDER_BITPACK)
@@ -1435,6 +2021,7 @@ START_TEST (encode_pixelL_bitpack_zlib_int16_inc)
    #define XRIF_TESTLOOP_DECODE xrif_decode
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 #endif

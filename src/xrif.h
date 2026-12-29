@@ -173,13 +173,20 @@ typedef uint32_t xrif_dimension_t;
   */
 #define XRIF_DIFFERENCE_FIRST (200)
 
-/// Temporal mean differencing for INT16 and UINT16 cubes.
+/// Temporal mean differencing for signed or unsigned 16-, 32- and 64-bit cubes.
 /** Store one residual per input pixel followed by the PIXELL-differenced reference.
  * The header retains the original dimensions. Single frames use PIXELL directly.
  * \see xrif_set_mean_size
  * \ingroup diff_methods
  */
 #define XRIF_DIFFERENCE_MEAN (210)
+
+/// Temporal mean differencing with a Paeth-predicted reference.
+/** Uses the same sample settings and layout as \ref XRIF_DIFFERENCE_MEAN.
+ * A single image uses \ref XRIF_DIFFERENCE_PAETH directly.
+ * \ingroup diff_methods
+ */
+#define XRIF_DIFFERENCE_MEAN_PAETH ( 211 )
 
 /// Default maximum number of frames averaged by MEAN.
 /** \ingroup diff_methods */
@@ -199,8 +206,25 @@ typedef uint32_t xrif_dimension_t;
   */
 #define XRIF_DIFFERENCE_PIXELL (310)
 
+/// Paeth differencing within each integer image plane.
+/** Use the closest of left, above and upper left to left + above − upper left.
+ * Break ties in that order. Use left on the first row, above on the first column
+ * and zero at the origin. Signed samples use signed distances.
+ * \ingroup diff_methods
+ */
+#define XRIF_DIFFERENCE_PAETH ( 320 )
+
+/// Predict changes in intervals between timestamp records.
+/** Use UINT64 records with height and depth one and one frame per record. Each record
+ * contains an optional leading counter followed by one or more seconds/nanoseconds
+ * pairs. Set width to twice the number of timestamps plus one if a counter is present.
+ * Nanoseconds must be in [0, 1000000000). Invalid nanoseconds return XRIF_ERROR_BADARG.
+ * \ingroup diff_methods
+ */
+#define XRIF_DIFFERENCE_TIMESPEC ( 400 )
+
 /// Default to MEAN for signed and unsigned 16-bit integers.
-/** Single 16-bit images use PIXELL. Other sample types retain PREVIOUS.
+/** New handles retain PREVIOUS for wider integers. Passing this alias explicitly selects MEAN for them.
  * Select XRIF_DIFFERENCE_PREVIOUS explicitly for readers without MEAN support.
  * \ingroup diff_methods
  */
@@ -298,7 +322,11 @@ typedef uint32_t xrif_dimension_t;
  */
 #define XRIF_COMPRESS_RICE (150)
 
-
+/// Compress reordered bytes as one XZ stream using liblzma preset 1 and CRC64.
+/** Requires XRIF_HAVE_XZ. See \ref xrif_header_formats for the stream constraints.
+ * \ingroup compress_methods
+ */
+#define XRIF_COMPRESS_XZ ( 160 )
 
 /// The minimum possible acceleration value
 /** \ingroup lz4_config
@@ -329,8 +357,8 @@ typedef uint32_t xrif_dimension_t;
 
 /// The default zstd default compression level
 /**
-  * \ingroup zstd_confg
-  */ 
+  * \ingroup zstd_config
+  */
 #define XRIF_ZSTD_LEVEL_DEFAULT (-1)
 
 
@@ -518,10 +546,10 @@ typedef uint64_t xrif_t;
 #define XRIF_NULL_HANDLE UINT64_C( 0 )
 
 /// Create a new handle with default settings.
-/** \test Private initialization checks cover \ref tests_initialize_handle_noerror "default values"
+/** \see Private initialization checks cover \ref tests_initialize_handle_noerror "default values"
  * and \ref tests_initialize_handle_nullptr "missing storage".
  *
- * \test Check default predictor selection in \ref mean_defaults.
+ * \see Check default predictor selection in \ref mean_defaults.
  * New handles use \ref XRIF_DIFFERENCE_DEFAULT with a limit of \ref XRIF_MEAN_SIZE_DEFAULT frames.
  * No startup call is required. Do not overwrite the only copy of a live ID.
  * \returns XRIF_NOERROR on success, XRIF_ERROR_NULLPTR for a null output pointer,
@@ -576,7 +604,7 @@ xrif_error_t xrif_configure( xrif_t handle,            ///< [in/out] the xrif ha
 
 /// Allocate all memory buffers according to the configuration specified in the handle.
 /** You must call xrif_set_size and xrif_configure prior to calling this function.
-  * For BITPACK with at least 16 INT16 or UINT16 frames, this reserves room for automatic
+  * For BITPACK with at least 16 integer frames of 16, 32 or 64 bits, this reserves room for automatic
   * MEAN selection when the codec supports the expanded extent. The individual allocation
   * calls and size queries use the configured method. Configure MEAN before sizing borrowed
   * buffers to reserve room for all three automatic choices.
@@ -610,8 +638,8 @@ xrif_error_t xrif_delete( xrif_t handle /**< [in] Live ID. Passed by value. */ )
 
 /// Set the difference method.
 /** XRIF_DIFFERENCE_MEAN and XRIF_DIFFERENCE_DEFAULT are aliases. Both select
-  * MEAN for 16-bit integers and PREVIOUS for other sample types, including after
-  * a change of geometry. A single 16-bit image uses PIXELL.
+  * MEAN for 16-, 32- or 64-bit integers and PREVIOUS for other sample types.
+  * A single image configured with MEAN uses PIXELL.
   * 
   * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
   * \returns \ref XRIF_ERROR_BADARG if `difference_method` is not a valid difference method. Will set method to XRIF_DIFFERENCE_DEFAULT.
@@ -623,12 +651,38 @@ xrif_error_t xrif_set_difference_method( xrif_t handle,        ///< [in/out] the
                                          int difference_method ///< [in] the new difference method
                                        );
 
+/// Copy a vector of timestamps into one column of the raw records.
+/** Set up and allocate the UINT64 geometry described by \ref XRIF_DIFFERENCE_TIMESPEC first.
+ * The caller retains the non-overlapping input. Other columns and counters stay unchanged.
+ * \returns \ref XRIF_NOERROR on success. Failure leaves the destination unchanged.
+ * \returns \ref XRIF_ERROR_INVALID_HANDLE or \ref XRIF_ERROR_BUSY for an inaccessible ID.
+ * \returns \ref XRIF_ERROR_NULLPTR for a null vector or \ref XRIF_ERROR_BADARG for invalid timestamps.
+ * \returns \ref XRIF_ERROR_INVALID_SIZE for a bad shape, column or count, or \ref XRIF_ERROR_INVALID_TYPE for other types.
+ * \returns \ref XRIF_ERROR_NOT_SETUP or \ref XRIF_ERROR_INSUFFICIENT_SIZE for missing or short storage.
+ * \ingroup xrif_init_fine
+ */
+xrif_error_t xrif_set_timespecs( xrif_t   handle /**< [in/out] Allocated record handle. */,
+                                 uint32_t column /**< [in] Zero-based timestamp column, excluding the counter. */,
+                                 const struct timespec *values /**< [in] Non-null array of count timestamps. */,
+                                 size_t count /**< [in] Number of timestamps, equal to the frame count. */ );
+
+/// Copy one column of decoded records to a vector of timestamps.
+/** The caller owns the non-overlapping output. Use after decoding or populating raw records.
+ * \returns \ref XRIF_NOERROR on success or the errors of \ref xrif_set_timespecs.
+ * A value outside the host time range returns \ref XRIF_ERROR_BADARG. Failure leaves output unchanged.
+ * \ingroup access
+ */
+xrif_error_t xrif_get_timespecs( xrif_t   handle /**< [in] Allocated record handle. */,
+                                 uint32_t column /**< [in] Zero-based timestamp column, excluding the counter. */,
+                                 struct timespec *values /**< [out] Non-null array of count timestamps. */,
+                                 size_t           count /**< [in] Number of timestamps, equal to the frame count. */ );
+
 /// Set the number of frames used to estimate the temporal mean.
 /** Zero uses every frame. Otherwise use at most this many evenly spaced frames,
  * taking the center of each equal interval. Shorter stacks use every frame.
  * Average each pixel independently, rounding ties away from zero. The initial
  * limit is \ref XRIF_MEAN_SIZE_DEFAULT. This encoder setting is independent of
- * buffer sizes and is not serialized. Decoders recover the reference from the payload.
+ * buffer sizes and is recorded in version 1. Decoders recover the reference from the payload.
  *
  * \returns \ref XRIF_NOERROR on success.
  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or \ref XRIF_ERROR_BUSY on conflict.
@@ -657,7 +711,7 @@ xrif_error_t xrif_set_reorder_method( xrif_t handle,     ///< [in/out] the xrif 
                                     );
 
 /// Set the compression method and direction, preparing any required native context.
-/** Valid methods are NONE, DEFAULT/LZ4, LZ4HC, FASTLZ, ZLIB, ZSTD, HYBRID and RICE. Valid directions
+/** Valid methods are NONE, DEFAULT/LZ4, LZ4HC, FASTLZ, ZLIB, ZSTD, XZ, HYBRID and RICE. Valid directions
   * are XRIF_DIRECTION_COMPRESS and XRIF_DIRECTION_DECOMPRESS.
   * Arguments and build availability are checked before changing the handle. Replacement
   * contexts are initialized before releasing existing contexts; initialization failure
@@ -1132,7 +1186,7 @@ size_t xrif_compressed_size( xrif_t handle /**< [in] the xrif handle*/);
 
 /// Get the difference method of the configured handle.
 /** Returns the effective method for the current sample type and frame count.
-  * A single 16-bit image configured with MEAN reports PIXELL.
+  * A single image configured with MEAN reports PIXELL.
   *
   * See \ref xrif_access_rules for invalid or busy IDs.
   * 
@@ -1141,6 +1195,15 @@ size_t xrif_compressed_size( xrif_t handle /**< [in] the xrif handle*/);
   * \ingroup access
   */
 xrif_int_t xrif_difference_method( xrif_t handle /**< [in] the xrif handle*/);
+
+/// Check whether AUTO selected the current difference method.
+/** A successful fixed encode, reset or explicit method selection clears the flag.
+ * Reading a header restores it. Use \ref xrif_difference_method for the actual predictor.
+ * \returns 1 for AUTO, 0 for fixed selection or older files without the flag.
+ * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or \ref XRIF_ERROR_BUSY on conflict.
+ * \ingroup access
+ */
+int xrif_auto_selected( xrif_t handle /**< [in] Live handle ID. */ );
 
 /// Get the reorder method of the configured handle.
 /** This simply returns the current value of reorder method.
@@ -1258,6 +1321,8 @@ xrif_error_t xrif_read_header( xrif_t    handle /**< [in/out] Initialized handle
   * XRIF_ERROR_INSUFFICIENT_SIZE for truncated input,
   * XRIF_ERROR_BADHEADER for invalid magic/declared length, XRIF_ERROR_WRONGVERSION for a newer
   * version, or XRIF_ERROR_INVALID_SIZE / XRIF_ERROR_INVALID_TYPE for invalid stream geometry.
+  * The reader restores the MEAN limit, AUTO selection flag and adaptive zlib preference.
+  * Headers without these fields use 100 frames, fixed selection and ordinary zlib.
   * Bytes beyond the version's fixed fields are skipped according to the declared header length.
   * \ingroup header
   */
@@ -1281,12 +1346,12 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
  * frame (width * height * depth * element_size). Products and padding must fit both
  * uint64_t and size_t. Cached xrif_raw_size() and xrif_data_size() must agree with this geometry.
  *
- * For multi-frame \ref XRIF_DIFFERENCE_MEAN, use R + F in place of R and frames + 1
+ * For multi-frame MEAN or MEAN_PAETH, use R + F in place of R and frames + 1
  * in place of frames in this table. The extra frame stores the mean with PIXELL differences.
  * MEAN enlarges the BITPACK extent if necessary to fit all complete words in the 16 planes.
  * Public dimensions, raw size and performance ratios always count just the original samples.
- * A single frame uses PIXELL without extra storage. \ref xrif_difference_method and the
- * header report PIXELL for that shape. Resizing preserves the configured MEAN method.
+ * A single frame uses PIXELL or PAETH without extra storage. \ref xrif_difference_method and the
+ * header report the spatial predictor for that shape. Resizing preserves the configured MEAN method.
  *
  * | Operation | Required raw capacity | Required reordered capacity |
  * | --- | --- | --- |
@@ -1299,7 +1364,11 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
  * selects another reorder method. These requirements include the existing padding; they
  * do not imply that every method/type combination is implemented or lossless.
  *
- * BITPACK reordering and unreordering require one complete 16-bit word per group of up to
+ * For 32- and 64-bit integers replace the last two rows with R plus one element
+ * for RENIBBLE or R plus seven elements for BITPACK. This allows a final partial group
+ * after a verbatim prefix. Unused bits and tail bytes are zero.
+ *
+ * For 16-bit samples BITPACK reordering and unreordering require one complete 16-bit word per group of up to
  * 16 pixels in each of 16 bit planes. Exclude the verbatim first frame for FIRST and
  * PREVIOUS0. For some small frames the padded extent above cannot separate the planes.
  * In that case either transform returns XRIF_ERROR_INVALID_SIZE before writing output.
@@ -1347,7 +1416,7 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
   * The raw input remains unchanged until compression.
   * Separate compressed storage retains the staged path and its differenced raw pixels.
   * Standalone \ref xrif_difference and \ref xrif_reorder still perform separate operations.
-  * \test Compare the combined and staged paths in \ref combined_previous_packing,
+  * \see Compare the combined and staged paths in \ref combined_previous_packing,
   *       \ref combined_pixell_packing and \ref plain_bitpack.
   *
   * If all methods are NONE, compression-on-raw uses the raw buffer directly; separate-buffer
@@ -1378,13 +1447,14 @@ xrif_error_t xrif_read_header_sized( xrif_t      handle /**< [in/out] Initialize
   */
 xrif_error_t xrif_encode( xrif_t handle /**< [in/out] the xrif handle */);
 
-/// Select a predictor and encode a signed or unsigned 16-bit image series.
+/// Select a predictor and encode a signed or unsigned 16-, 32- or 64-bit image series.
 /** Compare PREVIOUS and PIXELL by counting varying residual bit planes on sampled pixels.
  * BITPACK also considers MEAN for at least 16 frames if the supplied buffers have room
  * for the reference (see \ref xrif_allocate). In that case sample eight times across
  * the series and charge MEAN for one spatial frame. Selection estimates the reference
  * from at most 100 frames. Encoding uses the configured \ref xrif_mean_size limit.
- * Otherwise sample up to four frames after the first. MEAN must win strictly, and
+ * For 16-bit data without MEAN sample up to four frames after the first. Wider integers
+ * sample up to eight evenly spaced frames after the first. MEAN must win strictly, and
  * PREVIOUS wins ties with PIXELL. A single frame uses PIXELL. This heuristic does not
  * guarantee the smallest payload. Reordering and compression remain configured.
  * RICE returns \ref XRIF_ERROR_INVALIDCONFIG because it requires both transforms disabled.
@@ -1399,14 +1469,14 @@ xrif_error_t xrif_encode( xrif_t handle /**< [in/out] the xrif handle */);
  * \returns \ref XRIF_ERROR_BUSY if another operation holds conflicting access.
  * \returns \ref XRIF_ERROR_NOT_SETUP for missing dimensions or required buffers.
  * \returns \ref XRIF_ERROR_INVALID_SIZE for inconsistent geometry, overlapping bit planes or a codec size limit.
- * \returns \ref XRIF_ERROR_INVALID_TYPE for samples other than INT16 or UINT16.
+ * \returns \ref XRIF_ERROR_INVALID_TYPE for samples other than 16-, 32- or 64-bit integers.
  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE if a required buffer has too few bytes.
  * \returns \ref XRIF_ERROR_NOTIMPL for an unavailable transform or codec.
  * \returns \ref XRIF_ERROR_INVALIDCONFIG for an invalid codec configuration or compression direction.
  * \returns \ref XRIF_ERROR_FAILURE when the compressor fails to produce a payload.
  * \returns \ref XRIF_ERROR_LIBERR if the zlib stream operation fails.
  *
- * \test Verify selection and header round trips in \ref automatic_predictor.
+ * \see Verify selection and header round trips in \ref automatic_predictor.
  *
  * \ingroup xrif_encode_decode
  */
@@ -1417,7 +1487,7 @@ xrif_error_t xrif_encode_auto( xrif_t handle /**< [in/out] Configured handle con
   * On little-endian hosts BITPACK reconstructs INT16 and UINT16 pixels directly while unpacking
   * with NONE, PIXELL or multi-frame PREVIOUS, in either compressed storage mode.
   * Standalone \ref xrif_unreorder and \ref xrif_undifference remain separate operations.
-  * \test Check reconstruction in \ref combined_previous_packing, \ref combined_pixell_packing and \ref plain_bitpack.
+  * \see Check reconstruction in \ref combined_previous_packing, \ref combined_pixell_packing and \ref plain_bitpack.
   * See \ref xrif_decoder_buffers for payload availability, source selection, and codec setup,
   * and \ref xrif_transform_buffers for transform capacities and partial progress on errors.
   * Raw output storage must be present and hold xrif_raw_size() bytes in either source mode.
@@ -1489,12 +1559,7 @@ xrif_error_t xrif_undifference( xrif_t handle /**< [in/out] the xrif handle */ )
   * \returns \ref XRIF_ERROR_NOTIMPL if differencing is not implemented for the type specified in type code
   * \returns \ref XRIF_NOERROR on success
   * 
-  * \test Verify previous differencing for int16_t \ref diff_previous_int16_white "[test doc]"
-  * \test Verify previous differencing for uint16_t \ref diff_previous_uint16_white "[test doc]"
-  * \test Verify previous differencing for int32_t \ref diff_previous_int32_white "[test doc]"
-  * \test Verify previous differencing for uint32_t \ref diff_previous_uint32_white "[test doc]"
-  * \test Verify previous differencing for int64_t \ref diff_previous_int64_white "[test doc]"
-  * \test Verify previous differencing for uint64_t \ref diff_previous_uint64_white "[test doc]"
+  * \see \ref diff_previous_int16_white, \ref diff_previous_uint16_white, \ref diff_previous_int32_white, \ref diff_previous_uint32_white, \ref diff_previous_int64_white, \ref diff_previous_uint64_white
   * 
   * \ingroup xrif_diff_previous
   */
@@ -1511,21 +1576,16 @@ xrif_error_t xrif_difference_previous0( xrif_t handle /**< [in/out] the xrif han
   * \returns \ref XRIF_ERROR_NOTIMPL if differencing is not implemented for the type specified in type code
   * \returns \ref XRIF_NOERROR on success
   * 
-  * \test Verify previous differencing for int16_t \ref diff_previous_int16_white "[test doc]"
-  * \test Verify previous differencing for uint16_t \ref diff_previous_uint16_white "[test doc]"
-  * \test Verify previous differencing for int32_t \ref diff_previous_int32_white "[test doc]"
-  * \test Verify previous differencing for uint32_t \ref diff_previous_uint32_white "[test doc]"
-  * \test Verify previous differencing for int64_t \ref diff_previous_int64_white "[test doc]"
-  * \test Verify previous differencing for uint64_t \ref diff_previous_uint64_white "[test doc]"
+  * \see \ref diff_previous_int16_white, \ref diff_previous_uint16_white, \ref diff_previous_int32_white, \ref diff_previous_uint32_white, \ref diff_previous_int64_white, \ref diff_previous_uint64_white
   * 
   * \ingroup xrif_diff_previous
   */
 xrif_error_t xrif_difference_previous( xrif_t handle /**< [in/out] the xrif handle */ );
 
-/// Perform mean differencing for signed or unsigned 16-bit integers.
-/** Requires \ref XRIF_DIFFERENCE_MEAN. Replace the original frames in place with
- * modulo-65536 residuals and append the PIXELL-differenced mean. A single frame
- * uses PIXELL directly. See \ref xrif_transform_buffers for working capacity.
+/// Perform mean differencing for signed or unsigned 16-, 32- or 64-bit integers.
+/** Requires \ref XRIF_DIFFERENCE_MEAN or \ref XRIF_DIFFERENCE_MEAN_PAETH. Replace the original frames in place with
+ * residuals modulo the sample range and append the spatially differenced mean. A single frame
+ * uses the selected spatial method directly. See \ref xrif_transform_buffers for working capacity.
  *
  * \returns \ref XRIF_NOERROR on success.
  * \returns \ref XRIF_ERROR_INVALID_HANDLE or \ref XRIF_ERROR_BUSY for an inaccessible handle.
@@ -1534,7 +1594,7 @@ xrif_error_t xrif_difference_previous( xrif_t handle /**< [in/out] the xrif hand
  * \returns \ref XRIF_ERROR_INVALID_TYPE for an unsupported multi-frame type.
  * \returns \ref XRIF_ERROR_INVALID_SIZE for inconsistent or overflowing geometry.
  * \returns \ref XRIF_ERROR_INSUFFICIENT_SIZE for undersized raw storage.
- * \test Verify sampled references and reconstruction in \ref mean_reference.
+ * \see Verify sampled references and reconstruction in \ref mean_reference.
  * \ingroup xrif_diff
  */
 xrif_error_t xrif_difference_mean( xrif_t handle /**< [in/out] Configured handle with original pixels. */ );
@@ -1550,12 +1610,7 @@ xrif_error_t xrif_difference_mean( xrif_t handle /**< [in/out] Configured handle
   * \returns \ref XRIF_ERROR_NOTIMPL if differencing is not implemented for the type specified in type code
   * \returns \ref XRIF_NOERROR on success
   * 
-  * \test Verify first differencing for int16_t \ref diff_first_int16_white "[test doc]"
-  * \test Verify first differencing for uint16_t \ref diff_first_uint16_white "[test doc]"
-  * \test Verify first differencing for int32_t \ref diff_first_int32_white "[test doc]"
-  * \test Verify first differencing for uint32_t \ref diff_first_uint32_white "[test doc]"
-  * \test Verify first differencing for int64_t \ref diff_first_int64_white "[test doc]"
-  * \test Verify first differencing for uint64_t \ref diff_first_uint64_white "[test doc]"
+  * \see \ref diff_first_int16_white, \ref diff_first_uint16_white, \ref diff_first_int32_white, \ref diff_first_uint32_white, \ref diff_first_int64_white, \ref diff_first_uint64_white
   * 
   * \ingroup xrif_diff_first
   */
@@ -1576,14 +1631,9 @@ xrif_error_t xrif_difference_first( xrif_t handle /**< [in/out] the xrif handle 
   * \returns \ref XRIF_ERROR_NOTIMPL if differencing is not implemented for the type specified in type code
   * \returns \ref XRIF_NOERROR on success
   * 
-  * \test Verify pixel differencing for int16_t \ref diff_pixel0_int16_white "[test doc]"
-  * \test Verify pixel differencing for uint16_t \ref diff_pixel0_uint16_white "[test doc]"
-  * \test Verify pixel differencing for int32_t \ref diff_pixel0_int32_white "[test doc]"
-  * \test Verify pixel differencing for uint32_t \ref diff_pixel0_uint32_white "[test doc]"
-  * \test Verify pixel differencing for int64_t \ref diff_pixel0_int64_white "[test doc]"
-  * \test Verify pixel differencing for uint64_t \ref diff_pixel0_uint64_white "[test doc]"
+  * \see \ref diff_pixel0_int16_white, \ref diff_pixel0_uint16_white, \ref diff_pixel0_int32_white, \ref diff_pixel0_uint32_white, \ref diff_pixel0_int64_white, \ref diff_pixel0_uint64_white
   * 
-  * \test Serial/parallel reference checks: \ref pixel_parallel_references
+  * \see Serial/parallel reference checks: \ref pixel_parallel_references
   *
   * \ingroup xrif_diff_pixel
   */
@@ -1602,12 +1652,7 @@ xrif_error_t xrif_difference_pixel0( xrif_t handle /**< [in/out] the xrif handle
   * \returns \ref XRIF_ERROR_NOTIMPL if differencing is not implemented for the type specified in type code
   * \returns \ref XRIF_NOERROR on success
   * 
-  * \test Verify pixel differencing for int16_t \ref diff_pixel_int16_white "[test doc]"
-  * \test Verify pixel differencing for uint16_t \ref diff_pixel_uint16_white "[test doc]"
-  * \test Verify pixel differencing for int32_t \ref diff_pixel_int32_white "[test doc]"
-  * \test Verify pixel differencing for uint32_t \ref diff_pixel_uint32_white "[test doc]"
-  * \test Verify pixel differencing for int64_t \ref diff_pixel_int64_white "[test doc]"
-  * \test Verify pixel differencing for uint64_t \ref diff_pixel_uint64_white "[test doc]"
+  * \see \ref diff_pixelL_int16_white, \ref diff_pixelL_uint16_white, \ref diff_pixelL_int32_white, \ref diff_pixelL_uint32_white, \ref diff_pixelL_int64_white, \ref diff_pixelL_uint64_white
   * 
   * \ingroup xrif_diff_pixel
   */
@@ -1639,12 +1684,7 @@ xrif_error_t xrif_difference_bayer( xrif_t handle /**< [in/out] the xrif handle 
   * \returns \ref XRIF_ERROR_NOTIMPL if undifferencing is not implemented for the type specified in type code
   * \returns \ref XRIF_NOERROR on success
   * 
-  * \test Verify previous differencing for int16_t \ref diff_previous_int16_white "[test doc]"
-  * \test Verify previous differencing for uint16_t \ref diff_previous_uint16_white "[test doc]"
-  * \test Verify previous differencing for int32_t \ref diff_previous_int32_white "[test doc]"
-  * \test Verify previous differencing for uint32_t \ref diff_previous_uint32_white "[test doc]"
-  * \test Verify previous differencing for int64_t \ref diff_previous_int64_white "[test doc]"
-  * \test Verify previous differencing for uint64_t \ref diff_previous_uint64_white "[test doc]"
+  * \see \ref diff_previous_int16_white, \ref diff_previous_uint16_white, \ref diff_previous_int32_white, \ref diff_previous_uint32_white, \ref diff_previous_int64_white, \ref diff_previous_uint64_white
   * 
   * \ingroup xrif_diff_previous
   */
@@ -1663,20 +1703,15 @@ xrif_error_t xrif_undifference_previous0( xrif_t handle /**< [in/out] the xrif h
   * \returns \ref XRIF_ERROR_NOTIMPL if undifferencing is not implemented for the type specified in type code
   * \returns \ref XRIF_NOERROR on success
   * 
-  * \test Verify previous differencing for int16_t \ref diff_previous_int16_white "[test doc]"
-  * \test Verify previous differencing for uint16_t \ref diff_previous_uint16_white "[test doc]"
-  * \test Verify previous differencing for int32_t \ref diff_previous_int32_white "[test doc]"
-  * \test Verify previous differencing for uint32_t \ref diff_previous_uint32_white "[test doc]"
-  * \test Verify previous differencing for int64_t \ref diff_previous_int64_white "[test doc]"
-  * \test Verify previous differencing for uint64_t \ref diff_previous_uint64_white "[test doc]"
+  * \see \ref diff_previous_int16_white, \ref diff_previous_uint16_white, \ref diff_previous_int32_white, \ref diff_previous_uint32_white, \ref diff_previous_int64_white, \ref diff_previous_uint64_white
   * 
   * \ingroup xrif_diff_previous
   */
 xrif_error_t xrif_undifference_previous( xrif_t handle /**< [in/out] the xrif handle */ );
 
-/// Undo mean differencing for signed or unsigned 16-bit integers.
+/// Undo mean differencing for signed or unsigned 16-, 32- or 64-bit integers.
 /** Restore the appended reference before adding it to every residual in place.
- * A single frame uses inverse PIXELL. The encoder's sample limit is unnecessary.
+ * A single frame uses the inverse spatial predictor. The encoder's sample limit is unnecessary.
  * \see xrif_difference_mean for buffer requirements.
  * \returns \ref XRIF_NOERROR on success or the same errors as \ref xrif_difference_mean.
  * \ingroup xrif_diff
@@ -1694,12 +1729,7 @@ xrif_error_t xrif_undifference_mean( xrif_t handle /**< [in/out] Configured hand
   * \returns \ref XRIF_ERROR_NOTIMPL if undifferencing is not implemented for the type specified in type code
   * \returns \ref XRIF_NOERROR on success
   * 
-  * \test Verify first differencing for int16_t \ref diff_first_int16_white "[test doc]"
-  * \test Verify first differencing for uint16_t \ref diff_first_uint16_white "[test doc]"
-  * \test Verify first differencing for int32_t \ref diff_first_int32_white "[test doc]"
-  * \test Verify first differencing for uint32_t \ref diff_first_uint32_white "[test doc]"
-  * \test Verify first differencing for int64_t \ref diff_first_int64_white "[test doc]"
-  * \test Verify first differencing for uint64_t \ref diff_first_uint64_white "[test doc]"
+  * \see \ref diff_first_int16_white, \ref diff_first_uint16_white, \ref diff_first_int32_white, \ref diff_first_uint32_white, \ref diff_first_int64_white, \ref diff_first_uint64_white
   * 
   * \ingroup xrif_diff_first
   */
@@ -1719,14 +1749,9 @@ xrif_error_t xrif_undifference_first( xrif_t handle /**< [in/out] the xrif handl
   * \returns \ref XRIF_ERROR_NOTIMPL if undifferencing is not implemented for the type specified in type code
   * \returns \ref XRIF_NOERROR on success
   * 
-  * \test Verify pixel differencing for int16_t \ref diff_pixel0_int16_white "[test doc]"
-  * \test Verify pixel differencing for uint16_t \ref diff_pixel0_uint16_white "[test doc]"
-  * \test Verify pixel differencing for int32_t \ref diff_pixel0_int32_white "[test doc]"
-  * \test Verify pixel differencing for uint32_t \ref diff_pixel0_uint32_white "[test doc]"
-  * \test Verify pixel differencing for int64_t \ref diff_pixel0_int64_white "[test doc]"
-  * \test Verify pixel differencing for uint64_t \ref diff_pixel0_uint64_white "[test doc]"
+  * \see \ref diff_pixel0_int16_white, \ref diff_pixel0_uint16_white, \ref diff_pixel0_int32_white, \ref diff_pixel0_uint32_white, \ref diff_pixel0_int64_white, \ref diff_pixel0_uint64_white
   * 
-  * \test Serial/parallel reference checks: \ref pixel_parallel_references
+  * \see Serial/parallel reference checks: \ref pixel_parallel_references
   *
   * \ingroup xrif_diff_pixel
   */
@@ -1743,12 +1768,7 @@ xrif_error_t xrif_undifference_pixel0( xrif_t handle /**< [in/out] the xrif hand
   * \returns \ref XRIF_ERROR_NOTIMPL if undifferencing is not implemented for the type specified in type code
   * \returns \ref XRIF_NOERROR on success
   * 
-  * \test Verify pixel differencing for int16_t \ref diff_pixel_int16_white "[test doc]"
-  * \test Verify pixel differencing for uint16_t \ref diff_pixel_uint16_white "[test doc]"
-  * \test Verify pixel differencing for int32_t \ref diff_pixel_int32_white "[test doc]"
-  * \test Verify pixel differencing for uint32_t \ref diff_pixel_uint32_white "[test doc]"
-  * \test Verify pixel differencing for int64_t \ref diff_pixel_int64_white "[test doc]"
-  * \test Verify pixel differencing for uint64_t \ref diff_pixel_uint64_white "[test doc]"
+  * \see \ref diff_pixelL_int16_white, \ref diff_pixelL_uint16_white, \ref diff_pixelL_int32_white, \ref diff_pixelL_uint32_white, \ref diff_pixelL_int64_white, \ref diff_pixelL_uint64_white
   * 
   * \ingroup xrif_diff_pixel
   */
@@ -1807,7 +1827,7 @@ xrif_error_t xrif_reorder_bytepack( xrif_t handle /**< [in/out] the xrif handle 
 /// Perform bytepack_renibble reordering
 /** Each pair of 16-bit pixels shares two packed bytes. OpenMP workers process whole pairs.
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
-  * \test Verify packed bytes and inversion with \ref packed_parallel_references "serial and parallel layouts".
+  * \see Verify packed bytes and inversion with \ref packed_parallel_references "serial and parallel layouts".
   *
   * \returns \ref XRIF_NOERROR on success
   * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict.
@@ -1823,7 +1843,7 @@ xrif_error_t xrif_reorder_bytepack_renibble( xrif_t handle /**< [in/out] the xri
   * See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
   * \returns \ref XRIF_NOERROR on success or a handle, type or buffer error on failure.
   * \returns \ref XRIF_ERROR_INVALID_SIZE if the bit planes would overlap.
-  * \test Verify packed bytes and inversion with \ref packed_parallel_references "serial and parallel layouts".
+  * \see Verify packed bytes and inversion with \ref packed_parallel_references "serial and parallel layouts".
   */
 xrif_error_t xrif_reorder_bitpack( xrif_t handle /**< [in/out] the xrif handle */ );
 
@@ -1863,12 +1883,12 @@ xrif_error_t xrif_unreorder_bytepack( xrif_t handle /**< [in/out] the xrif handl
   */
 xrif_error_t xrif_unreorder_bytepack_renibble( xrif_t handle /**< [in/out] the xrif handle */);
 
-/// Perform bitpack unreordering for signed and unsigned 16-bit integers.
+/// Perform bitpack unreordering for signed and unsigned 16-, 32- and 64-bit integers.
 /** See \ref xrif_transform_buffers for byte capacities and preflight failure guarantees.
  *
  * \returns \ref XRIF_NOERROR on success or a handle, type or buffer error on failure.
  * \returns \ref XRIF_ERROR_INVALID_SIZE if the bit planes would overlap.
- * \test Verify inversion with \ref packed_parallel_references.
+ * \see Verify inversion with \ref packed_parallel_references.
  *
  * \ingroup xrif_reorder_bitpack
  */
@@ -1879,12 +1899,12 @@ xrif_error_t xrif_unreorder_bitpack( xrif_t handle /**< [in/out] the xrif handle
 //==========================================================
 
 /** \page xrif_optional_codecs Optional external codecs
-  * LZ4, LZ4HC, FastLZ and RICE are bundled and always available. zlib and Zstandard are
-  * independently optional. The installed xrif_config.h defines XRIF_HAVE_ZLIB and
-  * XRIF_HAVE_ZSTD as 0 or 1 for the library build. Use its matching header/library pair.
-  * CMake's XRIF_ENABLE_ZLIB and XRIF_ENABLE_ZSTD settings accept AUTO (enable when found),
+  * LZ4, LZ4HC, FastLZ and RICE are bundled and always available. zlib, Zstandard and XZ are
+  * independently optional. The installed xrif_config.h defines XRIF_HAVE_ZLIB,
+  * XRIF_HAVE_ZSTD and XRIF_HAVE_XZ as 0 or 1 for the library build. Use its matching header/library pair.
+  * CMake's XRIF_ENABLE_ZLIB, XRIF_ENABLE_ZSTD and XRIF_ENABLE_XZ settings accept AUTO (enable when found),
   * ON (require headers and library), or OFF. AUTO is the default.
-  * \ref XRIF_COMPRESS_HYBRID requires both libraries and 16-bit integer BITPACK.
+  * \ref XRIF_COMPRESS_HYBRID requires zlib, Zstandard and 16-bit integer BITPACK.
   * Its bound is zero for incompatible layouts or unavailable libraries.
   *
   * Disabled backends retain their method identifiers and exported functions.
@@ -2247,20 +2267,19 @@ xrif_error_t xrif_setup_zstd(xrif_t handle );
   */
 xrif_error_t xrif_shutdown_zstd(xrif_t handle );
 
-/// Set the zstd compression level
-/** The zstd compression level can be any value from ZSTD_minCLevel() (currently -131072) to ZSTD_maxCLevel() (currently 22). 
-  * The lower the number the faster but with lower compression.  Setting 0 is equivalent to ZSTD_CLEVEL_DEFAULT (currently 3).
-  * Note that the xrif default, XRIF_ZSTD_LEVEL_DEFAULT, is 1. 
-  * 
-  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or XRIF_ERROR_BUSY on conflict
-  * \returns \ref XRIF_ERROR_BADARG if `zstd_lev` is out of range.  Will set value to 1.
-  * \returns \ref XRIF_NOERROR on success.
-  * 
-  * \ingroup compress_zstd
-  */
-xrif_error_t xrif_set_zstd_level( xrif_t handle,   ///< [in/out] the xrif handle to be configured
-                                  int32_t zstd_lev ///< [in] new zstd level
-                                );
+/// Set the Zstandard compression level.
+/** Clamp the requested level to the native range. Zero selects ZSTD_CLEVEL_DEFAULT.
+ * A new XRIF handle uses \ref XRIF_ZSTD_LEVEL_DEFAULT.
+ *
+ * \returns \ref XRIF_NOERROR on success, including clamped levels.
+ * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID or \ref XRIF_ERROR_BUSY on conflict.
+ * \returns \ref XRIF_ERROR_NOTIMPL when Zstandard is disabled.
+ * \returns \ref XRIF_ERROR_LIBERR if the native context rejects the level. The stored level is unchanged.
+ *
+ * \ingroup compress_zstd
+ */
+xrif_error_t xrif_set_zstd_level( xrif_t  handle /**< [in/out] Live handle. */,
+                                  int32_t zstd_lev /**< [in] Requested level. */ );
 
 /// Get the zstd compression context structure of the configured handle.
 /** This returns the current pointer to the zstd compression context structure.
@@ -2372,15 +2391,15 @@ xrif_error_t xrif_shutdown_zlib(xrif_t handle );
 /** Disabled by default. At nonzero levels with Z_RLE, reordered inputs of at least 256 KiB
  * are sampled in blocks to choose between stored and run-length encoded DEFLATE data.
  * Parallel compression follows \ref xrif_set_omp_parallel. Other settings and smaller
- * inputs use ordinary zlib. The preference persists across direction changes and header
- * reads, is cleared by \ref xrif_reset and is never serialized. No reallocation is required.
+ * inputs use ordinary zlib. The preference persists across direction changes. Version 1
+ * headers restore the preference. Legacy headers and \ref xrif_reset clear it.
  *
  * \returns \ref XRIF_NOERROR on success.
  * \returns \ref XRIF_ERROR_INVALID_HANDLE for an invalid ID.
  * \returns \ref XRIF_ERROR_BUSY on conflicting access.
  * \returns \ref XRIF_ERROR_NOTIMPL when zlib is disabled, without changing the handle.
  *
- * \test Verify interoperability in \ref adaptive_zlib_stream.
+ * \see Verify interoperability in \ref adaptive_zlib_stream.
  *
  * \ingroup compress_zlib
  */
@@ -2863,29 +2882,29 @@ double xrif_ts_difference( struct timespec *ts1 /**< [in] End time or NULL. */,
 /** Returns a pointer to a string describing the difference method.
   *
   * \returns a pointer to the string if `diff_method` is valid
-  * \returns NULL if `diff_method` is not valid
+  * \returns the static string "unknown" for an invalid difference method
   * 
   * \ingroup xrif_utils
-  */  
+  */
 const char * xrif_difference_method_string( int diff_method /**< [in] the difference method */);
 
 /// Get a string describing the reordering method
 /** Returns a pointer to a string describing the reordering method.
   *
   * \returns a pointer to the string if `reorder_method` is valid
-  * \returns NULL if `reorder_method` is not valid
+  * \returns the static string "unknown" for an invalid reorder method
   * 
   * \ingroup xrif_utils
-  */  
+  */
 const char * xrif_reorder_method_string( int reorder_method /**< [in] the reorder method*/);
 
 /// Get a string describing the compression method
 /** Returns a pointer to a string describing the compression method.
   *
-  * \returns a static string for NONE, LZ4 or RICE, or "unknown" for other method identifiers.
+  * \returns a static method name or "unknown" for an invalid compression method.
   * 
   * \ingroup xrif_utils
-  */  
+  */
 const char * xrif_compress_method_string( int compress_method /**< [in] the compression method*/);
 
 #ifdef __cplusplus

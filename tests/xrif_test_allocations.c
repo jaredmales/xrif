@@ -268,9 +268,16 @@ static void allocation_teardown( void )
 }
 /// \endcond
 
-/// \test \ref xrif_new reports OOM with a null output and remains retryable.
+/// constructor_failure
+/**
+ * xrif_new() reports OOM with a null output and remains retryable.
+ * \ingroup xrif_test_allocations
+ */
 START_TEST( constructor_failure )
 {
+#ifdef __DOXY_ONLY__
+    xrif_new();
+#endif
     xrif_handle placeholder;
     xrif_context handle = &placeholder;
     arm_failure( 1 );
@@ -285,9 +292,18 @@ START_TEST( constructor_failure )
 }
 END_TEST
 
-/// \test OOM in \ref xrif_allocate_raw, \ref xrif_allocate_reordered, and \ref xrif_allocate_compressed.
+/// individual_failures
+/**
+ * OOM in xrif_allocate_raw(), xrif_allocate_reordered(), and xrif_allocate_compressed().
+ * \ingroup xrif_test_allocations
+ */
 START_TEST( individual_failures )
 {
+#ifdef __DOXY_ONLY__
+    xrif_allocate_raw();
+    xrif_allocate_reordered();
+    xrif_allocate_compressed();
+#endif
     int          kind    = _i % BUFFER_COUNT;
     int          storage = ( _i / BUFFER_COUNT ) % 3;
     int          cleanup = _i / ( BUFFER_COUNT * 3 );
@@ -318,9 +334,16 @@ START_TEST( individual_failures )
 }
 END_TEST
 
-/// \test \ref xrif_allocate preserves valid ownership after failure at every buffer position.
+/// aggregate_failures
+/**
+ * xrif_allocate() preserves valid ownership after failure at every buffer position.
+ * \ingroup xrif_test_allocations
+ */
 START_TEST( aggregate_failures )
 {
+#ifdef __DOXY_ONLY__
+    xrif_allocate();
+#endif
     int          position         = _i % 5;
     int          on_raw           = position < 2;
     size_t       failure_position = on_raw ? position + 1 : position - 1;
@@ -356,9 +379,18 @@ START_TEST( aggregate_failures )
 }
 END_TEST
 
-/// \test \ref xrif_set_raw, \ref xrif_set_reordered, and \ref xrif_set_compressed preserve attachment lifetimes.
+/// setter_lifetimes
+/**
+ * xrif_set_raw(), xrif_set_reordered(), and xrif_set_compressed() preserve attachment lifetimes.
+ * \ingroup xrif_test_allocations
+ */
 START_TEST( setter_lifetimes )
 {
+#ifdef __DOXY_ONLY__
+    xrif_set_raw();
+    xrif_set_reordered();
+    xrif_set_compressed();
+#endif
     int          kind         = _i % BUFFER_COUNT;
     int          storage      = _i / BUFFER_COUNT == 0 ? OWNED : BORROWED;
     xrif_context handle       = make_handle( storage, 0 );
@@ -394,7 +426,31 @@ START_TEST( setter_lifetimes )
 }
 END_TEST
 
-/// \test Unconfigured geometry and unsupported method/codec bounds reject before allocation or release.
+/// mean_capacity_fallback
+/** Keep the original BITPACK allocation when an extra reference would exceed LZ4's input limit.
+ * Stop at the first allocation to avoid reserving gigabytes.
+ * \ingroup xrif_test_allocations
+ */
+START_TEST( mean_capacity_fallback )
+{
+    xrif_context h;
+    ck_assert_int_eq( xrif_impl_new( &h ), 0 );
+    ck_assert_int_eq( xrif_impl_set_size( h, 61000000, 1, 1, 16, XRIF_TYPECODE_UINT16 ), 0 );
+    ck_assert_int_eq( xrif_impl_configure( h, XRIF_DIFFERENCE_PREVIOUS, XRIF_REORDER_BITPACK, XRIF_COMPRESS_LZ4 ), 0 );
+    ck_assert_uint_gt( xrif_impl_min_compressed_size( h ), 0 );
+    arm_failure( 1 );
+    ck_assert_int_eq( xrif_impl_allocate( h ), XRIF_ERROR_MALLOC );
+    assert_failure_reached( 1 );
+    ck_assert_int_eq( h->m_difference_method, XRIF_DIFFERENCE_PREVIOUS );
+    ck_assert_int_eq( xrif_impl_delete( h ), 0 );
+}
+END_TEST
+
+/// validation_preflight
+/**
+ * Unconfigured geometry and unsupported method/codec bounds reject before allocation or release.
+ * \ingroup xrif_test_allocations
+ */
 START_TEST( validation_preflight )
 {
     xrif_context handle = make_handle( _i / 2, _i % 2 );
@@ -428,9 +484,16 @@ START_TEST( validation_preflight )
 }
 END_TEST
 
-/// \test Null handles are rejected by buffer allocators/setters and \ref xrif_allocate without allocation.
+/// null_arguments
+/**
+ * Null handles are rejected by buffer allocators/setters and xrif_allocate() without allocation.
+ * \ingroup xrif_test_allocations
+ */
 START_TEST( null_arguments )
 {
+#ifdef __DOXY_ONLY__
+    xrif_allocate();
+#endif
     arm_failure( 1 );
     for( int i = 0; i < BUFFER_COUNT; ++i )
     {
@@ -450,6 +513,7 @@ int main( void )
     TCase *tests = tcase_create( "ownership" );
     tcase_add_checked_fixture( tests, allocation_setup, allocation_teardown );
     tcase_add_test( tests, constructor_failure );
+    tcase_add_test( tests, mean_capacity_fallback );
     tcase_add_loop_test( tests, individual_failures, 0, 27 );
     tcase_add_loop_test( tests, aggregate_failures, 0, 45 );
     tcase_add_loop_test( tests, setter_lifetimes, 0, 6 );

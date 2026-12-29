@@ -231,11 +231,25 @@ static void exercise( const fixture *f,
 }
 /// \endcond
 
-/// \test \ref xrif_decompress_none, \ref xrif_decompress_lz4, \ref xrif_decompress_lz4hc,
-/// \ref xrif_decompress_fastlz, \ref xrif_decompress_zstd, and \ref xrif_decompress_zlib check
-/// independent source/destination capacities through direct calls, \ref xrif_decompress, and \ref xrif_decode.
+/// storage_matrix
+/**
+ * xrif_decompress_none(), xrif_decompress_lz4(), xrif_decompress_lz4hc(),
+ * xrif_decompress_fastlz(), xrif_decompress_zstd(), and xrif_decompress_zlib() check
+ * independent source/destination capacities through direct calls, xrif_decompress(), and xrif_decode().
+ * \ingroup xrif_test_decoder_bounds
+ */
 START_TEST( storage_matrix )
 {
+#ifdef __DOXY_ONLY__
+    xrif_decompress_none();
+    xrif_decompress_lz4();
+    xrif_decompress_lz4hc();
+    xrif_decompress_fastlz();
+    xrif_decompress_zstd();
+    xrif_decompress_zlib();
+    xrif_decompress();
+    xrif_decode();
+#endif
     int     codec  = _i / 6;
     int     on_raw = ( _i / 3 ) % 2;
     int     path   = _i % 3;
@@ -266,7 +280,11 @@ START_TEST( storage_matrix )
 }
 END_TEST
 
-/// \test Codec signed-length limits reject before narrowing; representable limits still require real capacity.
+/// codec_limits
+/**
+ * Codec signed-length limits reject before narrowing; representable limits still require real capacity.
+ * \ingroup xrif_test_decoder_bounds
+ */
 START_TEST( codec_limits )
 {
     int     codec = _i + 1; /* LZ4, LZ4HC, FastLZ, Zstandard. */
@@ -291,7 +309,11 @@ START_TEST( codec_limits )
 }
 END_TEST
 
-/// \test Selected valid-stream truncations fail safely, including exact source allocations for direct adapters.
+/// truncated_streams
+/**
+ * Selected valid-stream truncations fail safely, including exact source allocations for direct adapters.
+ * \ingroup xrif_test_decoder_bounds
+ */
 START_TEST( truncated_streams )
 {
     int          codec  = _i;
@@ -311,9 +333,16 @@ START_TEST( truncated_streams )
 }
 END_TEST
 
-/// \test \ref xrif_decode rejects the original F04 LZ4 source overclaim before entering the backend.
+/// original_lz4
+/**
+ * xrif_decode() rejects the original F04 LZ4 source overclaim before entering the backend.
+ * \ingroup xrif_test_decoder_bounds
+ */
 START_TEST( original_lz4 )
 {
+#ifdef __DOXY_ONLY__
+    xrif_decode();
+#endif
     xrif_context h;
     ck_assert_int_eq( xrif_impl_new( &h ), XRIF_NOERROR );
     ck_assert_int_eq( xrif_impl_set_size( h, 4, 1, 1, 1, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
@@ -338,9 +367,16 @@ START_TEST( original_lz4 )
 }
 END_TEST
 
-/// \test \ref xrif_read_header_sized validates metadata, not the availability of the advertised payload.
+/// header_lengths
+/**
+ * xrif_read_header_sized() validates metadata, not the availability of the advertised payload.
+ * \ingroup xrif_test_decoder_bounds
+ */
 START_TEST( header_lengths )
 {
+#ifdef __DOXY_ONLY__
+    xrif_read_header_sized();
+#endif
     int     codec = _i;
     fixture f     = make_fixture( codec );
     for( int version = 0; version < 2; ++version )
@@ -411,9 +447,16 @@ START_TEST( header_lengths )
 }
 END_TEST
 
-/// \test The all-NONE \ref xrif_decode shortcut checks raw/source bounds without requiring reordered storage.
-START_TEST( none_shortcut )
+/// decoder_bounds_none_shortcut
+/**
+ * The all-NONE xrif_decode() shortcut checks raw/source bounds without requiring reordered storage.
+ * \ingroup xrif_test_decoder_bounds
+ */
+START_TEST( decoder_bounds_none_shortcut )
 {
+#ifdef __DOXY_ONLY__
+    xrif_decode();
+#endif
     int on_raw = _i;
     for( int fault = 0; fault < 7; ++fault )
     {
@@ -476,9 +519,16 @@ START_TEST( none_shortcut )
 END_TEST
 
 #if XRIF_HAVE_ZLIB
-/// \test \ref xrif_decompress_zlib consumes complete trailers across input/output windows and rejects truncation.
+/// zlib_trailers
+/**
+ * xrif_decompress_zlib() consumes complete trailers across input/output windows and rejects truncation.
+ * \ingroup xrif_test_decoder_bounds
+ */
 START_TEST( zlib_trailers )
 {
+#ifdef __DOXY_ONLY__
+    xrif_decompress_zlib();
+#endif
     int    on_raw = _i;
     xrif_context encoder;
     ck_assert_int_eq( xrif_impl_new( &encoder ), XRIF_NOERROR );
@@ -548,7 +598,7 @@ int main( void )
     }
     tcase_add_loop_test( tests, codec_limits, 0, XRIF_HAVE_ZSTD ? 4 : 3 );
     tcase_add_test( tests, original_lz4 );
-    tcase_add_loop_test( tests, none_shortcut, 0, 2 );
+    tcase_add_loop_test( tests, decoder_bounds_none_shortcut, 0, 2 );
 #if XRIF_HAVE_ZLIB
     tcase_add_loop_test( tests, zlib_trailers, 0, 2 );
 #endif

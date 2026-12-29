@@ -2,6 +2,7 @@
 /data/
 /results/
 /plots/*.pdf
+/plots/*.png
 /*.o
 /cblosc_pwfs_cube
 /xrif_benchmark_lz4

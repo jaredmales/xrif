@@ -117,7 +117,7 @@ def expand(matrix):
                     rice = case["codec"] == "rice"
                     case.setdefault("difference", "none" if rice else "mean")
                     predictor = case["difference"]
-                    packed = "bitpack" if predictor == "mean" or predictor.startswith("mean-") else "bytepack"
+                    packed = "bitpack" if predictor in ("mean", "fixed2", "fixed9") or predictor.startswith("mean-") else "bytepack"
                     case.setdefault("reorder", "none" if rice else packed)
                 else:
                     require(case["backend"] in ("rice", "blosc2", "jxl") and set(case) == {"backend", "workers"},
@@ -151,7 +151,7 @@ def validate_rows(rows, options):
                     codec=codec, reorder=reorder, timing_mode=mode, workers_requested=options["workers"],
                     workers_observed=options["workers"], warmup=options["warmup"], repeat=options["repeat"])
     expected.update(acceleration="1" if codec == "lz4" else "",
-                    level={"lz4hc": 9, "fastlz": 1, "jxl": 1, "zlib": 6, "zlib-adaptive": 6,
+                    level={"lz4hc": 9, "fastlz": 1, "xz": 1, "jxl": 1, "zlib": 6, "zlib-adaptive": 6,
                            "zstd": 9 if backend == "blosc2" else -1}.get(codec, ""),
                     strategy="3" if codec in ("zlib", "zlib-adaptive") else "")
     if options["input"] == "synthetic":
@@ -167,6 +167,8 @@ def validate_rows(rows, options):
                 f"Unexpected settings or unverified sample {i}")
         if row["frames"] == "1" and (diff == "mean" or re.fullmatch(r"mean-[0-9]+", diff)):
             diff = "pixell"
+        if row["frames"] == "1" and diff == "mean-paeth":
+            diff = "paeth"
         require(row["difference"] in (("auto-previous", "auto-pixell", "auto-mean") if diff == "auto" else (diff,)),
                 "Incorrect predictor")
         require(all(row[k] == rows[0][k] for k in FIELDS if k not in VARIABLE), "Inconsistent samples")
@@ -226,7 +228,7 @@ def build_info(runner):
         libraries = subprocess.run(["ldd", runner], capture_output=True, text=True)
         info["libraries"] = {}
         for line in libraries.stdout.splitlines():
-            match = re.match(r"\s*(lib(?:xrif|blosc2|cfitsio|jxl|zstd|z\.|gomp|omp|lz4)\S*) => (/.+) \(", line)
+            match = re.match(r"\s*(lib(?:xrif|blosc2|cfitsio|jxl|zstd|lzma|z\.|gomp|omp|lz4)\S*) => (/.+) \(", line)
             if match:
                 path = Path(match[2]).resolve()
                 info["libraries"][match[1]] = dict(path=str(path), sha256=hashlib.sha256(path.read_bytes()).hexdigest())

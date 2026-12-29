@@ -53,6 +53,7 @@ typedef enum
 /// Backend state and effective settings for the current case.
 typedef struct
 {
+    unsigned                 m_window; ///< Experimental fixed spatial predictor, 2 or 9. Zero selects the native path.
     bench_mean_mode          m_mean;         ///< Effective mean implementation for the checked geometry.
     uint32_t                 m_mean_limit;   ///< Maximum frames to average, or zero for the full cube.
     bool                     m_auto;         ///< Select the XRIF predictor on each encode.
@@ -101,6 +102,9 @@ bool bench_set_workers( int requested, int *observed );
 
 /// Invalidate all original pixels before decoding from separately stored comparison payloads.
 void bench_invalidate_pixels( bench_session *session );
+
+/// Apply or reverse a fixed spatial window on a checked INT16 handle.
+void bench_spatial( xrif_t id, unsigned window, bool inverse );
 
 /// Difference or reconstruct a checked INT16 cube with an extra frame of storage at the end.
 /** Forward writes the rounded mean to the extra frame. Inverse reads it without recomputing it.

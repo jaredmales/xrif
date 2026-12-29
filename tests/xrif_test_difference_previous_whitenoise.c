@@ -1,7 +1,6 @@
 /** \file xrif_test_difference_previous_whitenoise.c
   * \brief Test the previous differencing method with white noise.
   *
-  * \author Jared R. Males (jaredmales@gmail.com)
   *
   * \ingroup xrif_test_files
   */
@@ -101,20 +100,26 @@ matter of this Agreement.
 int test_trials;
 
 /************************************************************/
-/* Fuzz testing differencing with the previous method
+/* Fuzz testing differencing with the previous method */
 /************************************************************/
 
 
 int ws[] = {2,4,8,21, 33, 47, 64}; //widths of images
 int hs[] = {2,4,8,21, 33, 47, 64}; //heights of images
 int ps[] = {1,2,4,5,27,63,64}; //planes of the cube
- 
-/** Verify previous differencing for int16_t
-  * Verify that xrif difference/un-difference cycle using the previous image works with white noise for int16_t.
-  * \anchor diff_previous_int16_white
-  */
+
+/// diff_previous_int16_white
+/**
+ * Round-trip int16_t white noise with previous differencing.
+ * \anchor diff_previous_int16_white
+ * \ingroup xrif_test_difference_previous_whitenoise
+ */
 START_TEST (diff_previous_int16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_difference_previous();
+    xrif_undifference_previous();
+#else
    fprintf(stderr, "Testing previous differencing for signed 16-bit white noise.\n");
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
@@ -126,15 +131,22 @@ START_TEST (diff_previous_int16_white)
    #define XRIF_TESTLOOP_NOPERF
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify previous differencing for uint16_t
-  * Verify that xrif difference/un-difference cycle using the previous image works with white noise for uint16_t.
-  * \anchor diff_previous_uint16_white
-  */
+/// diff_previous_uint16_white
+/**
+ * Round-trip uint16_t white noise with previous differencing.
+ * \anchor diff_previous_uint16_white
+ * \ingroup xrif_test_difference_previous_whitenoise
+ */
 START_TEST (diff_previous_uint16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_difference_previous();
+    xrif_undifference_previous();
+#else
    fprintf(stderr, "Testing previous differencing for unsigned 16-bit white noise.\n");
    
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_UINT16)
@@ -147,15 +159,22 @@ START_TEST (diff_previous_uint16_white)
    #define XRIF_TESTLOOP_NOPERF
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify previous differencing for int32_t
-  * Verify that xrif difference/un-difference cycle using the previous image works with white noise for int32_t.
-  * \anchor diff_previous_int32_white
-  */
+/// diff_previous_int32_white
+/**
+ * Round-trip int32_t white noise with previous differencing.
+ * \anchor diff_previous_int32_white
+ * \ingroup xrif_test_difference_previous_whitenoise
+ */
 START_TEST (diff_previous_int32_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_difference_previous();
+    xrif_undifference_previous();
+#else
    fprintf(stderr, "Testing previous differencing for signed 32-bit white noise.\n");
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT32)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
@@ -167,15 +186,22 @@ START_TEST (diff_previous_int32_white)
    #define XRIF_TESTLOOP_NOPERF
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify previous differencing for uint32_t
-  * Verify that xrif difference/un-difference cycle using the previous image works with white noise for uint32_t.
-  * \anchor diff_previous_uint32_white
-  */
+/// diff_previous_uint32_white
+/**
+ * Round-trip uint32_t white noise with previous differencing.
+ * \anchor diff_previous_uint32_white
+ * \ingroup xrif_test_difference_previous_whitenoise
+ */
 START_TEST (diff_previous_uint32_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_difference_previous();
+    xrif_undifference_previous();
+#else
    fprintf(stderr, "Testing previous differencing for unsigned 32-bit white noise.\n");
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_UINT32)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
@@ -187,15 +213,22 @@ START_TEST (diff_previous_uint32_white)
    #define XRIF_TESTLOOP_NOPERF
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify previous differencing for int64_t
-  * Verify that xrif difference/un-difference cycle using the previous image works with white noise for int64_t.
-  * \anchor diff_previous_int64_white
-  */
+/// diff_previous_int64_white
+/**
+ * Round-trip int64_t white noise with previous differencing.
+ * \anchor diff_previous_int64_white
+ * \ingroup xrif_test_difference_previous_whitenoise
+ */
 START_TEST (diff_previous_int64_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_difference_previous();
+    xrif_undifference_previous();
+#else
    fprintf(stderr, "Testing previous differencing for signed 64-bit white noise.\n");
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT64)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
@@ -207,15 +240,22 @@ START_TEST (diff_previous_int64_white)
    #define XRIF_TESTLOOP_NOPERF
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify previous differencing for uint64_t
-  * Verify that xrif difference/un-difference cycle using the previous image works with white noise for uint64_t.
-  * \anchor diff_previous_uint64_white
-  */
+/// diff_previous_uint64_white
+/**
+ * Round-trip uint64_t white noise with previous differencing.
+ * \anchor diff_previous_uint64_white
+ * \ingroup xrif_test_difference_previous_whitenoise
+ */
 START_TEST (diff_previous_uint64_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_difference_previous();
+    xrif_undifference_previous();
+#else
    fprintf(stderr, "Testing previous differencing for unsigned 64-bit white noise.\n");
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_UINT64)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PREVIOUS)
@@ -227,6 +267,7 @@ START_TEST (diff_previous_uint64_white)
    #define XRIF_TESTLOOP_NOPERF
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 

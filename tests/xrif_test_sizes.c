@@ -29,7 +29,11 @@ static void unchanged( xrif_context handle, const xrif_handle *before )
 }
 /// \endcond
 
-/// \test Missing result or geometry pointers must fail even when all dimensions and operands are valid.
+/// null_size_arguments
+/**
+ * Missing result or geometry pointers must fail even when all dimensions and operands are valid.
+ * \ingroup xrif_test_sizes
+ */
 START_TEST( null_size_arguments )
 {
     xrif_context h      = sized_handle();
@@ -47,7 +51,11 @@ START_TEST( null_size_arguments )
 }
 END_TEST
 
-/// \test \ref xrif_min_raw_size, \ref xrif_min_reordered_size and all codec bounds return zero for a zero ID.
+/// null_size_queries
+/**
+ * xrif_min_raw_size(), xrif_min_reordered_size() and all codec bounds return zero for a zero ID.
+ * \ingroup xrif_test_sizes
+ */
 START_TEST( null_size_queries )
 {
     ck_assert( xrif_min_raw_size( XRIF_NULL_HANDLE ) == 0 );
@@ -61,9 +69,16 @@ START_TEST( null_size_queries )
 }
 END_TEST
 
-/// \test Exact wide products and transactional rejection by \ref xrif_set_size.
+/// geometry_boundaries
+/**
+ * Exact wide products and transactional rejection by xrif_set_size().
+ * \ingroup xrif_test_sizes
+ */
 START_TEST( geometry_boundaries )
 {
+#ifdef __DOXY_ONLY__
+    xrif_set_size();
+#endif
     xrif_context h      = sized_handle();
     xrif_handle before = *h;
     ck_assert_int_eq( xrif_impl_set_size( h, 0, 1, 1, 1, XRIF_TYPECODE_INT16 ), XRIF_ERROR_INVALID_SIZE );
@@ -109,7 +124,11 @@ START_TEST( geometry_boundaries )
 }
 END_TEST
 
-/// \test Padding addition and codec boundaries via minimum-size APIs without large allocations.
+/// method_boundaries
+/**
+ * Padding addition and codec boundaries via minimum-size APIs without large allocations.
+ * \ingroup xrif_test_sizes
+ */
 START_TEST( method_boundaries )
 {
     xrif_context h      = sized_handle();
@@ -152,7 +171,11 @@ START_TEST( method_boundaries )
 }
 END_TEST
 
-/// \test Size failures preserve owned storage; all transform entry points validate byte capacity.
+/// storage_rejection
+/**
+ * Size failures preserve owned storage; all transform entry points validate byte capacity.
+ * \ingroup xrif_test_sizes
+ */
 START_TEST( storage_rejection )
 {
     xrif_context h = sized_handle();
@@ -204,9 +227,16 @@ START_TEST( storage_rejection )
 }
 END_TEST
 
-/// \test F02: \ref xrif_allocate_compressed preserves owned storage on LZ4 size rejection.
+/// compressed_allocation_rejection
+/**
+ * F02: xrif_allocate_compressed() preserves owned storage on LZ4 size rejection.
+ * \ingroup xrif_test_sizes
+ */
 START_TEST( compressed_allocation_rejection )
 {
+#ifdef __DOXY_ONLY__
+    xrif_allocate_compressed();
+#endif
     xrif_context h       = sized_handle();
     h->m_compress_on_raw = 0;
     ck_assert_int_eq( xrif_impl_allocate( h ), XRIF_NOERROR );
@@ -247,7 +277,11 @@ START_TEST( compressed_allocation_rejection )
 }
 END_TEST
 
-/// \test Version-1 golden bytes, unaligned storage, and the full uint64_t payload field.
+/// header_v1
+/**
+ * Version-1 golden bytes, unaligned storage, and the full uint64_t payload field.
+ * \ingroup xrif_test_sizes
+ */
 START_TEST( header_v1 )
 {
     xrif_context h = sized_handle(), out = sized_handle();
@@ -290,7 +324,11 @@ START_TEST( header_v1 )
 }
 END_TEST
 
-/// \test Version-0 decoding preserves native-endian compatibility and reconstructs raw size.
+/// header_v0
+/**
+ * Version-0 decoding preserves native-endian compatibility and reconstructs raw size.
+ * \ingroup xrif_test_sizes
+ */
 START_TEST( header_v0 )
 {
     char  storage[XRIF_HEADER_SIZE_V0 + 1] = { 0 };
@@ -318,9 +356,17 @@ START_TEST( header_v0 )
 }
 END_TEST
 
-/// \test \ref xrif_read_header, \ref xrif_write_header and their sized variants reject each null argument.
+/// null_header_arguments
+/**
+ * xrif_read_header(), xrif_write_header() and their sized variants reject each null argument.
+ * \ingroup xrif_test_sizes
+ */
 START_TEST( null_header_arguments )
 {
+#ifdef __DOXY_ONLY__
+    xrif_read_header();
+    xrif_write_header();
+#endif
     xrif_context h                        = sized_handle();
     char   header[XRIF_HEADER_SIZE] = { 0 };
     ck_assert_int_eq( xrif_impl_write_header( header, h ), XRIF_NOERROR );
@@ -345,7 +391,11 @@ START_TEST( null_header_arguments )
 }
 END_TEST
 
-/// \test Bounds-aware header APIs reject truncation and invalid metadata transactionally.
+/// header_rejection
+/**
+ * Bounds-aware header APIs reject truncation and invalid metadata transactionally.
+ * \ingroup xrif_test_sizes
+ */
 START_TEST( header_rejection )
 {
     xrif_context h = sized_handle();
@@ -385,7 +435,11 @@ START_TEST( header_rejection )
 }
 END_TEST
 
-/// \test Round trips through both buffer modes and all codecs, including zlib window transitions.
+/// codec_roundtrips
+/**
+ * Round trips through both buffer modes and all codecs, including zlib window transitions.
+ * \ingroup xrif_test_sizes
+ */
 START_TEST( codec_roundtrips )
 {
     const int methods[] = {
@@ -424,7 +478,11 @@ START_TEST( codec_roundtrips )
 }
 END_TEST
 
-/// \test Tiny FastLZ inputs retain the existing literal representation for both levels.
+/// fastlz_literals
+/**
+ * Tiny FastLZ inputs retain the existing literal representation for both levels.
+ * \ingroup xrif_test_sizes
+ */
 START_TEST( fastlz_literals )
 {
     for( int level = 1; level <= 2; ++level )
@@ -450,7 +508,11 @@ START_TEST( fastlz_literals )
 }
 END_TEST
 
-/// \test Payload source capacities are checked before every decompressor reads data.
+/// decoder_capacities
+/**
+ * Payload source capacities are checked before every decompressor reads data.
+ * \ingroup xrif_test_sizes
+ */
 START_TEST( decoder_capacities )
 {
     const int methods[] = {
@@ -486,7 +548,11 @@ START_TEST( decoder_capacities )
 }
 END_TEST
 
-/// \test Header-driven decoding transfers codec parameters and sizes to a fresh handle.
+/// header_payload_roundtrips
+/**
+ * Header-driven decoding transfers codec parameters and sizes to a fresh handle.
+ * \ingroup xrif_test_sizes
+ */
 START_TEST( header_payload_roundtrips )
 {
     const int methods[] = {
@@ -536,7 +602,11 @@ START_TEST( header_payload_roundtrips )
 END_TEST
 
 #ifdef _OPENMP
-/// \test Wide traversal counters retain lossless behavior with four OpenMP workers on independent loops.
+/// parallel_transforms
+/**
+ * Wide traversal counters retain lossless behavior with four OpenMP workers on independent loops.
+ * \ingroup xrif_test_sizes
+ */
 START_TEST( parallel_transforms )
 {
     omp_set_dynamic( 0 );

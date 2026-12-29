@@ -1,7 +1,6 @@
 /** \file xrif_test_difference_pixelL_whitenoise.c
   * \brief Test the pixel differencing method with white noise.
   *
-  * \author Jared R. Males (jaredmales@gmail.com)
   *
   * \ingroup xrif_test_files
   */
@@ -101,22 +100,26 @@ matter of this Agreement.
 int test_trials;
 
 /************************************************************/
-/* Fuzz testing differencing with the pixel method
+/* Fuzz testing differencing with the pixel method */
 /************************************************************/
 
 
 int ws[] = {2,4,8,21, 33, 47, 64}; //widths of images
 int hs[] = {2,4,8,21, 33, 47, 64}; //heights of images
 int ps[] = {1,2,4,5,27,63,64}; //planes of the cube
- 
 
- 
-/** Verify pixel differencing for int16_t
-  * Verify that xrif difference/un-difference cycle using the first pixel of each works with white noise For int16_t.
-  * \anchor diff_pixelL_int16_white
-  */
+/// diff_pixelL_int16_white
+/**
+ * Round-trip int16_t white noise with pixelL differencing.
+ * \anchor diff_pixelL_int16_white
+ * \ingroup xrif_test_difference_pixelL_whitenoise
+ */
 START_TEST (diff_pixelL_int16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_difference_pixelL();
+    xrif_undifference_pixelL();
+#else
    fprintf(stderr, "Testing pixel differencing for signed 16-bit white noise.\n");
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
@@ -128,15 +131,22 @@ START_TEST (diff_pixelL_int16_white)
    #define XRIF_TESTLOOP_NOPERF
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify pixel differencing for uint16_t
-  * Verify that xrif difference/un-difference cycle using the first pixel of each works with white noise For uint16_t.
-  * \anchor diff_pixelL_uint16_white
-  */
+/// diff_pixelL_uint16_white
+/**
+ * Round-trip uint16_t white noise with pixelL differencing.
+ * \anchor diff_pixelL_uint16_white
+ * \ingroup xrif_test_difference_pixelL_whitenoise
+ */
 START_TEST (diff_pixelL_uint16_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_difference_pixelL();
+    xrif_undifference_pixelL();
+#else
    fprintf(stderr, "Testing pixel differencing for unsigned 16-bit white noise.\n");
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_UINT16)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
@@ -148,15 +158,22 @@ START_TEST (diff_pixelL_uint16_white)
    #define XRIF_TESTLOOP_NOPERF
    
    #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify pixel differencing for int32_t
-  * Verify that xrif difference/un-difference cycle using the first pixel of each works with white noise For int32_t.
-  * \anchor diff_pixelL_int32_white
-  */
+/// diff_pixelL_int32_white
+/**
+ * Round-trip int32_t white noise with pixelL differencing.
+ * \anchor diff_pixelL_int32_white
+ * \ingroup xrif_test_difference_pixelL_whitenoise
+ */
 START_TEST (diff_pixelL_int32_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_difference_pixelL();
+    xrif_undifference_pixelL();
+#else
    fprintf(stderr, "Testing pixel differencing for signed 32-bit white noise.\n");
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT32)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
@@ -167,16 +184,23 @@ START_TEST (diff_pixelL_int32_white)
    #define XRIF_TESTLOOP_DECODE xrif_undifference_pixelL
    #define XRIF_TESTLOOP_NOPERF
    
-   #include "testloop.c" 
+   #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify pixel differencing for uint32_t
-  * Verify that xrif difference/un-difference cycle using the first pixel of each works with white noise For uint32_t.
-  * \anchor diff_pixelL_uint32_white
-  */
+/// diff_pixelL_uint32_white
+/**
+ * Round-trip uint32_t white noise with pixelL differencing.
+ * \anchor diff_pixelL_uint32_white
+ * \ingroup xrif_test_difference_pixelL_whitenoise
+ */
 START_TEST (diff_pixelL_uint32_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_difference_pixelL();
+    xrif_undifference_pixelL();
+#else
    fprintf(stderr, "Testing pixel differencing for unsigned 32-bit white noise.\n");
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_UINT32)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
@@ -187,16 +211,23 @@ START_TEST (diff_pixelL_uint32_white)
    #define XRIF_TESTLOOP_DECODE xrif_undifference_pixelL
    #define XRIF_TESTLOOP_NOPERF
    
-   #include "testloop.c" 
+   #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify pixel differencing for int64_t
-  * Verify that xrif difference/un-difference cycle using the first pixel of each works with white noise For int64_t.
-  * \anchor diff_pixelL_int64_white
-  */
+/// diff_pixelL_int64_white
+/**
+ * Round-trip int64_t white noise with pixelL differencing.
+ * \anchor diff_pixelL_int64_white
+ * \ingroup xrif_test_difference_pixelL_whitenoise
+ */
 START_TEST (diff_pixelL_int64_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_difference_pixelL();
+    xrif_undifference_pixelL();
+#else
    fprintf(stderr, "Testing pixel differencing for signed 64-bit white noise.\n");
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_INT64)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
@@ -207,16 +238,23 @@ START_TEST (diff_pixelL_int64_white)
    #define XRIF_TESTLOOP_DECODE xrif_undifference_pixelL
    #define XRIF_TESTLOOP_NOPERF
    
-   #include "testloop.c" 
+   #include "testloop.c"
+#endif
 }
 END_TEST;
 
-/** Verify pixel differencing for uint64_t
-  * Verify that xrif difference/un-difference cycle using the first pixel of each works with white noise For uint64_t.
-  * \anchor diff_pixelL_uint64_white
-  */
+/// diff_pixelL_uint64_white
+/**
+ * Round-trip uint64_t white noise with pixelL differencing.
+ * \anchor diff_pixelL_uint64_white
+ * \ingroup xrif_test_difference_pixelL_whitenoise
+ */
 START_TEST (diff_pixelL_uint64_white)
 {
+#ifdef __DOXY_ONLY__
+    xrif_difference_pixelL();
+    xrif_undifference_pixelL();
+#else
    fprintf(stderr, "Testing pixel differencing for unsigned 64-bit white noise.\n");
    #define XRIF_TESTLOOP_TYPECODE (XRIF_TYPECODE_UINT64)
    #define XRIF_TESTLOOP_DIFFERENCE (XRIF_DIFFERENCE_PIXELL)
@@ -227,7 +265,8 @@ START_TEST (diff_pixelL_uint64_white)
    #define XRIF_TESTLOOP_DECODE xrif_undifference_pixelL
    #define XRIF_TESTLOOP_NOPERF
    
-   #include "testloop.c" 
+   #include "testloop.c"
+#endif
 }
 END_TEST;
 

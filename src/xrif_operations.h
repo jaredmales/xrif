@@ -23,11 +23,24 @@ XRIF_OPERATION( xrif_error_t,
                 status,
                 ( XRIF_ID id, int difference_method, int reorder_method, int compress_method ),
                 ( context, difference_method, reorder_method, compress_method ) )
+XRIF_OPERATION( xrif_error_t,
+                set_timespecs,
+                XRIF_WRITE,
+                status,
+                ( XRIF_ID id, uint32_t column, const struct timespec *values, size_t count ),
+                ( context, column, values, count ) )
+XRIF_OPERATION( xrif_error_t,
+                get_timespecs,
+                XRIF_READ,
+                status,
+                ( XRIF_ID id, uint32_t column, struct timespec *values, size_t count ),
+                ( context, column, values, count ) )
 XRIF_UPDATE( allocate )
 XRIF_UPDATE( reset )
 XRIF_SET( set_difference_method, int, difference_method )
 XRIF_SET( set_mean_size, xrif_dimension_t, frames )
 XRIF_GET( xrif_dimension_t, mean_size, 0 )
+XRIF_GET( int, auto_selected, status )
 XRIF_SET( set_reorder_method, int, reorder_method )
 XRIF_OPERATION( xrif_error_t,
                 set_compress_method_direction,

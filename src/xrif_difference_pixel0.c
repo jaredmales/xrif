@@ -158,7 +158,7 @@ xrif_error_t xrif_difference_pixel0_sint32( xrif_context handle )
 #endif
     for( size_t plane = 0; plane < planes; ++plane )
     {
-        int32_t *rboff = (int32_t *)handle->m_raw_buffer + plane * npix;
+        uint32_t *rboff = (uint32_t *)handle->m_raw_buffer + plane * npix;
         for( size_t nn = 0; nn < npix - 1; ++nn )
         {
             rboff[npix - nn - 1] -= rboff[npix - nn - 2];
@@ -185,7 +185,7 @@ xrif_error_t xrif_difference_pixel0_sint64( xrif_context handle )
 #endif
     for( size_t plane = 0; plane < planes; ++plane )
     {
-        int64_t *rboff = (int64_t *)handle->m_raw_buffer + plane * npix;
+        uint64_t *rboff = (uint64_t *)handle->m_raw_buffer + plane * npix;
         for( size_t nn = 0; nn < npix - 1; ++nn )
         {
             rboff[npix - nn - 1] -= rboff[npix - nn - 2];
@@ -203,12 +203,6 @@ xrif_error_t xrif_impl_difference_pixel0( xrif_context handle )
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 0 );
     if( size_rv != XRIF_NOERROR )
         return size_rv;
-
-    if( handle == NULL )
-    {
-        XRIF_ERROR_PRINT( "xrif_difference_pixel0", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
-    }
 
    if(handle->m_type_code == XRIF_TYPECODE_INT8 || handle->m_type_code == XRIF_TYPECODE_UINT8)
    {
@@ -308,7 +302,7 @@ xrif_error_t xrif_undifference_pixel0_sint32( xrif_context handle )
 #endif
     for( size_t plane = 0; plane < planes; ++plane )
     {
-        int32_t *rboff = (int32_t *)handle->m_raw_buffer + plane * npix;
+        uint32_t *rboff = (uint32_t *)handle->m_raw_buffer + plane * npix;
         for( size_t nn = 1; nn < npix; ++nn )
         {
             rboff[nn] += rboff[nn - 1];
@@ -335,7 +329,7 @@ xrif_error_t xrif_undifference_pixel0_sint64( xrif_context handle )
 #endif
     for( size_t plane = 0; plane < planes; ++plane )
     {
-        int64_t *rboff = (int64_t *)handle->m_raw_buffer + plane * npix;
+        uint64_t *rboff = (uint64_t *)handle->m_raw_buffer + plane * npix;
         for( size_t nn = 1; nn < npix; ++nn )
         {
             rboff[nn] += rboff[nn - 1];
@@ -353,12 +347,6 @@ xrif_error_t xrif_impl_undifference_pixel0( xrif_context handle )
     xrif_error_t  size_rv = xrif_validate_raw( handle, &geometry, 0 );
     if( size_rv != XRIF_NOERROR )
         return size_rv;
-
-    if( handle == NULL )
-    {
-        XRIF_ERROR_PRINT( "xrif_undifference_pixel0", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
-    }
 
    if(handle->m_type_code == XRIF_TYPECODE_INT8 || handle->m_type_code == XRIF_TYPECODE_UINT8)
    {

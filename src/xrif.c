@@ -129,10 +129,21 @@ static int integer_16( xrif_context handle )
     return handle->m_type_code == XRIF_TYPECODE_INT16 || handle->m_type_code == XRIF_TYPECODE_UINT16;
 }
 
-/// Use MEAN until a sample type outside its supported range is configured.
+/// Distinguish the implicit 16-bit default from an explicit MEAN request before sizing.
+enum
+{
+    fixed_method,
+    default_method,
+    requested_mean
+};
+
+/// Resolve the configured predictor for the current element type.
 static int default_difference( xrif_context handle )
 {
-    return !handle->m_type_code || integer_16( handle ) ? XRIF_DIFFERENCE_DEFAULT : XRIF_DIFFERENCE_PREVIOUS;
+    return !handle->m_type_code || integer_16( handle ) ||
+                   ( handle->m_default_difference == requested_mean && xrif_wide_integer( handle ) )
+               ? XRIF_DIFFERENCE_DEFAULT
+               : XRIF_DIFFERENCE_PREVIOUS;
 }
 
 /// Set dimensions on a live context or staged header without touching any codec state.
@@ -321,9 +332,10 @@ xrif_error_t xrif_impl_initialize_handle( xrif_context handle )
    handle->m_compressed_size = 0;
    
    handle->m_difference_method = XRIF_DIFFERENCE_DEFAULT;
-   handle->m_default_difference = 1;
+   handle->m_default_difference = default_method;
    handle->m_mean_size = XRIF_MEAN_SIZE_DEFAULT;
-   
+   handle->m_auto_selected      = 0;
+
    handle->m_reorder_method = XRIF_REORDER_DEFAULT;
    
    handle->m_compress_method = XRIF_COMPRESS_DEFAULT;
@@ -413,10 +425,11 @@ xrif_error_t xrif_impl_set_difference_method( xrif_context handle, int differenc
         return XRIF_ERROR_NULLPTR;
     }
 
+    handle->m_auto_selected = 0;
     switch( difference_method )
     {
     case XRIF_DIFFERENCE_DEFAULT:
-        handle->m_default_difference = 1;
+        handle->m_default_difference = requested_mean;
         handle->m_difference_method  = default_difference( handle );
         break;
     case XRIF_DIFFERENCE_NONE:
@@ -425,16 +438,25 @@ xrif_error_t xrif_impl_set_difference_method( xrif_context handle, int differenc
     case XRIF_DIFFERENCE_FIRST:
     case XRIF_DIFFERENCE_PIXEL0:
     case XRIF_DIFFERENCE_PIXELL:
-        handle->m_default_difference = 0;
+    case XRIF_DIFFERENCE_PAETH:
+    case XRIF_DIFFERENCE_MEAN_PAETH:
+    case XRIF_DIFFERENCE_TIMESPEC:
+        handle->m_default_difference = fixed_method;
         handle->m_difference_method  = difference_method;
         break;
     default:
-        handle->m_default_difference = 1;
+        handle->m_default_difference = default_method;
         handle->m_difference_method  = default_difference( handle );
         XRIF_ERROR_PRINT( "xrif_set_difference_method", "unrecognized difference method.  Setting default" );
         return XRIF_ERROR_BADARG;
     }
     return XRIF_NOERROR;
+}
+
+/// Report whether automatic prediction selected the current method.
+int xrif_impl_auto_selected( xrif_context handle )
+{
+    return handle ? handle->m_auto_selected : XRIF_ERROR_NULLPTR;
 }
 
 /// Set the encoder's sample limit without changing the current payload or its reference.
@@ -501,6 +523,10 @@ xrif_error_t xrif_impl_set_compress_method_direction( xrif_context handle,
             return XRIF_ERROR_NOTIMPL;
         if( handle->m_reorder_method != XRIF_REORDER_BITPACK )
             return XRIF_ERROR_INVALIDCONFIG;
+        break;
+    case XRIF_COMPRESS_XZ:
+        if( !XRIF_HAVE_XZ )
+            return XRIF_ERROR_NOTIMPL;
         break;
     case XRIF_COMPRESS_ZSTD:
         if( !XRIF_HAVE_ZSTD )
@@ -650,6 +676,10 @@ size_t xrif_impl_min_compressed_size( xrif_context handle )
    {
        return xrif_impl_min_compressed_size_zlib( handle );
    }
+#if XRIF_HAVE_XZ
+   else if( handle->m_compress_method == XRIF_COMPRESS_XZ )
+       return xrif_xz_bound( handle );
+#endif
    else if(handle->m_compress_method == XRIF_COMPRESS_ZSTD)
    {
        return xrif_impl_min_compressed_size_zstd( handle );
@@ -962,8 +992,9 @@ xrif_int_t xrif_impl_difference_method( xrif_context handle )
       return XRIF_ERROR_NULLPTR;
    }
 
-   return handle->m_difference_method == XRIF_DIFFERENCE_MEAN && handle->m_frames == 1 ? XRIF_DIFFERENCE_PIXELL
-                                                                                       : handle->m_difference_method;
+   if( handle->m_difference_method == XRIF_DIFFERENCE_MEAN_PAETH && handle->m_frames == 1 )
+       return XRIF_DIFFERENCE_PAETH;
+   return xrif_uses_mean( handle ) && handle->m_frames == 1 ? XRIF_DIFFERENCE_PIXELL : handle->m_difference_method;
 }
 
 xrif_int_t xrif_impl_reorder_method( xrif_context handle )
@@ -1098,6 +1129,15 @@ static int xrif_header_method( const char *header, size_t offset, int legacy )
     return value <= INT16_MAX ? (int)value : (int)value - 65536;
 }
 
+/// Version-1 encoder metadata flags at byte 52. Zero preserves early v1 semantics.
+enum
+{
+    header_auto        = 1,
+    header_adaptive    = 2,
+    header_mean_limit  = 4,
+    header_single_mean = 8
+};
+
 xrif_error_t xrif_impl_write_header_sized( char *header, size_t capacity, xrif_context handle )
 {
     if( header == NULL || handle == NULL )
@@ -1127,7 +1167,17 @@ xrif_error_t xrif_impl_write_header_sized( char *header, size_t capacity, xrif_c
     xrif_header_put( header, 30, 2, (uint16_t)xrif_impl_difference_method( handle ) );
     xrif_header_put( header, 32, 2, (uint16_t)handle->m_reorder_method );
     xrif_header_put( header, 34, 2, (uint16_t)handle->m_compress_method );
-    /* Bytes 36..39 are reserved; the 64-bit payload length starts at byte 40. */
+    unsigned flags = handle->m_auto_selected ? header_auto : 0;
+    if( handle->m_zlib_adaptive )
+        flags |= header_adaptive;
+    if( xrif_uses_mean( handle ) || handle->m_auto_selected || handle->m_mean_size != XRIF_MEAN_SIZE_DEFAULT )
+    {
+        flags |= header_mean_limit;
+        xrif_header_put( header, 36, 4, handle->m_mean_size );
+    }
+    if( xrif_uses_mean( handle ) && handle->m_frames == 1 )
+        flags |= header_single_mean;
+    xrif_header_put( header, 52, 1, flags );
     xrif_header_put( header, 40, 8, handle->m_compressed_size );
     if( handle->m_compress_method == XRIF_COMPRESS_LZ4 )
         xrif_header_put( header, 48, 2, handle->m_lz4_acceleration );
@@ -1183,11 +1233,24 @@ xrif_impl_read_header_sized( xrif_context handle, uint32_t *header_size, const c
     if( compressed > SIZE_MAX )
         return XRIF_ERROR_INVALID_SIZE;
     parsed.m_compressed_size    = (size_t)compressed;
-    parsed.m_default_difference = 0;
+    parsed.m_default_difference = fixed_method;
     parsed.m_difference_method  = xrif_header_method( header, 30, legacy );
     parsed.m_reorder_method     = xrif_header_method( header, 32, legacy );
     parsed.m_compress_method    = xrif_header_method( header, 34, legacy );
-    size_t options              = legacy ? 40 : 48;
+    unsigned flags              = legacy ? 0 : (unsigned char)header[52];
+    parsed.m_auto_selected      = !!( flags & header_auto );
+    parsed.m_zlib_adaptive      = !!( flags & header_adaptive );
+    parsed.m_mean_size =
+        flags & header_mean_limit ? (uint32_t)xrif_header_get( header, 36, 4, 0 ) : XRIF_MEAN_SIZE_DEFAULT;
+    if( flags & header_single_mean )
+    {
+        if( parsed.m_frames != 1 || ( parsed.m_difference_method != XRIF_DIFFERENCE_PIXELL &&
+                                      parsed.m_difference_method != XRIF_DIFFERENCE_PAETH ) )
+            return XRIF_ERROR_BADHEADER;
+        parsed.m_difference_method =
+            parsed.m_difference_method == XRIF_DIFFERENCE_PAETH ? XRIF_DIFFERENCE_MEAN_PAETH : XRIF_DIFFERENCE_MEAN;
+    }
+    size_t options = legacy ? 40 : 48;
     if( parsed.m_compress_method == XRIF_COMPRESS_LZ4 )
         parsed.m_lz4_acceleration = (int)xrif_header_get( header, options, 2, legacy );
     else if( parsed.m_compress_method == XRIF_COMPRESS_LZ4HC )
@@ -1239,7 +1302,7 @@ static int combined_bitpack( xrif_context handle )
 {
     const uint16_t one = 1;
     return handle->m_reorder_method == XRIF_REORDER_BITPACK && *(const unsigned char *)&one &&
-           ( ( integer_16( handle ) && handle->m_difference_method == XRIF_DIFFERENCE_MEAN && handle->m_frames > 1 &&
+           ( ( integer_16( handle ) && xrif_uses_mean( handle ) && handle->m_frames > 1 &&
                ( handle->m_raw_size / handle->m_frames ) % 16 == 0 ) ||
              previous_16( handle ) ||
              ( integer_16( handle ) && ( handle->m_difference_method == XRIF_DIFFERENCE_PIXELL ||
@@ -1261,7 +1324,8 @@ static xrif_error_t encode( xrif_context handle, int automatic )
         ( automatic || handle->m_difference_method != XRIF_DIFFERENCE_NONE ||
           handle->m_reorder_method != XRIF_REORDER_NONE ) )
         return XRIF_ERROR_INVALIDCONFIG;
-    if( ( automatic || handle->m_compress_method == XRIF_COMPRESS_RICE ) && !integer_16( handle ) )
+    if( !integer_16( handle ) &&
+        ( handle->m_compress_method == XRIF_COMPRESS_RICE || ( automatic && !xrif_wide_integer( handle ) ) ) )
         return XRIF_ERROR_INVALID_TYPE;
 
     xrif_error_t rv;
@@ -1313,7 +1377,7 @@ static xrif_error_t encode( xrif_context handle, int automatic )
        {
            // Charge the combined operation to reorder, with no separate difference interval.
            handle->m_ts_reorder_start = handle->m_ts_difference_start;
-           if( handle->m_difference_method == XRIF_DIFFERENCE_MEAN )
+           if( xrif_uses_mean( handle ) )
                rv = xrif_mean_transform( handle, 0, 1 );
            else if( handle->m_reorder_method == XRIF_REORDER_BITPACK )
                rv = xrif_bitpack_predict( handle, 0 );
@@ -1388,10 +1452,13 @@ static xrif_error_t encode( xrif_context handle, int automatic )
  */
 xrif_error_t xrif_impl_encode( xrif_context handle )
 {
-    return encode( handle, 0 );
+    xrif_error_t rv = encode( handle, 0 );
+    if( rv == XRIF_NOERROR )
+        handle->m_auto_selected = 0;
+    return rv;
 }
 
-/// Select a predictor and encode a 16-bit integer cube.
+/// Select a predictor and encode an integer cube.
 /** Requires INT16 or UINT16 samples. Restore the configured predictor on failure.
  * \copydetails xrif_impl_encode
  *
@@ -1406,7 +1473,10 @@ xrif_error_t xrif_impl_encode_auto( xrif_context handle )
     if( rv != XRIF_NOERROR )
         handle->m_difference_method = original;
     else
-        handle->m_default_difference = 0;
+    {
+        handle->m_default_difference = fixed_method;
+        handle->m_auto_selected      = 1;
+    }
     return rv;
 }
 
@@ -1417,12 +1487,6 @@ xrif_error_t xrif_impl_decode( xrif_context handle )
     if( size_rv != XRIF_NOERROR )
         return size_rv;
 
-    if( handle == NULL )
-    {
-        XRIF_ERROR_PRINT( "xrif_encode", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
-    }
-   
    xrif_error_t rv;
 
    record_time( &handle->m_ts_decompress_start );
@@ -1471,7 +1535,7 @@ xrif_error_t xrif_impl_decode( xrif_context handle )
        record_time( &handle->m_ts_unreorder_start );
 
        const int combined = combined_bitpack( handle );
-       if( combined && handle->m_difference_method == XRIF_DIFFERENCE_MEAN )
+       if( combined && xrif_uses_mean( handle ) )
            rv = xrif_mean_transform( handle, 1, 1 );
        else
            rv = combined ? xrif_bitpack_predict( handle, 1 ) : xrif_impl_unreorder( handle );
@@ -1520,12 +1584,6 @@ xrif_error_t xrif_impl_difference( xrif_context handle )
     if( size_rv != XRIF_NOERROR )
         return size_rv;
 
-    if( handle == NULL )
-    {
-        XRIF_ERROR_PRINT( "xrif_difference", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
-    }
-
     switch( handle->m_difference_method )
     {
     case XRIF_DIFFERENCE_NONE:
@@ -1535,6 +1593,9 @@ xrif_error_t xrif_impl_difference( xrif_context handle )
     case 0: // Historical default in older streams.
     case XRIF_DIFFERENCE_PREVIOUS:
         return xrif_impl_difference_previous( handle );
+    case XRIF_DIFFERENCE_PAETH:
+        return xrif_paeth_transform( handle, 0 );
+    case XRIF_DIFFERENCE_MEAN_PAETH:
     case XRIF_DIFFERENCE_MEAN:
         return xrif_impl_difference_mean( handle );
     case XRIF_DIFFERENCE_FIRST:
@@ -1543,6 +1604,8 @@ xrif_error_t xrif_impl_difference( xrif_context handle )
         return xrif_impl_difference_pixel0( handle );
     case XRIF_DIFFERENCE_PIXELL:
         return xrif_impl_difference_pixelL( handle );
+    case XRIF_DIFFERENCE_TIMESPEC:
+        return xrif_timespec_transform( handle, 0 );
     default:
         return XRIF_ERROR_NOTIMPL;
     }
@@ -1555,12 +1618,6 @@ xrif_error_t xrif_impl_undifference( xrif_context handle )
     if( size_rv != XRIF_NOERROR )
         return size_rv;
 
-    if( handle == NULL )
-    {
-        XRIF_ERROR_PRINT( "xrif_undifference", "can not use a null pointer" );
-        return XRIF_ERROR_NULLPTR;
-    }
-
     switch( handle->m_difference_method )
     {
     case XRIF_DIFFERENCE_NONE:
@@ -1570,6 +1627,9 @@ xrif_error_t xrif_impl_undifference( xrif_context handle )
     case 0: // Historical default in older streams.
     case XRIF_DIFFERENCE_PREVIOUS:
         return xrif_impl_undifference_previous( handle );
+    case XRIF_DIFFERENCE_PAETH:
+        return xrif_paeth_transform( handle, 1 );
+    case XRIF_DIFFERENCE_MEAN_PAETH:
     case XRIF_DIFFERENCE_MEAN:
         return xrif_impl_undifference_mean( handle );
     case XRIF_DIFFERENCE_FIRST:
@@ -1578,6 +1638,8 @@ xrif_error_t xrif_impl_undifference( xrif_context handle )
         return xrif_impl_undifference_pixel0( handle );
     case XRIF_DIFFERENCE_PIXELL:
         return xrif_impl_undifference_pixelL( handle );
+    case XRIF_DIFFERENCE_TIMESPEC:
+        return xrif_timespec_transform( handle, 1 );
     default:
         return XRIF_ERROR_NOTIMPL;
     }
@@ -1715,6 +1777,10 @@ xrif_error_t xrif_impl_compress( xrif_context handle )
           return xrif_impl_compress_zstd( handle );
       case XRIF_COMPRESS_HYBRID:
           return xrif_hybrid_transfer( handle, 0 );
+#if XRIF_HAVE_XZ
+      case XRIF_COMPRESS_XZ:
+          return xrif_xz_transfer( handle, 0 );
+#endif
       case XRIF_COMPRESS_RICE:
           return xrif_rice_transfer( handle, 0, 0 );
       default:
@@ -1753,6 +1819,10 @@ xrif_error_t xrif_impl_decompress( xrif_context handle )
           return xrif_impl_decompress_zstd( handle );
       case XRIF_COMPRESS_HYBRID:
           return xrif_hybrid_transfer( handle, 1 );
+#if XRIF_HAVE_XZ
+      case XRIF_COMPRESS_XZ:
+          return xrif_xz_transfer( handle, 1 );
+#endif
       case XRIF_COMPRESS_RICE:
           return xrif_rice_transfer( handle, 1, 0 );
       default:
@@ -2104,8 +2174,16 @@ XRIF_EXPORT const char *xrif_difference_method_string( int diff_method )
          return "first";
       case XRIF_DIFFERENCE_MEAN:
          return "mean";
+      case XRIF_DIFFERENCE_PAETH:
+          return "paeth";
+      case XRIF_DIFFERENCE_MEAN_PAETH:
+          return "mean-paeth";
+      case XRIF_DIFFERENCE_TIMESPEC:
+          return "timespec";
       case XRIF_DIFFERENCE_PREVIOUS:
          return "previous";
+      case XRIF_DIFFERENCE_PIXEL0:
+          return "pixel0";
       case XRIF_DIFFERENCE_PIXELL:
          return "pixell";
       default:
@@ -2138,8 +2216,20 @@ XRIF_EXPORT const char *xrif_compress_method_string( int compress_method )
          return "none";
       case XRIF_COMPRESS_LZ4:
          return "LZ4";
+      case XRIF_COMPRESS_LZ4HC:
+          return "LZ4HC";
+      case XRIF_COMPRESS_FASTLZ:
+          return "FastLZ";
+      case XRIF_COMPRESS_ZLIB:
+          return "zlib";
+      case XRIF_COMPRESS_ZSTD:
+          return "zstd";
+      case XRIF_COMPRESS_HYBRID:
+          return "hybrid";
       case XRIF_COMPRESS_RICE:
          return "Rice";
+      case XRIF_COMPRESS_XZ:
+          return "XZ";
       default:
          return "unknown";
    }

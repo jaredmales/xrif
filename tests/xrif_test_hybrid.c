@@ -14,8 +14,12 @@
     #include <omp.h>
 #endif
 
-/// \test Verify \ref xrif_set_compress_method availability and incompatible reorder handling.
-START_TEST( configuration )
+/// hybrid_configuration
+/**
+ * Verify xrif_set_compress_method() availability and incompatible reorder handling.
+ * \ingroup xrif_test_hybrid
+ */
+START_TEST( hybrid_configuration )
 {
     xrif_t id;
     ck_assert_int_eq( xrif_new( &id ), XRIF_NOERROR );
@@ -73,9 +77,16 @@ static void check_reader( xrif_t id, const char *payload, const char *original, 
 }
 /// \endcond
 
-/// \test Compare \ref xrif_encode and \ref xrif_decode across workers, storage modes and predictor layouts.
-START_TEST( roundtrip )
+/// hybrid_roundtrip
+/**
+ * Compare xrif_encode() and xrif_decode() across workers, storage modes and predictor layouts.
+ * \ingroup xrif_test_hybrid
+ */
+START_TEST( hybrid_roundtrip )
 {
+#ifdef __DOXY_ONLY__
+    xrif_decode();
+#endif
     const int predictors[] = { XRIF_DIFFERENCE_PREVIOUS,
                                XRIF_DIFFERENCE_PIXELL,
                                XRIF_DIFFERENCE_FIRST,
@@ -137,7 +148,11 @@ START_TEST( roundtrip )
 }
 END_TEST
 
-/// \test Check the wire representation independently of \ref xrif_decompress, including incompressible planes.
+/// wire_layout
+/**
+ * Check the wire representation independently of xrif_decompress(), including incompressible planes.
+ * \ingroup xrif_test_hybrid
+ */
 START_TEST( wire_layout )
 {
     xrif_t id;
@@ -196,7 +211,11 @@ START_TEST( wire_layout )
 }
 END_TEST
 
-/// \test Reject damaged directories and invalid zlib and Zstandard frames in \ref xrif_decompress.
+/// malformed
+/**
+ * Reject damaged directories and invalid zlib and Zstandard frames in xrif_decompress().
+ * \ingroup xrif_test_hybrid
+ */
 START_TEST( malformed )
 {
     xrif_t id;
@@ -261,9 +280,9 @@ int main( void )
     Suite *suite = suite_create( "hybrid" );
     TCase *tests = tcase_create( "compression" );
     tcase_set_timeout( tests, 60 );
-    tcase_add_test( tests, configuration );
+    tcase_add_test( tests, hybrid_configuration );
 #if XRIF_HAVE_ZLIB && XRIF_HAVE_ZSTD
-    tcase_add_loop_test( tests, roundtrip, 0, 5 );
+    tcase_add_loop_test( tests, hybrid_roundtrip, 0, 5 );
     tcase_add_test( tests, wire_layout );
     tcase_add_test( tests, malformed );
 #endif

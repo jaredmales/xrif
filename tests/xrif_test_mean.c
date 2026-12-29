@@ -25,8 +25,12 @@ static xrif_t cube( uint32_t width, uint32_t depth, uint32_t frames, int type, i
 }
 /// \endcond
 
-/// \anchor mean_defaults
-/// \test Check the effective defaults of \ref xrif_new, \ref xrif_reset and \ref xrif_set_size.
+/// defaults
+/**
+ * \anchor mean_defaults
+ * Check the effective defaults of xrif_new(), xrif_reset() and xrif_set_size().
+ * \ingroup xrif_test_mean
+ */
 START_TEST( defaults )
 {
     xrif_t id;
@@ -67,7 +71,11 @@ START_TEST( defaults )
 }
 END_TEST
 
-/// \test Keep an explicit PREVIOUS configuration and its serialized method across changes of geometry.
+/// previous
+/**
+ * Keep an explicit PREVIOUS configuration and its serialized method across changes of geometry.
+ * \ingroup xrif_test_mean
+ */
 START_TEST( previous )
 {
     xrif_t id;
@@ -88,8 +96,12 @@ START_TEST( previous )
 }
 END_TEST
 
-/// \anchor mean_reference
-/// \test Check \ref xrif_set_mean_size, \ref xrif_difference_mean and \ref xrif_undifference_mean.
+/// reference
+/**
+ * \anchor mean_reference
+ * Check xrif_set_mean_size(), xrif_difference_mean() and xrif_undifference_mean().
+ * \ingroup xrif_test_mean
+ */
 START_TEST( reference )
 {
     xrif_t         id         = cube( 2, 1, 6, XRIF_TYPECODE_INT16, XRIF_REORDER_NONE, XRIF_COMPRESS_NONE, 0 );
@@ -119,7 +131,11 @@ START_TEST( reference )
 }
 END_TEST
 
-/// \test Check unsigned means across the 32-bit accumulation boundary and the 64-bit fallback.
+/// limits
+/**
+ * Check unsigned means across the 32-bit accumulation boundary and the 64-bit fallback.
+ * \ingroup xrif_test_mean
+ */
 START_TEST( limits )
 {
     const uint32_t frames = _i ? 32769 : 32768;
@@ -139,8 +155,12 @@ START_TEST( limits )
 }
 END_TEST
 
-/// \test Decode a MEAN header without the encoder's sample limit, using both payload locations.
-START_TEST( roundtrip )
+/// mean_roundtrip
+/**
+ * Decode a MEAN header with the encoder's sample limit, using both payload locations.
+ * \ingroup xrif_test_mean
+ */
+START_TEST( mean_roundtrip )
 {
     const int reorder[] = { XRIF_REORDER_BITPACK,
                             XRIF_REORDER_BITPACK,
@@ -154,12 +174,14 @@ START_TEST( roundtrip )
                             XRIF_COMPRESS_LZ4,
                             XRIF_COMPRESS_LZ4,
                             XRIF_COMPRESS_LZ4 };
-    int       k = _i / 2, on_raw = _i % 2;
+    int       k = ( _i % 12 ) / 2, on_raw = _i % 2;
     uint32_t  width  = k == 1 ? 9 : ( k == 5 ? 13 : 4104 );
     uint32_t  depth  = k == 1 ? 1 : 2;
     uint32_t  frames = k == 1 ? 8 : 23;
     xrif_t    id =
         cube( width, depth, frames, k % 2 ? XRIF_TYPECODE_UINT16 : XRIF_TYPECODE_INT16, reorder[k], codec[k], on_raw );
+    int method = _i >= 12 ? XRIF_DIFFERENCE_MEAN_PAETH : XRIF_DIFFERENCE_MEAN;
+    ck_assert_int_eq( xrif_set_difference_method( id, method ), XRIF_NOERROR );
     size_t    bytes = (size_t)width * depth * frames * 2;
     uint16_t *input = malloc( bytes );
     ck_assert_ptr_nonnull( input );
@@ -181,9 +203,9 @@ START_TEST( roundtrip )
     ck_assert_int_eq( xrif_new( &id ), XRIF_NOERROR );
     uint32_t length;
     ck_assert_int_eq( xrif_read_header_sized( id, &length, header, sizeof( header ) ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_difference_method( id ), XRIF_DIFFERENCE_MEAN );
+    ck_assert_int_eq( xrif_difference_method( id ), method );
     ck_assert_uint_eq( xrif_frames( id ), frames );
-    ck_assert_uint_eq( xrif_mean_size( id ), 100 );
+    ck_assert_uint_eq( xrif_mean_size( id ), 3 );
     ck_assert_int_eq( xrif_set_compress_on_raw( id, on_raw ), XRIF_NOERROR );
     ck_assert_int_eq( xrif_set_compress_direction( id, XRIF_DIRECTION_DECOMPRESS ), XRIF_NOERROR );
     ck_assert_int_eq( xrif_allocate( id ), XRIF_NOERROR );
@@ -198,7 +220,11 @@ START_TEST( roundtrip )
 }
 END_TEST
 
-/// \test A single image uses PIXELL with no extra reference, even on a reused handle.
+/// single
+/**
+ * A single image uses PIXELL with no extra reference, even on a reused handle.
+ * \ingroup xrif_test_mean
+ */
 START_TEST( single )
 {
     xrif_t id = cube( 17, 2, 1, XRIF_TYPECODE_INT16, XRIF_REORDER_BITPACK, XRIF_COMPRESS_LZ4, 1 );
@@ -217,7 +243,11 @@ START_TEST( single )
 }
 END_TEST
 
-/// \test Exercise \ref xrif_encode_auto with stationary noise, repeated pixels and exact legacy buffers.
+/// automatic
+/**
+ * Exercise xrif_encode_auto() with stationary noise, repeated pixels and exact legacy buffers.
+ * \ingroup xrif_test_mean
+ */
 START_TEST( automatic )
 {
     xrif_t id;
@@ -260,6 +290,71 @@ START_TEST( automatic )
 }
 END_TEST
 
+/// metadata
+/**
+ * Check xrif_auto_selected() and version-1 metadata across successful and failed reads.
+ * \ingroup xrif_test_mean
+ */
+START_TEST( metadata )
+{
+    xrif_t   id = cube( 8, 1, 16, XRIF_TYPECODE_INT16, XRIF_REORDER_BITPACK, XRIF_COMPRESS_LZ4, 1 );
+    char     header[XRIF_HEADER_SIZE];
+    uint32_t length = 0;
+    memset( xrif_raw_buffer( id ), 0, xrif_raw_size( id ) );
+    ck_assert_int_eq( xrif_set_mean_size( id, 0 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_encode_auto( id ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_auto_selected( id ), 1 );
+    ck_assert_int_eq( xrif_write_header( header, id ), XRIF_NOERROR );
+    ck_assert_int_eq( header[52], 5 );
+    ck_assert_int_eq( xrif_reset( id ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_auto_selected( id ), 0 );
+    ck_assert_int_eq( xrif_read_header( id, &length, header ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_auto_selected( id ), 1 );
+    ck_assert_int_eq( xrif_difference_method( id ), XRIF_DIFFERENCE_PREVIOUS );
+    ck_assert_uint_eq( xrif_mean_size( id ), 0 );
+    header[52] = 8;
+    ck_assert_int_eq( xrif_read_header( id, &length, header ), XRIF_ERROR_BADHEADER );
+    ck_assert_int_eq( xrif_auto_selected( id ), 1 );
+    header[52] = 0;
+    ck_assert_int_eq( xrif_read_header( id, &length, header ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_auto_selected( id ), 0 );
+    ck_assert_uint_eq( xrif_mean_size( id ), 100 );
+    ck_assert_int_eq( xrif_delete( id ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_auto_selected( id ), XRIF_ERROR_INVALID_HANDLE );
+}
+END_TEST
+
+/// paeth
+/**
+ * Check \ref XRIF_DIFFERENCE_PAETH against an independent signed 16-bit calculation.
+ * \ingroup xrif_test_mean
+ */
+START_TEST( paeth )
+{
+    int16_t input[] = { -10, 20, 10, -32768, 5, -10, -30, 32767, 8, 3, 2, 1 };
+    xrif_t  id      = cube( 4, 1, 1, XRIF_TYPECODE_INT16, XRIF_REORDER_BITPACK, XRIF_COMPRESS_LZ4, 1 );
+    ck_assert_int_eq( xrif_set_size( id, 4, 3, 1, 1, XRIF_TYPECODE_INT16 ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_set_difference_method( id, XRIF_DIFFERENCE_MEAN_PAETH ), XRIF_NOERROR );
+    ck_assert_int_eq( xrif_difference_method( id ), XRIF_DIFFERENCE_PAETH );
+    ck_assert_int_eq( xrif_allocate( id ), XRIF_NOERROR );
+    uint16_t *raw = (uint16_t *)xrif_raw_buffer( id );
+    memcpy( raw, input, sizeof input );
+    ck_assert_int_eq( xrif_difference( id ), XRIF_NOERROR );
+    for( int i = 0; i < 12; ++i )
+    {
+        int a = i % 4 ? input[i - 1] : 0, b = i >= 4 ? input[i - 4] : 0;
+        int c      = i >= 4 && i % 4 ? input[i - 5] : 0;
+        int target = a + b - c;
+        int l = abs( target - a ), u = abs( target - b ), d = abs( target - c );
+        int pred = l <= u && l <= d ? a : u <= d ? b : c;
+        ck_assert_uint_eq( raw[i], (uint16_t)( input[i] - pred ) );
+    }
+    ck_assert_int_eq( xrif_undifference( id ), XRIF_NOERROR );
+    ck_assert_int_eq( memcmp( raw, input, sizeof input ), 0 );
+    ck_assert_int_eq( xrif_delete( id ), XRIF_NOERROR );
+}
+END_TEST
+
 /// Run the MEAN regression suite.
 int main( void )
 {
@@ -272,9 +367,11 @@ int main( void )
     tcase_add_test( tests, previous );
     tcase_add_test( tests, reference );
     tcase_add_loop_test( tests, limits, 0, 2 );
-    tcase_add_loop_test( tests, roundtrip, 0, 12 );
+    tcase_add_loop_test( tests, mean_roundtrip, 0, 24 );
     tcase_add_test( tests, single );
+    tcase_add_test( tests, paeth );
     tcase_add_test( tests, automatic );
+    tcase_add_test( tests, metadata );
     suite_add_tcase( suite, tests );
     SRunner *runner = srunner_create( suite );
     srunner_run_all( runner, CK_NORMAL );

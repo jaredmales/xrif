@@ -18,7 +18,11 @@
     #endif
 #endif
 
-/// \test Check \ref xrif_set_zlib_adaptive and \ref xrif_zlib_adaptive on fresh, reset and invalid handles.
+/// preference
+/**
+ * Check xrif_set_zlib_adaptive() and xrif_zlib_adaptive() on fresh, reset and invalid handles.
+ * \ingroup xrif_test_zlib_adaptive
+ */
 START_TEST( preference )
 {
     xrif_t id;
@@ -66,7 +70,7 @@ static void check_reader( xrif_t id, const unsigned char *payload, const unsigne
     xrif_t reader;
     ck_assert_int_eq( xrif_new( &reader ), XRIF_NOERROR );
     ck_assert_int_eq( xrif_read_header_sized( reader, &length, header, sizeof( header ) ), XRIF_NOERROR );
-    ck_assert_int_eq( xrif_zlib_adaptive( reader ), 0 );
+    ck_assert_int_eq( xrif_zlib_adaptive( reader ), 1 );
     ck_assert_int_eq( xrif_zlib_strategy( reader ), Z_RLE );
     ck_assert_int_eq( xrif_set_compress_direction( reader, XRIF_DIRECTION_DECOMPRESS ), XRIF_NOERROR );
     ck_assert_int_eq( xrif_allocate( reader ), XRIF_NOERROR );
@@ -150,16 +154,28 @@ static void check_size( size_t bytes, int on_raw )
 }
 /// \endcond
 
-/// \test Decode \ref xrif_encode streams using stock inflate and \ref xrif_decode across block boundaries.
+/// adaptive_stream
+/**
+ * Decode xrif_encode() streams using stock inflate and xrif_decode() across block boundaries.
+ * \ingroup xrif_test_zlib_adaptive
+ */
 START_TEST( adaptive_stream )
 {
+#ifdef __DOXY_ONLY__
+    xrif_encode();
+    xrif_decode();
+#endif
     const size_t lengths[] = { block - 1, block, block + 1, 2 * block, 4 * block + 8191, 5 * block + 8192 };
     for( size_t i = 0; i < sizeof( lengths ) / sizeof( lengths[0] ); ++i )
         check_size( lengths[i], _i );
 }
 END_TEST
 
-/// \test Check fallback and reconfiguration of \ref xrif_compress_zlib on a reused handle.
+/// ordinary_stream
+/**
+ * Check fallback and reconfiguration of xrif_compress_zlib() on a reused handle.
+ * \ingroup xrif_test_zlib_adaptive
+ */
 START_TEST( ordinary_stream )
 {
     xrif_t id;
@@ -196,7 +212,11 @@ START_TEST( ordinary_stream )
 }
 END_TEST
 
-/// \test Verify that a short internal output budget requests a retry without overrunning the destination.
+/// adaptive_retry
+/**
+ * Verify that a short internal output budget requests a retry without overrunning the destination.
+ * \ingroup xrif_test_zlib_adaptive
+ */
 START_TEST( adaptive_retry )
 {
     xrif_handle h        = { 0 };

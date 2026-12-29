@@ -198,10 +198,8 @@ static int long_code( reader *r, unsigned k, unsigned *value )
 {
     unsigned skipped = 0;
     unsigned q       = zeros( r );
-    while( q >= 32 )
+    while( q >= 32 && r->m_left >= 32 )
     {
-        if( r->m_left < 32 )
-            return 1;
         take( r, 32 );
         skipped += 32;
         if( skipped > ( 65535u >> k ) )
@@ -209,7 +207,8 @@ static int long_code( reader *r, unsigned k, unsigned *value )
         refill( r );
         q = zeros( r );
     }
-    if( r->m_left < q + 1 )
+    // This also catches a truncated unary prefix with fewer than 32 remaining zero bits.
+    if( q >= r->m_left )
         return 1;
     take( r, q + 1 );
     refill( r );

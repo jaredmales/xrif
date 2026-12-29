@@ -1,3 +1,7 @@
+/** \file xrif_test_ascii.c
+ * \brief Verify lossless round trips with ASCII text.
+ * \ingroup xrif_test_files
+ */
 
 /* This file is part of the xrif library.
 
@@ -93,6 +97,11 @@ matter of this Agreement.
 
 // Verify that xrif difference/un-difference cycle using pixels works with white noise
 // For int16_t
+/// ascii_pixel_none_lz4_xrif_h
+/**
+ * Round-trip the public header as bytes using pixel prediction and LZ4.
+ * \ingroup xrif_test_ascii
+ */
 START_TEST (ascii_pixel_none_lz4_xrif_h)
 {
     xrif_t hand = XRIF_NULL_HANDLE;

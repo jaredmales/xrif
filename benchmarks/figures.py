@@ -14,14 +14,47 @@ from sweep import CAMERAS, require
 INK, MUTED, GRID = "#132e46", "#476179", "#dce5ed"
 BLUE, TEAL = "#205dab", "#008673"
 CAMERA = dict(zip(CAMERAS, ("PWFS1", "PWFS2", "Science")))
-CODEC = {"stock-rice": "Stock Rice", "xrif-rice": "XRIF Rice", "lz4": "LZ4", "lz4hc": "LZ4HC",
-         "zstd": "Zstd", "zlib": "zlib", "zlib-adaptive": "Adaptive zlib", "hybrid": "Hybrid", "jxl": "JPEG XL e1"}
-COLORS = dict(zip(CODEC, (INK, BLUE, "#ca4738", TEAL, "#7150ab", "#c0770c", "#a53377", "#407941", "#576371")))
+# Display order is shared by every legend, table and bar chart. Filter it to the
+# methods present in each comparison, independently of the order of the CSV rows.
+CODEC = {
+    "stock-rice": "CFITSIO Rice", "jxl": "JPEG XL e1", "astronomy": "QT26",
+    "jpeg-ls": "JPEG-LS", "jpeg2000": "JPEG 2000", "bzip2": "bzip2",
+    "xrif-rice": "XRIF Rice", "lz4": "LZ4", "lz4hc": "LZ4HC", "zstd": "Zstd",
+    "zlib": "zlib", "zlib-adaptive": "Adaptive zlib", "hybrid": "Hybrid", "xz": "XZ 1",
+}
+CODEC_ORDER = {codec: i for i, codec in enumerate(CODEC)}
+METHOD_ORDER = ("auto", "mean-100", "mean-fixed2", "mean-fixed9", "mean-paeth",
+                "previous", "pixell", "fixed2", "fixed9", "paeth", "mean", "mean-0",
+                "bytepack", "renibble", "bitpack", "none", "adjacent")
+# Use the same glyphs on the axes and in each table row. Keep the archived CSV keys stable.
+# Reserve red tones for XRIF. Keep QT26 green and the other image codecs cool or neutral.
+EXTERNAL = {"jxl": BLUE, "astronomy": "#197d32", "jpeg-ls": "#007991",
+            "jpeg2000": "#4946a5", "bzip2": "#586675"}
+COLORS = {"stock-rice": INK, "xrif-rice": "#751029", "lz4": "#de4939", "lz4hc": "#a11432",
+          "zstd": "#901427", "zlib": "#ba2434", "zlib-adaptive": "#c63126", "hybrid": "#780f21",
+          "xz": "#b01949", **EXTERNAL}
+MARKERS = {"stock-rice": "*", "xrif-rice": "D", "lz4": "^", "lz4hc": "v", "zstd": "P",
+           "zlib-adaptive": "s", "hybrid": "X", "xz": "p", **dict.fromkeys(EXTERNAL, "o")}
+# Distinguish the twelve packed series by outline even in monochrome.
+PACKING = {
+    "lz4": {"bytepack": ">", "renibble": "<", "bitpack": "^"},
+    "zstd": {"bytepack": "v", "renibble": "h", "bitpack": "P"},
+    "zlib": {"bytepack": (3, 0, 45), "renibble": "p", "bitpack": "d"},
+    "zlib-adaptive": {"bytepack": (3, 0, 135), "renibble": "X", "bitpack": "s"},
+}
 OPS = ("encode", "decode")
 plt.rcParams.update({"font.size": 10, "text.color": INK, "axes.labelcolor": MUTED, "axes.titlecolor": INK,
                      "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": GRID,
                      "xtick.color": MUTED, "ytick.color": MUTED, "axes.axisbelow": True, "grid.color": GRID,
                      "axes.titleweight": "bold", "pdf.fonttype": 42})
+
+
+def legend_key(key):
+    """Group variants by codec, keeping the AUTO slot independent of the selected predictor."""
+    codec, method = key
+    mode = "auto" if method.startswith("auto-") else method
+    rank = METHOD_ORDER.index(mode) if mode in METHOD_ORDER else len(METHOD_ORDER)
+    return CODEC_ORDER[codec], rank, method
 
 
 def read(target, stem):
@@ -61,11 +94,27 @@ def cases(rows, cube, fixed=False):
     return result
 
 
-def label(key):
+def label(key, compact=False):
     codec, predictor = key
     suffix = {"none": "", "adjacent": "", "mean-100": "MEAN 100", "mean-0": "MEAN"}.get(
         predictor, predictor.replace("auto-", "").upper())
+    if predictor.startswith("auto-"):
+        suffix = "AUTO" if compact else f"AUTO ({suffix})"
     return (CODEC[codec] + "  " + suffix).strip()
+
+
+def symbol(key, workers, fixed=False):
+    """Return Matplotlib marker properties for one series and worker count."""
+    codec, method = key
+    if fixed and codec in PACKING:
+        marker = PACKING[codec][method] if method != "none" else (4, 0, 22.5)
+    elif method == "fixed9":
+        marker = "v"
+    else:
+        marker = MARKERS[codec]
+    color = COLORS[codec]
+    return dict(marker=marker, linestyle="none", mec=color, mfc="white" if workers == 4 else color,
+                mew=1.45, ms=13 if marker == "*" else 8, zorder=5 if marker == "*" else 3)
 
 
 def milliseconds(row, op):
@@ -86,35 +135,76 @@ def paired_bars(ax, series, title, labels, colors=(BLUE, TEAL)):
     ax.set_title(title, loc="left")
 
 
-def table(ax, rows, heading, widths):
+def table(ax, rows, heading, widths, symbols=None):
+    """Draw a full-axis table with optional Matplotlib markers beside the series labels."""
     ax.set_axis_off()
+    first_text = 1 if symbols else 0
+    if symbols:
+        require(len(symbols) == len(rows), "Expected a marker key for each table row")
+        widths = [.092] + [.908 * w for w in widths]
+        heading = [""] + heading
+        rows = [[""] + row for row in rows]
     tab = ax.table(cellText=rows, colLabels=heading, colWidths=widths, bbox=(0, 0, 1, 1), cellLoc="right")
     tab.auto_set_font_size(False)
     tab.set_fontsize(9.5)
     for (i, j), cell in tab.get_celld().items():
         cell.set_linewidth(0)
         cell.set_facecolor("#e2ecf3" if not i else ("#f2f6fa" if i % 2 else "white"))
-        cell.set_text_props(ha="right" if j else "left", weight="bold" if not i else "normal")
+        cell.set_text_props(ha="left" if j == first_text else "right", weight="bold" if not i else "normal")
+    if symbols:
+        for i, markers in enumerate(symbols, 1):
+            y = 1 - (i + .5) / (len(rows) + 1)
+            for j, style in enumerate(markers):
+                x = widths[0] * (j + .5) / len(markers)
+                ax.plot(x, y, transform=ax.transAxes, **style)
 
 
-def timing(target, stem, data, title):
+def time_points(ax, series, title, labels, keys):
+    """Keep slow codecs visible alongside the short timings on a logarithmic axis."""
+    ax.set_xscale("log")
+    for i, (key, times) in enumerate(zip(keys, zip(*series))):
+        ax.plot(times, [i, i], color=COLORS[key[0]], lw=1, alpha=.5)
+        for w, value in zip((1, 4), times):
+            ax.plot(value, i, **symbol(key, w))
+    ax.set_yticks(range(len(labels)), labels)
+    ax.set_ylim(len(labels)-.5, -.5)
+    ax.margins(x=.1)
+    ax.grid(axis="x")
+    ax.set_title(title, loc="left")
+    ax.xaxis.set_major_locator(LogLocator(subs=(1, 2, 5)))
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x/1000:g}k" if x >= 1000 else f"{x:g}"))
+    ax.tick_params(axis="x", labelsize=9)
+
+
+def timing(target, stem, data, title, logarithmic=False):
     n = max(map(len, data.values()))
     fig, axes = plt.subplots(3, 3, figsize=(15, 4 + n*1.05), width_ratios=(1, 1, 1.65))
     fig.subplots_adjust(left=.175, right=.99, top=.93, bottom=.066, wspace=.18, hspace=.4)
     for (cube, group), row in zip(data.items(), axes):
+        group = {key: group[key] for key in sorted(group, key=legend_key)}
         labels = list(map(label, group))
         for idx, op in enumerate(OPS):
             values = [[milliseconds(pair[w], op) for pair in group.values()] for w in (1, 4)]
-            paired_bars(row[idx], values, f"{CAMERA[cube]}   /   {op.title()} (ms)" if not idx else "Decode (ms)",
-                        labels if not idx else [""] * n)
+            heading = f"{CAMERA[cube]}   /   {op.title()} (ms)" if not idx else "Decode (ms)"
+            ticks = labels if not idx else [""] * n
+            if logarithmic:
+                time_points(row[idx], values, heading, ticks, group)
+            else:
+                paired_bars(row[idx], values, heading, ticks)
         cells = [[*(format(milliseconds(p[w], op), ".2f" if milliseconds(p[w], op)<1000 else ".0f") for op in OPS for w in (1, 4)),
                   f"{int(p[1]['payload_bytes']):,}", f"{fraction(p[1]):.2%}"] for p in group.values()]
-        table(row[2], cells, ["Enc 1", "Enc 4", "Dec 1", "Dec 4", "Bytes", "Raw %"], [.14]*4 + [.27, .17])
-    save(fig, target, stem, title, "Blue  1 worker     •     Green  4 workers     /     Median times in ms, including transforms")
+        symbols = [[symbol(key, w) for w in (1, 4)] for key in group] if logarithmic else None
+        table(row[2], cells, ["Enc 1", "Enc 4", "Dec 1", "Dec 4", "Bytes", "Raw %"], [.14]*4 + [.27, .17], symbols)
+    note = "Filled  1 worker     Open  4 workers     /     Blue  JPEG XL     Red  XRIF" if logarithmic else (
+        "Blue  1 worker     •     Green  4 workers")
+    save(fig, target, stem, title, note + "     /     Median times in ms, including transforms")
 
 
 def relative(target, stem, data, op, title, fixed=False):
     jpeg = stem == "jxl"
+    # Split only when the same codec appears with both AUTO and explicit MEAN-100.
+    split = not fixed and any(mode.startswith("auto-") and (codec, "mean-100") in group
+                              for group in data.values() for codec, mode in group)
     fig, axes = plt.subplots(len(data), 2, figsize=(16, 1.8 + len(data)*(9 if fixed else 4.6)),
                              width_ratios=(1.15, 1), squeeze=False)
     fig.subplots_adjust(left=.07, right=.985, top=.92 if not fixed else .87, bottom=.09 if not fixed else .14,
@@ -128,34 +218,41 @@ def relative(target, stem, data, op, title, fixed=False):
             ax = fig.add_subplot(region[0])
             detail = fig.add_subplot(region[1])
             detail.set_title("Packed cases and Rice", loc="left")
-        elif jpeg:
-            region = ax.get_subplotspec().subgridspec(1, 2, wspace=.32)
+        elif jpeg or split:
+            region = ax.get_subplotspec().subgridspec(1, 2, wspace=.18)
             ax.remove()
             ax = fig.add_subplot(region[0])
-            detail = fig.add_subplot(region[1])
-            detail.set_title("Decode", loc="left")
+            detail = fig.add_subplot(region[1], sharey=ax, sharex=ax if split else None)
+            detail.tick_params(labelleft=False)
+            detail.set_title("MEAN-100" if split else "Decode", loc="left")
         ax.set_xscale("log")
         ax.grid()
         ax.axvline(1, color=MUTED, lw=1, ls="--")
-        ax.set_title(f"{CAMERA[cube]}   /   Encode" if jpeg else
-                     f"{CAMERA[cube]}     /     Stock Rice   {reference:.2f} ms", loc="left")
-        rows = []
-        for key, pair in group.items():
+        if split:
+            selected = {mode[5:].upper() for _, mode in group if mode.startswith("auto-")}
+            subtitle = "AUTO" + (f" ({next(iter(selected))})" if len(selected) == 1 else "")
+            info.set_title(f"CFITSIO Rice    /    {reference:.2f} ms", loc="left")
+        else:
+            subtitle = "Encode" if jpeg else f"CFITSIO Rice   {reference:.2f} ms"
+        ax.set_title(f"{CAMERA[cube]}   /   {subtitle}", loc="left")
+        rows, symbols = [], []
+        for key in sorted(group, key=legend_key):
+            pair = group[key]
             codec, mode = key
-            marker = {"stock-rice": "*", "xrif-rice": "D", "jxl": "v", "lz4hc": "v"}.get(codec)
-            if not marker:
-                marker = {"bytepack": "o", "renibble": "^", "bitpack": "s", "none": "X",
-                          "mean-100": "s"}.get(mode, "o")
-            color = COLORS[codec]
+            markers = [symbol(key, w, fixed) for w in sorted(pair)]
+            symbols.append(markers)
             ratios = [milliseconds(r, op) / reference for _, r in sorted(pair.items())]
             y = fraction(pair[1])
-            def draw(panel, values):
-                panel.plot(values, [y]*len(values), color=color, lw=1, alpha=.48)
-                for j, x in enumerate(values):
-                    panel.plot(x, y, marker=marker, mec=color, mfc=color if not j else "white", mew=1.5,
-                               ms=13 if marker == "*" else 7, zorder=5 if marker == "*" else 3)
 
-            draw(ax, ratios)
+            def draw(panel, values):
+                panel.plot(values, [y]*len(values), color=COLORS[codec], lw=1, alpha=.48)
+                for x, style in zip(values, markers):
+                    panel.plot(x, y, **style)
+
+            if not split or mode != "mean-100":
+                draw(ax, ratios)
+            if split and not mode.startswith("auto-"):
+                draw(detail, ratios)
             if jpeg:
                 base = milliseconds(group["stock-rice", "adjacent"][1], "decode")
                 draw(detail, [milliseconds(pair[w], "decode") / base for w in sorted(pair)])
@@ -166,7 +263,7 @@ def relative(target, stem, data, op, title, fixed=False):
                 if fixed and (mode != "none" or codec == "xrif-rice"):
                     draw(detail, ratios)
                 delta = y/fraction(group["stock-rice", "adjacent"][1])-1
-                rows.append([label(key), f"{ratios[0]:.3g}×", f"{ratios[1]:.3g}×" if len(ratios)>1 else "—",
+                rows.append([label(key, compact=split), f"{ratios[0]:.3g}×", f"{ratios[1]:.3g}×" if len(ratios)>1 else "—",
                              f"{y:.2%}", f"{delta:+.1%}"])
         for panel in dict.fromkeys([ax, detail]):
             if panel != ax:
@@ -174,21 +271,24 @@ def relative(target, stem, data, op, title, fixed=False):
                 panel.grid()
                 panel.axvline(1, color=MUTED, lw=1, ls="--")
             panel.yaxis.set_major_formatter(PercentFormatter(1, decimals=1))
-            panel.xaxis.set_major_locator(LogLocator(subs=(1, 2, 5)))
+            wide = panel.get_xlim()[1] / panel.get_xlim()[0] > 200
+            panel.xaxis.set_major_locator(LogLocator(subs=(1, 3) if split and wide else (1, 2, 5)))
             panel.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:g}×"))
-            panel.set(xlabel="Time / stock Rice time", ylabel="Payload / raw" if panel == ax or fixed else "")
+            panel.set(xlabel="Time / CFITSIO Rice time", ylabel="Payload / raw" if panel == ax or fixed else "")
             panel.margins(.1, .12)
+            if split or jpeg:
+                panel.tick_params(axis="x", labelsize=9)
         if jpeg:
-            table(info, rows, ["MiB/s", "Enc 1", "Enc 4", "Dec 1", "Dec 4", "Raw %"], [.37]+[.126]*5)
+            table(info, rows, ["Method (MiB/s)", "Enc 1", "Enc 4", "Dec 1", "Dec 4", "Raw %"], [.37]+[.126]*5, symbols)
         else:
             table(info, rows, ["Codec and method", "1 worker", "4 workers", "Fraction", "Δ Rice"],
-                  [.4,.15,.15,.15,.15])
-        for i, key in enumerate(group, 1):
-            info.tables[0][i, 0].get_text().set_color(COLORS[key[0]])
-    marks = "Circles  BYTEPACK    Triangles  RENIBBLE    Squares  BITPACK" if fixed else "Circles  AUTO    Squares  MEAN 100"
+                  [.4, .15, .15, .15, .15], symbols)
+    note = "Filled  1 worker     Open  4 workers     /     Star  CFITSIO Rice     Red  XRIF"
     if jpeg:
-        marks = "Triangles  JPEG XL    Circles  LZ4    /    Raw MiB per second"
-    save(fig, target, stem, title, "★ Stock Rice    ◆ XRIF Rice     /     Filled  1 worker     Open  4 workers     /     " + marks)
+        note += "     /     Throughput in raw MiB/s"
+    if split:
+        note += "     /     Both panels include the same comparison codecs"
+    save(fig, target, stem, title, note)
 
 
 def adaptive(target, suffix, data):
@@ -223,9 +323,11 @@ def optimization(target, stem):
     fig, axes = plt.subplots(1, 2, figsize=(14, 8))
     fig.subplots_adjust(left=.22, top=.84, bottom=.13)
     modes = ["mean-fused", "mean-tiled", "mean" if paired else "mean-0"]
+    ordered = sorted(groups, key=lambda k: (k[0], CODEC_ORDER[k[1]], int(k[2])))
     for ax, op in zip(axes, OPS):
         labels = []
-        for i, ((cube, codec, worker), group) in enumerate(sorted(groups.items())):
+        for i, (cube, codec, worker) in enumerate(ordered):
+            group = groups[cube, codec, worker]
             require(len({r["payload_bytes"] for r in group.values()}) == 1, "Inconsistent mean payload")
             labels.append(f"{CAMERA[cube]}   {CODEC[codec]}    {worker}w")
             field = op+"_ns" if paired else "median_"+op+"_ns"
@@ -252,9 +354,10 @@ def bitplanes(target):
     require([int(r["plane"]) for r in data] == list(range(16)), "Expected 16 planes")
     fig, ax = plt.subplots(figsize=(14, 6))
     fig.subplots_adjust(top=.8, bottom=.18)
-    for j, codec in enumerate(("zstd", "lz4", "zlib", "zlib-adaptive")):
+    colors = {"zstd": BLUE, "lz4": TEAL, "zlib": "#b05113", "zlib-adaptive": "#7353a5"}
+    for j, codec in enumerate(sorted(colors, key=CODEC_ORDER.get)):
         values = [int(r[codec.replace("-", "_")+"_bytes"]) / int(r["plane_bytes"]) for r in data]
-        ax.bar([i+(j-1.5)*.21 for i in range(16)], values, width=.2, label=CODEC[codec], color=COLORS[codec])
+        ax.bar([i+(j-1.5)*.21 for i in range(16)], values, width=.2, label=CODEC[codec], color=colors[codec])
     ax.yaxis.set_major_formatter(PercentFormatter(1))
     ax.set_xticks(range(16))
     ax.grid(axis="y")
@@ -275,7 +378,7 @@ def render(target, suite):
     if suite in ("jxl", "archive"):
         rows = read(target, "jxl")
         require(len(rows) == 21, "Expected 21 JPEG XL cases")
-        relative(target, "jxl", {c: cases(rows, c) for c in CAMERA}, "encode", "Lossless JPEG XL effort 1    /    Time vs. Rice")
+        relative(target, "jxl", {c: cases(rows, c) for c in CAMERA}, "encode", "Lossless JPEG XL effort 1    /    Time vs. CFITSIO Rice")
     if suite in ("auto", "bitpack", "cameras", "archive"):
         rows = read(target, "bitpack_auto")
         rice = [] if any(r["codec"] == "stock-rice" for r in rows) else read(target, "rice")
@@ -284,7 +387,7 @@ def render(target, suite):
         xr = {c: {k: v for k, v in g.items() if not k[0].endswith("rice")} for c, g in groups.items()}
         timing(target, "bitpack_auto", xr, "BITPACK    /    Camera results")
         for op in OPS:
-            relative(target, "bitpack_auto_rice_"+op, groups, op, f"BITPACK    /    {op.title()} time vs. Rice")
+            relative(target, "bitpack_auto_rice_"+op, groups, op, f"BITPACK    /    {op.title()} time vs. CFITSIO Rice")
     if suite in ("cameras", "archive"):
         rice = read(target, "rice")
         for suffix in ("", "_pixell"):
@@ -294,5 +397,5 @@ def render(target, suite):
                 data[cube] = cases(read(target, stem), cube, fixed=True)
                 group = {**data[cube], **cases(rice, cube)}
                 mode = "PIXELL" if suffix else "PREVIOUS"
-                relative(target, stem, {cube: group}, "encode", f"{CAMERA[cube]}    /    {mode} encode time vs. Rice", True)
+                relative(target, stem, {cube: group}, "encode", f"{CAMERA[cube]}    /    {mode} encode time vs. CFITSIO Rice", True)
             adaptive(target, suffix, data)

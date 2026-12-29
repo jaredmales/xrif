@@ -57,11 +57,6 @@ endif()
 configure_file(src/xrif_config.h.in include/xrif/xrif_config.h @ONLY)
 add_subdirectory(src)
 
-option(XRIF_BUILD_BENCHMARKS "Build the XRIF benchmark runner" OFF)
-if(XRIF_BUILD_BENCHMARKS)
-    add_subdirectory(benchmarks)
-endif()
-
 option(XRIF_BUILD_CPP_TESTS "Test the C++17 interface when a C++ compiler is available" ON)
 if(BUILD_TESTING)
     if(XRIF_BUILD_CPP_TESTS)

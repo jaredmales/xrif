@@ -24,7 +24,7 @@ Test fresh and reset handles, midpoint sampling, single images, changes in type,
 
 ### Camera check with the library defaults
 
-[Individual runs](../../../experiments/mean/default-bytepack.csv) use the Release working tree based on `02a21fc`. Each case used a single handle, one worker, BYTEPACK, LZ4, one warmup and three measured round trips. The runner checked every decoded image and the input fingerprints matched the full camera cubes. Run with `--input fits --file "$cube" --codec lz4 --reorder bytepack --workers 1 --warmup 1 --repeat 3`, first with `--difference previous` and then with the default predictor.
+[Individual runs](../../../../xrif-benchmarks/experiments/mean/default-bytepack.csv) use the Release working tree based on `02a21fc`. Each case used a single handle, one worker, BYTEPACK, LZ4, one warmup and three measured round trips. The runner checked every decoded image and the input fingerprints matched the full camera cubes. Run with `--input fits --file "$cube" --codec lz4 --reorder bytepack --workers 1 --warmup 1 --repeat 3`, first with `--difference previous` and then with the default predictor.
 
 Each change is relative to explicit PREVIOUS in the same build. Times are medians. These measurements cover the three full cubes and do not establish a general speedup for shorter series.
 

@@ -139,7 +139,7 @@ Use fresh CMake builds. Check the default, minimum and maximum capacities, rejec
 
 ## Verification results
 
-- The [before-and-after benchmarks](2026-12-22-handle-benchmarks.md) found median paired round-trip times within 1% of the baseline for all 20 cube configurations. The report also covers contention on small frames and the cost of standalone zlib sizing.
+- The [before-and-after benchmarks](../../../../xrif-benchmarks/agents/plans/2026-12/2026-12-22-handle-benchmarks.md) found median paired round-trip times within 1% of the baseline for all 20 cube configurations. The report also covers contention on small frames and the cost of standalone zlib sizing.
 - Fresh Linux C11 builds passed 20/20 CTest targets with zlib, Zstandard and OpenMP enabled and 17/17 with all three disabled. The enabled build used temporary Zstandard development headers and the system runtime. The suites include the wire fixtures, lossless round trips, multiple OpenMP workers and optional codec failure paths.
 - Registry, configuration and size tests passed at capacities 1 and 65536. The default test fills the registry with real IDs. Very large test builds simulate reservations up to the final slot. Configuration rejected zero, negative, fractional, nonnumeric, leading-zero and over-limit values.
 - C11 and C++17 installed-package consumers passed with static and shared linkage in both configurations. They exercised the README example and stale IDs at all 159 entry points taking an ID by value. Both shared libraries exported the expected 165 XRIF symbols.

@@ -123,6 +123,102 @@ static bool check_sampled_mean( const char *method, uint32_t width, int workers,
     return bench_xrif.m_close( &s ) && ok;
 }
 
+/// Check the EMA seed, causal updates, fractional accumulation and signed wraparound.
+static bool check_exponential_mean( void )
+{
+    enum
+    {
+        frames = 170,
+        width  = 6
+    };
+    int16_t input[frames][width], pixels[frames + 1][width];
+    for( int f = 0; f < frames; ++f )
+    {
+        input[f][0] = f < 100 ? 0 : 100;
+        input[f][1] = f < 100 ? 0 : 1;
+        input[f][2] = -input[f][1];
+        input[f][3] = f < 100 ? INT16_MIN : INT16_MAX;
+        input[f][4] = f < 100 ? INT16_MAX : INT16_MIN;
+        input[f][5] = f;
+    }
+    memcpy( pixels, input, sizeof( input ) );
+    bench_ema_predict( pixels[0], width, frames, 1, false );
+    // A one-count step crosses half a count after 69 updates in either direction.
+    if( pixels[frames][0] != 0 || pixels[frames][5] != 50 || pixels[0][5] != -50 || pixels[99][5] != 49 ||
+        pixels[100][0] != 100 || pixels[101][0] != 99 || pixels[102][0] != 98 || pixels[168][1] != 1 ||
+        pixels[169][1] != 0 || pixels[168][2] != -1 || pixels[169][2] != 0 || pixels[100][3] != -1 ||
+        pixels[100][4] != 1 )
+        return false;
+    bench_ema_predict( pixels[0], width, frames, 1, true );
+    return !memcmp( pixels, input, sizeof( input ) );
+}
+
+/// Compare signed values for the independent moving-median check.
+static int compare_samples( const void *a, const void *b )
+{
+    return (int)*(const int16_t *)a - *(const int16_t *)b;
+}
+
+/// Recompute each trailing window from scratch across tile boundaries and ring wraparounds.
+static bool check_moving( uint32_t frames, bool median )
+{
+    enum
+    {
+        width    = 67,
+        capacity = 217
+    };
+    int16_t  input[width * capacity], expected[width * ( capacity + 1 )], actual[width * ( capacity + 1 )];
+    uint32_t state = 7919;
+    for( size_t f = 0; f < frames; ++f )
+    {
+        int16_t *row = input + f * width;
+        row[0]       = f < 100 ? INT16_MIN : INT16_MAX;
+        row[1]       = f < 100 ? INT16_MAX : INT16_MIN;
+        row[2]       = f;
+        row[3]       = -(int)f;
+        for( size_t i = 4; i < width; ++i )
+        {
+            state  = 1664525u * state + 1013904223u;
+            row[i] = i % 2 ? (int16_t)( state >> 16 ) : (int)( state % 7 ) - 3;
+        }
+    }
+
+    const int count = frames < 100 ? (int)frames : 100;
+    for( size_t f = 0; f < frames; ++f )
+        for( size_t i = 0; i < width; ++i )
+        {
+            int16_t samples[100];
+            int32_t sum = 0;
+            for( int j = 0; j < count; ++j )
+            {
+                samples[j] = input[( ( f > 100 ? f - 100 : 0 ) + j ) * width + i];
+                sum += samples[j];
+            }
+            if( median )
+            {
+                qsort( samples, count, sizeof( *samples ), compare_samples );
+                sum = (int32_t)samples[( count - 1 ) / 2] + samples[count / 2];
+            }
+            double value      = (double)sum / ( median ? 2 : count );
+            int    prediction = (int)( value + ( value < 0 ? -0.5 : 0.5 ) );
+            if( !f )
+                expected[frames * width + i] = (int16_t)prediction;
+            expected[f * width + i] = (int16_t)( input[f * width + i] - prediction );
+        }
+    const size_t bytes = frames * width * sizeof( *actual );
+    for( int workers = 1; workers <= ( BENCH_OPENMP ? 4 : 1 ); workers *= 4 )
+    {
+        memcpy( actual, input, bytes );
+        bench_moving_predict( actual, width, frames, workers, false, median );
+        if( memcmp( actual, expected, bytes + width * sizeof( *actual ) ) )
+            return false;
+        bench_moving_predict( actual, width, frames, workers, true, median );
+        if( memcmp( actual, input, bytes ) )
+            return false;
+    }
+    return true;
+}
+
 /// Sum more than 32 bits in both directions and verify the residuals for a constant sequence.
 static bool check_long_mean( void )
 {
@@ -150,7 +246,7 @@ static bool check_long_mean( void )
 /** Clear all non-payload storage before decoding to catch reuse of the uncompressed reference. */
 static bool check_mean_bytes( uint32_t width, uint32_t depth, uint32_t frames )
 {
-    const char  *methods[] = { "mean-staged", "mean-fused", "mean-tiled", "mean-0", "mean-64", "mean-100" };
+    const char  *methods[] = { "mean-staged", "mean-fused", "mean-tiled", "mean-0", "mean-64", "mean-100", "mean-ema" };
     const size_t frame     = (size_t)width * depth;
     const size_t raw       = frame * frames * sizeof( int16_t );
     int16_t     *input     = malloc( raw );
@@ -173,10 +269,10 @@ static bool check_mean_bytes( uint32_t width, uint32_t depth, uint32_t frames )
     bool ok = true;
     for( size_t m = 0; ok && m < sizeof( methods ) / sizeof( methods[0] ); ++m )
     {
-        // With no subsampling the two capped modes must also produce the same bytes.
+        // A cube within the seed or sample budget uses the full mean. Single images use PIXELL.
         uint32_t        limit;
         bench_mean_mode mode = bench_mean_method( methods[m], &limit );
-        if( ( limit && frames > limit ) || ( mode == BENCH_MEAN_NATIVE && frames == 1 ) )
+        if( ( limit && frames > limit ) || ( ( mode == BENCH_MEAN_NATIVE || mode == BENCH_MEAN_EMA ) && frames == 1 ) )
             continue;
         for( int workers = 1; ok && workers <= ( BENCH_OPENMP && m ? 4 : 1 ); workers *= 4 )
         {
@@ -243,7 +339,10 @@ static bool check_mean_bytes( uint32_t width, uint32_t depth, uint32_t frames )
 /// Exercise the same failure and recovery paths for every enabled backend.
 int main( void )
 {
-    if( !check_long_mean() || ( XRIF_MAX_HANDLES > 1 && !check_mean_stream() ) )
+    for( int median = 0; median <= 1; ++median )
+        if( !check_moving( 3, median ) || !check_moving( 100, median ) || !check_moving( 217, median ) )
+            return EXIT_FAILURE;
+    if( !check_long_mean() || !check_exponential_mean() || ( XRIF_MAX_HANDLES > 1 && !check_mean_stream() ) )
         return EXIT_FAILURE;
     if( XRIF_MAX_HANDLES > 1 )
     {

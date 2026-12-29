@@ -71,7 +71,8 @@ void bench_list_xrif( void )
         printf( ",mean-0/%s,mean-64/%s,mean-100/%s", p->m_name, p->m_name, p->m_name );
     printf( ",fixed2/bitpack,fixed9/bitpack" );
     if( XRIF_MAX_HANDLES > 1 )
-        printf( ",mean-fixed2/bitpack,mean-fixed9/bitpack,mean-staged/bitpack,mean-fused/bitpack,mean-tiled/bitpack" );
+        printf( ",mean-fixed2/bitpack,mean-fixed9/bitpack,mean-ema/bitpack,mean-staged/bitpack,mean-fused/bitpack,"
+                "mean-tiled/bitpack,mean-moving/bitpack,median-moving/bitpack" );
     putchar( '\n' );
 }
 
@@ -187,6 +188,9 @@ static bool setup( const bench_case *cfg, bench_session *s )
     bool     mean   = s->m_mean != BENCH_MEAN_OFF;
     size_t   bytes  = s->m_bytes;
     uint32_t frames = cfg->m_frames;
+    if( ( s->m_mean == BENCH_MEAN_EMA || s->m_mean == BENCH_MEAN_MOVING || s->m_mean == BENCH_MEDIAN_MOVING ) &&
+        frames == 1 && reorder == XRIF_REORDER_BITPACK )
+        s->m_mean = BENCH_MEAN_NATIVE;
     bool     native = s->m_mean == BENCH_MEAN_NATIVE;
     const char *window = mean && !strncmp( cfg->m_difference, "mean-", 5 ) ? cfg->m_difference + 5 : cfg->m_difference;
     s->m_window        = !strcmp( window, "fixed2" ) ? 2 : !strcmp( window, "fixed9" ) ? 9 : 0;
@@ -205,14 +209,11 @@ static bool setup( const bench_case *cfg, bench_session *s )
         s->m_frame_pixels = bytes / frames / sizeof( int16_t );
         // Only independent plane bytes can be assigned to different workers.
         const uint16_t one = 1;
-        if( s->m_frame_pixels % 8 || !*(const unsigned char *)&one )
+        if( ( s->m_mean == BENCH_MEAN_FUSED || s->m_mean == BENCH_MEAN_TILED ) &&
+            ( s->m_frame_pixels % 8 || !*(const unsigned char *)&one ) )
         {
-            if( s->m_mean == BENCH_MEAN_FUSED || s->m_mean == BENCH_MEAN_TILED )
-            {
-                fprintf( stderr, "Forced mean kernels require little-endian frames with a multiple of eight pixels\n" );
-                return false;
-            }
-            s->m_mean = BENCH_MEAN_STAGED;
+            fprintf( stderr, "Forced mean kernels require little-endian frames with a multiple of eight pixels\n" );
+            return false;
         }
         bytes += bytes / frames;
         ++frames;

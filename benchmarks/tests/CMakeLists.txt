@@ -28,3 +28,9 @@ if(Python3_Interpreter_FOUND)
         "${CMAKE_CURRENT_SOURCE_DIR}/test_sweep.py" "$<TARGET_FILE:xrif_benchmark>")
     set_tests_properties(benchmark_sweep PROPERTIES TIMEOUT 60)
 endif()
+
+if(Python3_Interpreter_FOUND AND TARGET xrif_hybrid_profile)
+    add_test(NAME benchmark_hybrid_profile COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_CURRENT_SOURCE_DIR}/test_hybrid_profile.py"
+        "$<TARGET_FILE:xrif_hybrid_profile>" "$<TARGET_FILE:xrif_benchmark>")
+endif()

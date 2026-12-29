@@ -77,7 +77,12 @@ uint64_t bench_now_ns( void )
     uint64_t fraction = rest * billion / frequency.QuadPart;
 #else
     struct timespec now;
-    if( clock_gettime( CLOCK_MONOTONIC, &now ) != 0 )
+    #ifdef XRIF_PROFILE_HYBRID
+    const clockid_t clock_id = CLOCK_THREAD_CPUTIME_ID;
+    #else
+    const clockid_t clock_id = CLOCK_MONOTONIC;
+    #endif
+    if( clock_gettime( clock_id, &now ) != 0 )
         return 0;
     uint64_t seconds  = (uint64_t)now.tv_sec;
     uint64_t fraction = (uint64_t)now.tv_nsec;
@@ -108,6 +113,7 @@ static uint64_t fingerprint( const void *pixels, size_t bytes )
     return hash;
 }
 
+#ifndef XRIF_PROFILE_HYBRID
 /// Write a CSV field for a build or library string, doubling any embedded quotes.
 static void write_text( FILE *out, const char *value )
 {
@@ -176,6 +182,7 @@ static bool report( FILE                *out,
     }
     return fflush( out ) == 0 && !ferror( out );
 }
+#endif
 
 /// Check the input extent independently of the backend's buffer size calculations.
 static bool raw_size( const bench_case *cfg, size_t *bytes )
@@ -200,6 +207,10 @@ bool bench_run( const bench_case *request, const bench_adapter *adapter, FILE *o
     void             *original = NULL;
     uint64_t          hash     = 0;
     bool              ok       = false;
+#ifdef XRIF_PROFILE_HYBRID
+    if( !profile_setup( cfg->m_codec, cfg->m_workers, cfg->m_warmup ) )
+        return false;
+#endif
 #if BENCH_HAVE_CFITSIO
     fitsfile *file = NULL;
     if( cfg->m_file && !bench_fits_open( &file, &resolved ) )
@@ -239,6 +250,9 @@ bool bench_run( const bench_case *request, const bench_adapter *adapter, FILE *o
     {
         bench_sample sample = { 0 };
         memcpy( session.m_pixels, original, session.m_bytes );
+#ifdef XRIF_PROFILE_HYBRID
+        profile_sample( &sample.m_profile );
+#endif
         bool valid = adapter->m_roundtrip( &session, &sample );
         if( valid && memcmp( original, session.m_pixels, session.m_bytes ) != 0 )
         {
@@ -264,7 +278,11 @@ cleanup:
     free( original );
     if( !adapter->m_close( &session ) )
         ok = false;
+#ifdef XRIF_PROFILE_HYBRID
+    if( ok && !profile_report( output, cfg, &session, hash, samples ) )
+#else
     if( ok && !report( output, cfg, adapter, &session, hash, samples ) )
+#endif
     {
         fprintf( stderr, "Cannot write benchmark CSV\n" );
         ok = false;

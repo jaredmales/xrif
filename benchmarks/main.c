@@ -11,6 +11,15 @@
 /// Describe the accepted arguments and defaults.
 static void usage( FILE *out )
 {
+#ifdef XRIF_PROFILE_HYBRID
+    fputs( "Usage: xrif_hybrid_profile [--list | --help | options]\n"
+           "  Uses xrif_benchmark input and predictor options with Hybrid, BITPACK and one worker.\n"
+           "  --input fits --file PATH [--first-frame N] [--frames COUNT]\n"
+           "  --input synthetic --pattern ramp-v1|noise-v1 --width W --height H --frames COUNT\n"
+           "  --difference mean-100 --handles single|persistent --warmup 1 --repeat 5\n"
+           "  Output is a per-plane CPU diagnostic CSV. See benchmarks/README.md.\n",
+           out );
+#else
     fputs( "Usage: xrif_benchmark [--list | --help | options]\n"
            "  --backend xrif|rice|blosc2|jxl (lossless JPEG XL effort 1)\n"
            "  --input synthetic --pattern ramp-v1|noise-v1 --seed 7919\n"
@@ -21,12 +30,13 @@ static void usage( FILE *out )
            "  XRIF only: --difference mean|mean-N|mean-paeth|previous|pixell|paeth|auto --reorder "
            "bytepack|renibble|bitpack\n"
            "  XRIF default: mean (100 frames) with bitpack, mean-0 uses all frames\n"
-           "  Experiment: --difference fixed2|fixed9|mean-fixed2|mean-fixed9|mean-staged|mean-fused|mean-tiled "
-           "--reorder bitpack\n"
+           "  Experiment: --difference fixed2|fixed9|mean-fixed2|mean-fixed9|mean-ema|mean-staged|mean-fused|"
+           "mean-tiled|mean-moving|median-moving --reorder bitpack\n"
            "  XRIF only: --difference none --reorder none   (Rice or serial control)\n"
            "  --workers 1 --warmup 1 --repeat 5\n"
            "Use --list to check backend, input, codec and OpenMP availability.\n",
            out );
+#endif
 }
 
 /// Parse an unsigned decimal value without signs, whitespace, overflow or trailing characters.
@@ -152,6 +162,12 @@ static bool parse( int argc, char **argv, bench_case *cfg, const bench_adapter *
         fprintf( stderr, "%s requires one worker\n", ( *adapter )->m_name );
         return false;
     }
+#ifdef XRIF_PROFILE_HYBRID
+    if( !cfg->m_codec )
+        cfg->m_codec = "hybrid";
+    if( !cfg->m_reorder )
+        cfg->m_reorder = "bitpack";
+#endif
     if( !cfg->m_codec )
         cfg->m_codec = ( *adapter )->m_codec;
     bool rice = *adapter == &bench_xrif && !strcmp( cfg->m_codec, "rice" );
@@ -208,7 +224,11 @@ int main( int argc, char **argv )
             for( size_t i = 0; bench_backends[i]; ++i )
                 printf( "%s%s", i ? "," : "", bench_backends[i]->m_name );
             putchar( '\n' );
+#ifdef XRIF_PROFILE_HYBRID
+            puts( "codecs=hybrid\nreorder=bitpack\nworkers=1" );
+#else
             bench_list_xrif();
+#endif
 #if BENCH_HAVE_RICE
             puts( "rice=adjacent,block_pixels=32,workers=1" );
 #endif

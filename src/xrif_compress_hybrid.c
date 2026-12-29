@@ -8,6 +8,12 @@
     #include <zlib.h>
     #include <zstd.h>
     #include <zstd_errors.h>
+    #ifdef XRIF_PROFILE_HYBRID
+        #include "hybrid_profile.h"
+        #define HYBRID_TRACE( call ) call
+    #else
+        #define HYBRID_TRACE( call ) ( (void)0 )
+    #endif
     #ifndef XRIF_NO_OMP
         #include <omp.h>
     #endif
@@ -49,11 +55,14 @@ size_t xrif_hybrid_bound( xrif_context handle )
 static int zlib_plane( int decoding, const char *input, size_t bytes, char *output, size_t stride, size_t *written )
 {
     z_stream stream = { 0 };
+    HYBRID_TRACE( profile_zlib_start() );
     int      init   = decoding ? inflateInit( &stream )
                                : deflateInit2( &stream, 6, Z_DEFLATED, XRIF_ZLIB_WINDOWBITS, XRIF_ZLIB_MEMLEVEL, Z_RLE );
     if( init != Z_OK )
         return XRIF_ERROR_LIBERR;
+    HYBRID_TRACE( profile_zlib_ready() );
     int rv = xrif_zlib_transfer( &stream, input, bytes, output, stride, decoding, written );
+    HYBRID_TRACE( profile_zlib_done() );
     if( decoding )
         inflateEnd( &stream );
     else
@@ -68,14 +77,42 @@ static int zlib_plane( int decoding, const char *input, size_t bytes, char *outp
     return rv;
 }
 
+/// Check for a noisy plane before spending a full zlib pass on it.
+/** Require agreement across local histograms because a whole-plane histogram
+ * can hide structure. Keep compressing when padding alone could save appreciable space.
+ */
+static int store_plane( const char *input, size_t stride, size_t pixels )
+{
+    enum
+    {
+        samples        = 8,
+        window         = 32 * 1024,
+        excess_percent = 18
+    };
+    if( stride < samples * window || stride - pixels / 8 > stride / 128 )
+        return 0;
+    const size_t         step  = stride / samples;
+    const unsigned char *start = (const unsigned char *)input + ( step - window ) / 2;
+    for( int i = 0; i < samples; ++i )
+        if( !xrif_zlib_store_sample( start + i * step, window, excess_percent ) )
+            return 0;
+    return 1;
+}
+
 /// Write into an independent stride-sized slot. Literal planes are copied once during compaction.
-static int encode_plane( int plane, const char *input, size_t stride, char *output, size_t *size )
+static int encode_plane( int plane, const char *input, size_t stride, size_t pixels, char *output, size_t *size )
 {
     *size = stride;
     if( !stride || ( plane >= 1 && plane <= 3 ) )
         return XRIF_NOERROR;
     if( plane < 10 )
+    {
+        int store = store_plane( input, stride, pixels );
+        HYBRID_TRACE( profile_sampled( store ) );
+        if( store )
+            return XRIF_NOERROR;
         return zlib_plane( 0, input, stride, output, stride, size );
+    }
     size_t n = ZSTD_compress( output, stride, input, stride, -1 );
     if( ZSTD_isError( n ) )
         return ZSTD_getErrorCode( n ) == ZSTD_error_dstSize_tooSmall ? XRIF_NOERROR : XRIF_ERROR_LIBERR;
@@ -119,6 +156,7 @@ xrif_error_t xrif_hybrid_transfer( xrif_context handle, int decoding )
     char        *packed  = handle->m_reordered_buffer;
     const size_t stride  = layout.m_stride * sizeof( uint16_t );
     const size_t tail    = layout.m_bytes - planes * stride;
+    HYBRID_TRACE( profile_begin( decoding, packed + layout.m_prefix, stride ) );
     size_t       offset[planes], size[planes];
     size_t       cursor = directory + layout.m_prefix;
     if( decoding )
@@ -142,25 +180,33 @@ xrif_error_t xrif_hybrid_transfer( xrif_context handle, int decoding )
     else
         handle->m_compressed_size = 0;
 
-    int status[planes];
+    // Start the expensive middle planes early. Each job still owns its wire-order slot.
+    static const int order[planes] = { 6, 7, 5, 0, 8, 4, 9, 1, 2, 3, 10, 11, 12, 13, 14, 15 };
+    int              status[planes];
+    int              workers = 1;
     #ifndef XRIF_NO_OMP
-    int workers = handle->m_omp_parallel ? omp_get_max_threads() : 1;
+    if( handle->m_omp_parallel )
+        workers = omp_get_max_threads();
     if( workers > planes )
         workers = planes;
         #pragma omp parallel for if( workers > 1 ) num_threads( workers ) schedule( dynamic, 1 )
     #endif
-    for( int i = 0; i < planes; ++i )
+    for( int job = 0; job < planes; ++job )
     {
+        int   i     = workers > 1 ? order[job] : job;
         char *plane = packed + layout.m_prefix + i * stride;
+        HYBRID_TRACE( profile_plane( i ) );
         if( decoding )
             status[i] = decode_plane( i, payload + offset[i], size[i], plane, stride );
         else
-            status[i] = encode_plane( i, plane, stride, payload + cursor + i * stride, &size[i] );
+            status[i] = encode_plane( i, plane, stride, layout.m_pixels, payload + cursor + i * stride, &size[i] );
+        HYBRID_TRACE( profile_finish( size[i] ) );
     }
     for( int i = 0; i < planes; ++i )
         if( status[i] != XRIF_NOERROR )
             return status[i];
 
+    HYBRID_TRACE( profile_assembly() );
     char *padding = packed + layout.m_prefix + planes * stride;
     if( decoding )
     {
@@ -184,6 +230,7 @@ xrif_error_t xrif_hybrid_transfer( xrif_context handle, int decoding )
         memcpy( payload + cursor, padding, tail );
         handle->m_compressed_size = cursor + tail;
     }
+    HYBRID_TRACE( profile_end() );
     return XRIF_NOERROR;
 }
 #else

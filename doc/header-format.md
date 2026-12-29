@@ -131,6 +131,8 @@ Compute the plane stride in bytes by subtracting the prefix length from the padd
 | 1–3 | Always literal |
 | 10–15 | One Zstandard frame, written with level −1 |
 
+The encoder may store a plane literally based on a sample of its bytes or after a compression attempt fails to shrink it. Decoders use only the stored length and plane index to select the decoding path.
+
 The 128-byte directory, prefix, 16 stored lengths and trailing padding must exactly account for the compressed size. The maximum payload is the padded BITPACK extent plus 128 bytes and must fit in PTRDIFF_MAX. Decoders validate lengths before decoding any plane, require one stride of output per plane and reject trailing stream bytes. Literal bytes have no checksum.
 
 ## Chunked Rice payload

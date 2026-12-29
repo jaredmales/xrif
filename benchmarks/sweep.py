@@ -117,7 +117,7 @@ def expand(matrix):
                     rice = case["codec"] == "rice"
                     case.setdefault("difference", "none" if rice else "mean")
                     predictor = case["difference"]
-                    packed = "bitpack" if predictor in ("mean", "fixed2", "fixed9") or predictor.startswith("mean-") else "bytepack"
+                    packed = "bitpack" if predictor in ("mean", "median-moving", "fixed2", "fixed9") or predictor.startswith("mean-") else "bytepack"
                     case.setdefault("reorder", "none" if rice else packed)
                 else:
                     require(case["backend"] in ("rice", "blosc2", "jxl") and set(case) == {"backend", "workers"},
@@ -165,7 +165,8 @@ def validate_rows(rows, options):
         require(None not in row and None not in row.values(), "Malformed CSV row")
         require(all(row[k] == str(v) for k, v in expected.items()) and row["iteration"] == str(i),
                 f"Unexpected settings or unverified sample {i}")
-        if row["frames"] == "1" and (diff == "mean" or re.fullmatch(r"mean-[0-9]+", diff)):
+        if row["frames"] == "1" and (diff in ("mean", "mean-ema", "mean-moving", "median-moving") or
+                                     re.fullmatch(r"mean-[0-9]+", diff)):
             diff = "pixell"
         if row["frames"] == "1" and diff == "mean-paeth":
             diff = "paeth"

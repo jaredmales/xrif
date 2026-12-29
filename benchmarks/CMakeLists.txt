@@ -12,7 +12,8 @@ if(EXISTS "${PROJECT_SOURCE_DIR}/.git")
     endif()
 endif()
 
-add_library(xrif_benchmark_common STATIC runner.c synthetic.c xrif_backend.c mean.c spatial.c)
+set(xrif_runner_sources runner.c synthetic.c xrif_backend.c mean.c spatial.c)
+add_library(xrif_benchmark_common STATIC ${xrif_runner_sources})
 target_compile_features(xrif_benchmark_common PRIVATE c_std_11)
 target_compile_definitions(xrif_benchmark_common PRIVATE
     BENCH_REVISION="${benchmark_revision}" BENCH_BUILD_TYPE="$<CONFIG>")
@@ -137,6 +138,32 @@ target_compile_definitions(xrif_benchmark_common PUBLIC
 add_executable(xrif_benchmark main.c)
 target_compile_features(xrif_benchmark PRIVATE c_std_11)
 target_link_libraries(xrif_benchmark PRIVATE xrif_benchmark_common)
+
+option(XRIF_BENCHMARK_HYBRID_PROFILE "Build single-worker Hybrid CPU diagnostics on Linux" OFF)
+if(XRIF_BENCHMARK_HYBRID_PROFILE)
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT XRIF_HAVE_ZLIB OR NOT XRIF_HAVE_ZSTD)
+        message(FATAL_ERROR "Hybrid profiling requires Linux, zlib and Zstd")
+    endif()
+    # Compile just the instrumented codec into the executable. The static archive
+    # supplies the other XRIF objects, leaving both installed libraries untouched.
+    add_executable(xrif_hybrid_profile main.c ${xrif_runner_sources} hybrid_profile.c ../src/xrif_compress_hybrid.c)
+    target_compile_features(xrif_hybrid_profile PRIVATE c_std_11)
+    target_include_directories(xrif_hybrid_profile PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_definitions(xrif_hybrid_profile PRIVATE XRIF_PROFILE_HYBRID=1
+        BENCH_REVISION="${benchmark_revision}" BENCH_BUILD_TYPE="$<CONFIG>"
+        BENCH_HAVE_CFITSIO=${benchmark_cfitsio} BENCH_HAVE_RICE=0 BENCH_HAVE_JXL=0 BENCH_HAVE_BLOSC2=0)
+    target_link_libraries(xrif_hybrid_profile PRIVATE xrif::xrif-static)
+    set(XRIF_PROFILE_ZLIB_ARCHIVE "" CACHE FILEPATH "Optional static zlib for GNU gprof on glibc")
+    if(XRIF_PROFILE_ZLIB_ARCHIVE)
+        target_compile_definitions(xrif_hybrid_profile PRIVATE XRIF_PROFILE_GPROF=1)
+        set_property(TARGET xrif_hybrid_profile APPEND_STRING PROPERTY LINK_FLAGS " -pg")
+        target_link_libraries(xrif_hybrid_profile PRIVATE "${XRIF_PROFILE_ZLIB_ARCHIVE}")
+    endif()
+    if(cfitsio_target)
+        target_sources(xrif_hybrid_profile PRIVATE fits_input.c)
+        target_link_libraries(xrif_hybrid_profile PRIVATE ${cfitsio_target})
+    endif()
+endif()
 message(STATUS "XRIF benchmark: synthetic INT16, FITS=${benchmark_cfitsio}, LZ4, LZ4HC, FastLZ, XRIF Rice, zlib=${XRIF_HAVE_ZLIB}, Zstd=${XRIF_HAVE_ZSTD}, XZ=${XRIF_HAVE_XZ}, OpenMP=${XRIF_HAVE_OPENMP}")
 
 message(STATUS "XRIF benchmark comparisons: Rice=${XRIF_BENCHMARK_RICE}, Blosc2=${benchmark_blosc2}, JPEG XL=${benchmark_jxl}")

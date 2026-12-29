@@ -9,6 +9,9 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <xrif.h>
+#ifdef XRIF_PROFILE_HYBRID
+    #include "hybrid_profile.h"
+#endif
 
 #if defined( _OPENMP ) && !defined( XRIF_NO_OMP )
     #define BENCH_OPENMP 1
@@ -38,6 +41,9 @@ typedef struct
     const char *m_difference; ///< Selected predictor label for automatic cases, otherwise NULL.
     size_t      m_payload_bytes;
     uint64_t    m_encode_ns, m_decode_ns;
+#ifdef XRIF_PROFILE_HYBRID
+    hybrid_profile m_profile;
+#endif
 } bench_sample;
 
 /// Implementation of the temporal mean predictor or a benchmark control.
@@ -45,6 +51,9 @@ typedef enum
 {
     BENCH_MEAN_OFF,
     BENCH_MEAN_STAGED,
+    BENCH_MEAN_EMA,
+    BENCH_MEAN_MOVING,
+    BENCH_MEDIAN_MOVING,
     BENCH_MEAN_FUSED,
     BENCH_MEAN_TILED,
     BENCH_MEAN_NATIVE
@@ -55,7 +64,7 @@ typedef struct
 {
     unsigned                 m_window; ///< Experimental fixed spatial predictor, 2 or 9. Zero selects the native path.
     bench_mean_mode          m_mean;         ///< Effective mean implementation for the checked geometry.
-    uint32_t                 m_mean_limit;   ///< Maximum frames to average, or zero for the full cube.
+    uint32_t                 m_mean_limit;   ///< Reference sample limit or window length, zero for the full cube.
     bool                     m_auto;         ///< Select the XRIF predictor on each encode.
     xrif_t                   m_id;           ///< Owned XRIF handle, or XRIF_NULL_HANDLE before creation.
     xrif_t                   m_decode_id;    ///< Optional decoder borrowing the encoder buffers.
@@ -113,6 +122,18 @@ void bench_spatial( xrif_t id, unsigned window, bool inverse );
  */
 void bench_mean_predict( int16_t *pixels, size_t frame, uint32_t frames, int workers, bool inverse, uint32_t limit );
 
+/// Apply or undo exponential mean prediction on a checked INT16 cube.
+/** The last, extra frame stores the rounded mean of the first min(frames, 100) images.
+ * On inverse the caller must restore this seed before reconstructing the residuals.
+ */
+void bench_ema_predict( int16_t *pixels, size_t frame, uint32_t frames, int workers, bool inverse );
+
+/// Apply or undo a trailing 100-frame mean or median on a checked INT16 cube.
+/** The extra frame holds the rounded statistic for the first min(frames, 100) images.
+ * Restore this seed before calling the inverse. Each later prediction excludes the current image.
+ */
+void bench_moving_predict( int16_t *pixels, size_t frame, uint32_t frames, int workers, bool inverse, bool median );
+
 /// Resolve native MEAN and its benchmark controls. Optionally return the sample limit (zero for all frames).
 bench_mean_mode bench_mean_method( const char *name, uint32_t *limit );
 
@@ -125,11 +146,17 @@ void bench_list_xrif( void );
 /// Fill a checked, even-sized buffer with native 16-bit samples.
 void bench_generate( const bench_case *cfg, void *pixels, size_t bytes );
 
-/// Read monotonic nanoseconds, returning zero on clock failure or overflow.
+/// Read elapsed nanoseconds (thread CPU time in the profiler), returning zero on failure or overflow.
 uint64_t bench_now_ns( void );
 
 /// Reject failed or unresolved clock readings before computing a duration.
 bool bench_elapsed( const char *name, uint64_t start, uint64_t end, uint64_t *ns );
+
+#ifdef XRIF_PROFILE_HYBRID
+/// Write the diagnostic CSV after all Hybrid round trips and cleanup succeeded.
+bool profile_report(
+    FILE *out, const bench_case *cfg, const bench_session *session, uint64_t hash, const bench_sample *samples );
+#endif
 
 /// Run a validated case and write CSV only after all iterations and cleanup succeed.
 bool bench_run( const bench_case *cfg, const bench_adapter *adapter, FILE *output );

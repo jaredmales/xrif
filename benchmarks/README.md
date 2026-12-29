@@ -18,9 +18,11 @@ With CMake 3.12, create and enter `build-bench` first and configure with `cmake 
 | CMake option | Default | Purpose |
 |---|---|---|
 | `XRIF_BUILD_BENCHMARKS` | `OFF` | Set to `ON` to build the runner. |
+| `XRIF_BENCHMARK_HYBRID_PROFILE` | `OFF` | Build the separate [Hybrid CPU profiler](#hybrid-cpu-profile) on Linux with zlib and Zstd. |
+| `XRIF_PROFILE_ZLIB_ARCHIVE` | empty | Optional path to a matching static `libz.a` for GNU gprof sampling in the profiler on glibc. |
 | `XRIF_ENABLE_XZ` | `AUTO` | Enable the XRIF XZ backend and `--codec xz` when liblzma is found. Use `ON` to require it or `OFF` to skip it. |
 | `XRIF_BENCHMARK_CFITSIO` | `AUTO` | Enable FITS input when CFITSIO is found. Use `ON` to require it or `OFF` to skip discovery. Applies only to benchmarks. |
-| `XRIF_BENCHMARK_RICE` | `ON` | Build the [vendored Rice codec](cfitsio/README.md). Set to `OFF` to omit the stock reference. XRIF chunked Rice remains available. |
+| `XRIF_BENCHMARK_RICE` | `ON` | Build the [vendored Rice codec](cfitsio/README.md). Set to `OFF` to omit the CFITSIO Rice reference. XRIF chunked Rice remains available. |
 | `XRIF_BENCHMARK_JXL` | `AUTO` | Enable lossless JPEG XL when libjxl is detected. Use `ON` to require the encoder and decoder or `OFF` to skip discovery. |
 | `XRIF_BENCHMARK_BLOSC2` | `AUTO` | Enable Blosc2 when its C context API is found. Use `ON` to require it or `OFF` to skip discovery. The comparison requires Zstd support in Blosc2. |
 
@@ -59,7 +61,7 @@ python3 benchmarks/plot.py --out benchmarks/results/stored-plots
 | Suite | Cases per build | Inputs and methods |
 |---|---:|---|
 | `smoke` (default) | 20 | Two small synthetic patterns, MEAN-100 with three packing methods and LZ4, LZ4HC and FastLZ, plus XRIF Rice. Serial only. |
-| `rice` | 9 | Three full camera cubes, one-worker stock Rice and one- and four-worker XRIF Rice. |
+| `rice` | 9 | Three full camera cubes, one-worker CFITSIO Rice and one- and four-worker XRIF Rice. |
 | `jxl` | 21 | Rice suite plus JPEG XL lossless effort 1 and automatic BITPACK with LZ4 at both worker counts. Requires libjxl. |
 | `mean` | 36 | PREVIOUS, PIXELL and full MEAN (`mean-0`) with BITPACK, LZ4 and Zstd at one and four workers. |
 | `mean-optimization` | 72 | Mean suite plus the staged, fused and immediately packed tiled implementations at the same codec and worker settings. |
@@ -67,9 +69,9 @@ python3 benchmarks/plot.py --out benchmarks/results/stored-plots
 | `bitpack` | 69 | Auto suite plus BITPACK with the 100-frame sampled mean for LZ4, Zstd, adaptive zlib and hybrid, and lossless JPEG XL effort 1. Requires libjxl. |
 | `cameras` | 195 | Auto suite plus PREVIOUS and PIXELL with three packing methods, LZ4, Zstd, zlib and adaptive zlib at both worker counts, and four shared serial controls per cube. |
 
-Camera suites use the [three local files](../agents/plans/2026-12/2026-12-25-bitpack-auto-benchmarks.md#method) in `benchmarks/data`. Use `--data DIR` to change the directory. They require CFITSIO and OpenMP. Both mean suites require Zstd. The optimization suite requires a little-endian host and two XRIF handle slots. The other camera suites require stock Rice. The auto, bitpack and cameras suites also require zlib and Zstd. Check availability with `"$runner" --list`. No suite downloads data.
+Camera suites use the [three local files](../agents/plans/2026-12/2026-12-25-bitpack-auto-benchmarks.md#method) in `benchmarks/data`. Use `--data DIR` to change the directory. They require CFITSIO and OpenMP. Both mean suites require Zstd. The optimization suite requires a little-endian host and two XRIF handle slots. The other camera suites require CFITSIO Rice. The auto, bitpack and cameras suites also require zlib and Zstd. Check availability with `"$runner" --list`. No suite downloads data.
 
-For a custom matrix, save a file such as `cases.json`. Each input runs every case group. Within a group, the script takes every combination of values. Unspecified fields follow the runner defaults. Input fields use the CLI option names without leading dashes. A `file` selects FITS, with paths relative to the current directory. Specify comparison backends in their own groups with just `backend` and optionally `workers`. Stock Rice and Blosc2 require one worker. JPEG XL supports multiple workers across independent planes.
+For a custom matrix, save a file such as `cases.json`. Each input runs every case group. Within a group, the script takes every combination of values. Unspecified fields follow the runner defaults. Input fields use the CLI option names without leading dashes. A `file` selects FITS, with paths relative to the current directory. Specify comparison backends in their own groups with just `backend` and optionally `workers`. CFITSIO Rice and Blosc2 require one worker. JPEG XL supports multiple workers across independent planes.
 
 ```json
 {
@@ -174,6 +176,18 @@ OMP_WAIT_POLICY=PASSIVE python3 benchmarks/sweep.py --runner "$runner" --suite m
 python3 benchmarks/plot.py --run benchmarks/results/mean --out benchmarks/results/mean-plots
 ```
 
+### Exponential moving average
+
+Use `--difference mean-ema --reorder bitpack` to test a [leaky mean](../agents/plans/2026-12/2026-12-28-leaky-mean.md) on signed 16-bit cubes. This benchmark-only predictor stores one PIXELL-differenced reference. It averages the first 100 frames and predicts them with that fixed seed. Starting with frame 101, it predicts each image from the current state, then moves the state 1% toward the observed image. The decoder uses the reconstructed image for the same update. The state keeps 15 fractional bits. A cube of 2–100 frames uses the full mean. One image uses PIXELL.
+
+Each worker processes a spatial tile in time order. Measured times include the separate prediction pass. The experiment needs an extra XRIF handle for the reference and the benchmark inverse to recover the pixels. It leaves the library and AUTO selection unchanged.
+
+### Moving average and median
+
+Use `--difference mean-moving` or `--difference median-moving` with `--reorder bitpack` to test a 100-frame trailing window on signed 16-bit cubes. Both store one PIXELL-differenced reference computed from the first 100 images and use it to predict those images. From frame 101 onward, the predictor uses exactly the preceding 100 images. The median averages the two central samples for even counts. Both predictors round ties away from zero.
+
+For 2–100 images the reference uses the whole cube. One image uses PIXELL. Like `mean-ema`, these benchmark controls include the prediction pass in the timings and require the benchmark inverse. See the [camera comparison and validation](../agents/plans/2026-12/2026-12-29-moving-predictors.md).
+
 ## Adaptive zlib compression
 
 Use `--codec zlib-adaptive` to enable `xrif_set_zlib_adaptive(handle, 1)`. The default `--codec zlib` case keeps ordinary compression. Both use level 6 and the RLE strategy. The CSV codec name distinguishes the two requests. They use the same zlib header identifier and decoder.
@@ -200,11 +214,13 @@ build-bench/benchmarks/xrif_benchmark --input fits --file "$cube" --codec rice -
 build-bench/benchmarks/xrif_benchmark --input fits --file "$cube" --backend rice --warmup 1 --repeat 6
 ```
 
-The second invocation measures the independent single-worker stock reference. See the [chunk-size comparison](../agents/plans/2026-12/2026-12-25-chunked-rice.md) and [individual measurements](../experiments/rice/chunks.csv).
+The second invocation measures the independent single-worker CFITSIO Rice reference. See the [chunk-size comparison](../agents/plans/2026-12/2026-12-25-chunked-rice.md) and [individual measurements](../experiments/rice/chunks.csv).
 
 ## Hybrid BITPACK compression
 
-Use `--codec hybrid --reorder bitpack` with both zlib and Zstd enabled. This opt-in [XRIF method](../doc/header-format.md#hybrid-bitpack-payload) uses zlib on planes 0 and 4–9, stores planes 1–3 literally and uses Zstd on planes 10–15. A plane that fails to shrink stays literal. Workers can encode and decode independent planes in parallel. The encoder uses this fixed split with all three benchmark predictors.
+Use `--codec hybrid --reorder bitpack` with both zlib and Zstd enabled. This opt-in [XRIF method](../doc/header-format.md#hybrid-bitpack-payload) uses zlib on planes 0 and 4–9, stores planes 1–3 literally and uses Zstd on planes 10–15. A plane that fails to shrink stays literal. For large planes with little padding, Hybrid [samples eight regions](../agents/plans/2026-12/2026-12-28-hybrid-throughput.md) and skips zlib when all eight look noisy. This can increase payload size slightly.
+
+With multiple workers, OpenMP distributes independent planes for both encoding and decoding. Each zlib or Zstd call uses one worker. The encoder assembles the results in plane order.
 
 ```sh
 build-bench/benchmarks/xrif_benchmark --input fits --file benchmarks/data/aol0_wfsim.11_20_27.099960459.fits \
@@ -212,6 +228,41 @@ build-bench/benchmarks/xrif_benchmark --input fits --file benchmarks/data/aol0_w
 ```
 
 Payload bytes include the 128-byte directory. The CSV `codec_version` field identifies both libraries. The single-codec level and strategy fields are empty. See the [implementation and measurements](../agents/plans/2026-12/2026-12-25-hybrid-bitpack.md).
+
+### Hybrid CPU profile
+
+Use this single-worker diagnostic to locate expensive planes. The normal runner and installed libraries have no profiling hooks at runtime. Keep using `xrif_benchmark` for elapsed-time comparisons.
+
+```sh
+cmake -S . -B build-profile -DCMAKE_BUILD_TYPE=Release -DXRIF_BUILD_BENCHMARKS=ON \
+    -DXRIF_BENCHMARK_HYBRID_PROFILE=ON -DXRIF_BENCHMARK_CFITSIO=ON
+cmake --build build-profile --target xrif_hybrid_profile
+profile=$PWD/build-profile/benchmarks/xrif_hybrid_profile
+cube=$PWD/benchmarks/data/aol0_wfsim.11_20_27.099960459.fits
+out=$(mktemp -d)
+"$profile" --input fits --file "$cube" --difference mean-100 --warmup 1 --repeat 3 > "$out/planes.csv"
+```
+
+The profiler accepts the runner's synthetic and FITS inputs, predictor and handle options. Each verified iteration emits 16 plane rows plus `assembly` and `other` per direction. Sum `cpu_ns` across those 18 rows for total thread CPU time. Assembly covers ordered compaction and copies of the prefix and tail. Other includes prediction, BITPACK, validation and remaining overhead. The sampler, zlib initialization, bounded transfer (including reset) and teardown columns are **subsets** of each plane time. Literal planes have zero saved bytes. A zlib attempt with zero savings still incurs encode work. The corresponding decode copies literal bytes.
+
+Set `XRIF_PROFILE_CAPTURE` to a new file path to save the first warm-up's 16 consecutive uncompressed planes. Each occupies `stride_bytes` including its padding. The capture excludes any verbatim prefix and trailing bytes outside the planes. Allow roughly one raw cube of disk space. Keep these data local.
+
+For function samples, add `-DXRIF_PROFILE_ZLIB_ARCHIVE="$(cc -print-file-name=libz.a)"` to the configuration above on Linux with glibc and GNU gprof. Rebuild the profiler. Run each direction in a separate directory because the profiling runtime writes `gmon.out` in the current directory.
+
+```sh
+for direction in encode decode
+do
+    mkdir "$out/$direction"
+    (
+        cd "$out/$direction" || exit 1
+        XRIF_PROFILE_SAMPLE="$direction" "$profile" --input fits --file "$cube" \
+            --difference mean-100 --warmup 1 --repeat 1 > planes.csv &&
+        gprof -bp "$profile" gmon.out > functions.txt
+    )
+done
+```
+
+The sampling window covers the selected Hybrid direction, including warm-ups. The flat profile sees code linked into the executable. Shared-library work such as libc copies and dynamic Zstd calls can be absent. Use the CSV for whole-pipeline fractions. See the [profile results and limitations](../agents/plans/2026-12/2026-12-29-hybrid-profile.md).
 
 ## Lossless JPEG XL
 
@@ -231,9 +282,9 @@ Workers process different planes. Each owns a serial libjxl encoder and decoder.
 
 ### JPEG XL camera comparison
 
-The figure (`jxl.png`) and [measurements](plots/jxl.csv) include JPEG XL e1, XRIF Rice and XRIF LZ4 with automatic BITPACK at one and four workers. The star is single-worker stock Rice. The horizontal axes show median **elapsed time divided by the matching stock Rice median** for that camera and operation. Smaller payloads appear lower. The table gives throughput in raw MiB/s. See the [measurement notes](../agents/plans/2026-12/2026-12-27-jpeg-xl-benchmarks.md) for the comparison and limitations.
+The figure (`jxl.png`) and [measurements](plots/jxl.csv) include JPEG XL e1, XRIF Rice and XRIF LZ4 with automatic BITPACK at one and four workers. The star is single-worker CFITSIO Rice. The horizontal axes show median **elapsed time divided by the matching CFITSIO Rice median** for that camera and operation. Smaller payloads appear lower. The table gives throughput in raw MiB/s. See the [measurement notes](../agents/plans/2026-12/2026-12-27-jpeg-xl-benchmarks.md) for the comparison and limitations.
 
-With CFITSIO, stock Rice, OpenMP and the three local FITS cubes available, run the following commands. Choose CPU IDs appropriate for your host. Omit the Linux affinity and mains checks on hosts without those facilities.
+With FITS input, the vendored CFITSIO Rice codec, OpenMP and the three local camera cubes available, run the following commands. Choose CPU IDs appropriate for your host. Omit the Linux affinity and mains checks on hosts without those facilities.
 
 ```sh
 OMP_WAIT_POLICY=PASSIVE python3 benchmarks/sweep.py --suite jxl --runner "$runner" \
@@ -263,9 +314,11 @@ Both comparisons use one worker and fixed settings. Omit `--codec`, `--differenc
 
 ## Camera comparison plots
 
+Legends, table rows and payload bars use a common order. Each chart skips absent codecs. CFITSIO Rice, JPEG XL, QT26, JPEG-LS, JPEG 2000 and bzip2 come first. XRIF follows in the order Rice, LZ4, LZ4HC, Zstd, zlib, adaptive zlib, hybrid and XZ. Within a codec, AUTO precedes MEAN-100 and the one-worker value precedes the four-worker value. This display order is independent of the sweep schedule and CSV row order.
+
 ### Automatic prediction with BITPACK
 
-The BITPACK timing comparison (`bitpack_auto.png`) shows median encode and decode times and payload size on each full camera cube with one and four workers. The first five rows use `xrif_encode_auto()` with LZ4, LZ4HC (level 9), Zstd, adaptive zlib and hybrid. Each row identifies the selected predictor. Each camera has separate linear scales for encode and decode.
+The BITPACK timing comparison (`bitpack_auto.png`) shows median encode and decode times and payload size on each full camera cube with one and four workers. The five AUTO rows use `xrif_encode_auto()` with LZ4, LZ4HC (level 9), Zstd, adaptive zlib and hybrid. Each row identifies the selected predictor. Each camera has separate linear scales for encode and decode.
 
 The four **MEAN 100** rows use [sampled mean prediction](#mean-image) with LZ4, Zstd, adaptive zlib (zlib-A) and hybrid. Computing the reference and encoding it with PIXELL count toward encode time. The payload includes the reference. **JPEG XL e1** compresses each original image independently at lossless effort 1 without XRIF prediction or packing.
 
@@ -277,17 +330,17 @@ OMP_WAIT_POLICY=PASSIVE python3 benchmarks/sweep.py --runner build-bench/benchma
 python3 benchmarks/plot.py --run benchmarks/results/bitpack --out benchmarks/results/bitpack-plots
 ```
 
-The encode (`bitpack_auto_rice_encode.png`) and decode (`bitpack_auto_rice_decode.png`) plots compare these same cases with stock and XRIF Rice on each cube. The horizontal axis and worker columns show **relative time**, the case median divided by the single-worker stock Rice median for that operation. A value of 0.25× means the codec took one quarter of the stock Rice time. Faster results appear farther left and smaller payloads appear lower. The last column reports the percentage change in bytes from the Rice payload.
+The encode (`bitpack_auto_rice_encode.png`) and decode (`bitpack_auto_rice_decode.png`) plots compare these same cases with CFITSIO Rice and XRIF Rice on each cube. The horizontal axis and worker columns show **relative time**, the case median divided by the single-worker CFITSIO Rice median for that operation. A value of 0.25× means the codec took one quarter of the CFITSIO Rice time. Faster results appear farther left and smaller payloads appear lower. The last column reports the percentage change in bytes from the Rice payload.
 
-The star marks stock Rice at 1×. The filled and open diamonds show XRIF Rice with one and four workers. Both sizes include the length directory and all independently coded chunks. Teal downward triangles mark LZ4HC and gray downward triangles mark JPEG XL. The LZ4HC encoder runs serially at both worker counts. XRIF can parallelize the transforms.
+The star marks CFITSIO Rice at 1×. The filled and open diamonds show XRIF Rice with one and four workers. Both sizes include the length directory and all independently coded chunks. Red shapes distinguish XRIF codecs. Other external codecs use colored circles. Each table row shows the same symbols as the plotted points. Where AUTO and MEAN-100 are both present, paired panels share scales and repeat the CFITSIO Rice, XRIF Rice and JPEG XL controls to keep overlapping results visible. The LZ4HC encoder runs serially at both worker counts. XRIF can parallelize the transforms.
 
-The combined figures use the stock and XRIF Rice rows in the combined CSV. The fixed-predictor figures retain their [original Rice controls](plots/rice.csv). A fresh `auto` or `cameras` sweep produces the five-codec comparison with its own separate Rice CSV.
+The combined figures use the CFITSIO Rice and XRIF Rice rows in the combined CSV. The fixed-predictor figures retain their [original Rice controls](plots/rice.csv). A fresh `auto` or `cameras` sweep produces the five-codec comparison with its own separate Rice CSV.
 
 ### Fixed predictors with Rice as the reference
 
-The PREVIOUS and PIXELL figures use the same full INT16 cubes and the same stock Rice reference. PREVIOUS predicts later frames from the preceding frame. PIXELL predicts within each image, from the left or from above at a row start.
+The PREVIOUS and PIXELL figures use the same full INT16 cubes and the same CFITSIO Rice reference. PREVIOUS predicts later frames from the preceding frame. PIXELL predicts within each image, from the left or from above at a row start.
 
-Each Rice comparison shows **31 cases**. LZ4, Zstd, ordinary zlib and adaptive zlib each have a one-worker control without transforms, plus bytepack, renibble and bitpack at one and four workers with the indicated predictor. Stock Rice uses one worker. XRIF Rice uses one and four workers.
+Each Rice comparison shows **31 cases**. LZ4, Zstd, ordinary zlib and adaptive zlib each have a one-worker control without transforms, plus bytepack, renibble and bitpack at one and four workers with the indicated predictor. CFITSIO Rice uses one worker. XRIF Rice uses one and four workers.
 
 | Full cube | PREVIOUS | PIXELL |
 |---|---|---|
@@ -298,7 +351,7 @@ Each Rice comparison shows **31 cases**. LZ4, Zstd, ordinary zlib and adaptive z
 
 The adaptive zlib summaries compare adaptive and ordinary zlib at matching worker counts. The speedup is ordinary encode time divided by adaptive encode time, so values above 1× are faster. The table gives four-worker times and the percentage change in payload bytes relative to ordinary zlib.
 
-In the fixed-predictor Rice comparisons, the horizontal axis and the two worker columns give median encode time divided by the stock Rice median for that cube. A value of 0.1× means the method took one tenth as long as stock Rice. The vertical axis and Fraction column give payload bytes divided by raw bytes. Lower is better on both axes. Packed XRIF markers are filled for one worker and open for four. Worker pairs share a fraction because their payload sizes agree. The lower panel expands the packed XRIF and Rice cases. Its limits vary by cube.
+In the fixed-predictor Rice comparisons, the horizontal axis and the two worker columns give median encode time divided by the CFITSIO Rice median for that cube. A value of 0.1× means the method took one tenth as long as CFITSIO Rice. The vertical axis and Fraction column give payload bytes divided by raw bytes. Lower is better on both axes. Packed XRIF markers are filled for one worker and open for four. Worker pairs share a fraction because their payload sizes agree. The lower panel expands the packed XRIF and Rice cases. Its limits vary by cube.
 
 Each CSV row gives a case, input fingerprint and byte counts, followed by the encode median and six individual encode times, then the decode median and six individual decode times. All times are in nanoseconds. The [adaptive measurements](../agents/plans/2026-12/2026-12-25-adaptive-camera-plots.md) extend the [earlier AC suite](../agents/plans/2026-12/2026-12-25-ac-camera-benchmarks.md). The [PIXELL measurements](../agents/plans/2026-12/2026-12-25-pixell-camera-plots.md) rerun every packed case with `--difference pixell` and reuse the four no-transform controls per cube. Both sets omit Blosc2. These fixed-predictor measurements predate the new Rice sweep. The original automatic BITPACK and Rice measurements were collected together. LZ4HC was measured separately on the same machine.
 
@@ -366,6 +419,8 @@ Configure with both `XRIF_BUILD_BENCHMARKS=ON` and `BUILD_TESTING=ON`, build all
 With BITPACK, select `--difference fixed2` or `fixed9` for the uniform causal predictors from the [astronomy compression paper](https://doi.org/10.1088/1538-3873/ae54ca). Average left, above and upper left for 2×2. For 9×9 use eight prior rows centered on the column and four prior samples in the current row. These XRIF experiments truncate the average, omit out-of-plane neighbors and predict zero at the origin. They use signed samples and modular residuals. The `mean-fixed2` and `mean-fixed9` variants apply the predictor only to the staged MEAN reference (up to 100 frames). Wall time includes these benchmark-only transforms. Internal XRIF timers exclude them. These payloads require the benchmark inverse.
 
 ### External astronomy codecs
+
+The plots show Astronomy-Compressor as **QT26** with a green circle. The CLI and CSV files use `astronomy`. Red tones are reserved for XRIF.
 
 Run one zero-based FITS frame at a time with Astropy and NumPy. Build the [reference compressor](https://github.com/xavifeme00/Astronomy-Compressor) at revision `294d117` with `make CC=gcc` in a separate checkout. The other comparisons require FFmpeg with JPEG-LS and libopenjpeg, and bzip2. Select a subset with repeated `--codec` options.
 

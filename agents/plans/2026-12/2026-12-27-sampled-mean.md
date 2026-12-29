@@ -8,13 +8,13 @@ For independent stationary noise with variance σ², the unrounded mean of K fra
 
 ## Implementation
 
-1. Add benchmark-only `mean-64` and `mean-100` choices. Keep `mean` as the exact full-cube control. The [runner](../../../../xrif-benchmarks/README.md#experimental-mean-image) and custom sweep matrices default these choices to BITPACK. Check payload stability separately for each sample count. The public XRIF API, format and automatic selection stay unchanged.
+1. Add benchmark-only `mean-64` and `mean-100` choices. Keep `mean` as the exact full-cube control. The [runner](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/README.md#mean-image) and custom sweep matrices default these choices to BITPACK. Check payload stability separately for each sample count. The public XRIF API, format and automatic selection stay unchanged.
 2. Within the requested range choose K = min(N, limit) and zero-based frame indices floor((i + 0.5) N/K) for i from 0 to K − 1. Each interval contributes a distinct frame near its center. This covers the full exposure without a random seed or a prefix bias. Use a 64-bit product and return the original index when K = N.
-3. Apply that selection only to the [averaging loops](../../../../xrif-benchmarks/experiments/mean/predictors.c), including the staged fallback. Size the accumulators and round using K. Keep N residual frames, the PIXELL-differenced reference, and the same decoder. Sample selection is timed. No index list needs to be stored. For short cubes the packed bytes must match the full mean.
+3. Apply that selection only to the [averaging loops](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/experiments/mean/predictors.c), including the staged fallback. Size the accumulators and round using K. Keep N residual frames, the PIXELL-differenced reference, and the same decoder. Sample selection is timed. No index list needs to be stored. For short cubes the packed bytes must match the full mean.
 
 ## Full-cube comparison
 
-Use PWFS1 (512 frames), PWFS2 (30,000) and science (512) with LZ4 acceleration 1 and Zstd level −1. A temporary driver reused the Release benchmark adapter and one session per camera, codec and worker count. Run on AC with the balanced profile, passive OpenMP waiting, close binding and CPUs 2 or 2,4,6,8. Restore the input before every round trip and verify each decoded byte afterward, both outside the timers. Warm up each mode once, then run each of the six permutations of the three modes once. The [216 measurements](../../../../xrif-benchmarks/experiments/mean/sampled.csv) include the round and position.
+Use PWFS1 (512 frames), PWFS2 (30,000) and science (512) with LZ4 acceleration 1 and Zstd level −1. A temporary driver reused the Release benchmark adapter and one session per camera, codec and worker count. Run on AC with the balanced profile, passive OpenMP waiting, close binding and CPUs 2 or 2,4,6,8. Restore the input before every round trip and verify each decoded byte afterward, both outside the timers. Warm up each mode once, then run each of the six permutations of the three modes once. The [216 measurements](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/experiments/mean/sampled.csv) include the round and position.
 
 Each entry compares against optimized full MEAN on the same camera, codec and worker count. Time saved is 100 × (1 − median(sampled time / full time)) over six paired rounds. Payload growth is 100 × (sampled bytes / full bytes − 1), including the stored reference. Each pair lists **64 / 100 frames**.
 
@@ -29,7 +29,7 @@ Each entry compares against optimized full MEAN on the same camera, codec and wo
 
 Across the six camera and codec pairs, the median one-worker time savings were 10.6% for 64 and 9.9% for 100. With four workers they were 4.5% and 5.6%. For 100 frames the median decode time changed by less than 0.2% at either worker count. The decoder does the same work with either sampling strategy apart from differences in compressed content.
 
-Use 100 as the first candidate for further experiments. It produced the smaller payload in every pair and took about the same time as 64. It kept 97.8–99.0% of the full mean's savings. For that calculation, B is the smaller of the [PREVIOUS and PIXELL payloads](../../../../xrif-benchmarks/plots/mean.csv) for the same cube and codec. The retained fraction is (B − sampled bytes) / (B − full mean bytes). Timing comparisons use only the new paired run.
+Use 100 as the first candidate for further experiments. It produced the smaller payload in every pair and took about the same time as 64. It kept 97.8–99.0% of the full mean's savings. For that calculation, B is the smaller of the [PREVIOUS and PIXELL payloads](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/plots/mean.csv) for the same cube and codec. The retained fraction is (B − sampled bytes) / (B − full mean bytes). Timing comparisons use only the new paired run.
 
 ## Verification and follow-up
 

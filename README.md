@@ -110,7 +110,7 @@ For MagAO-X records use width five. Put the counter at raw word `5*i` for record
 
 ## Benchmarks
 
-The [xrif-benchmarks companion repository](../xrif-benchmarks/README.md) contains the verified runner, camera sweeps, experimental predictors, external comparisons and plots. It can use an installed XRIF package. To benchmark this checkout with both repositories side by side, run from the XRIF root
+The [xrif-benchmarks companion repository](https://github.com/jaredmales/xrif-benchmarks) contains the verified runner, camera sweeps, experimental predictors, external comparisons and plots. It can use an installed XRIF package. To benchmark this checkout with both repositories side by side, run from the XRIF root
 
 ```sh
 cmake -S ../xrif-benchmarks -B ../xrif-benchmarks/build-dev -DCMAKE_BUILD_TYPE=Release -DXRIF_SOURCE_DIR="$PWD"

@@ -22,7 +22,7 @@ Standard-sized buffers retain their layout. Oversized buffers now use the same l
 
 ## Benchmark
 
-Use the public [benchmark runner](../../../../xrif-benchmarks/README.md#camera-inputs) on the three full camera cubes with PREVIOUS, BITPACK, LZ4 1.8.3 acceleration 1 and Zstd 1.5.7 level −1. The build was GCC 15.2 C11 Release with OpenMP and runtime AVX2 on an i9-12900HK on AC. Pin one worker to CPU 2 and four to CPUs 2, 4, 6 and 8. Run worker counts 1, 4, 4, 1 for each cube and codec. Each invocation uses one warm-up and three measured iterations. Check the observed team size, input fingerprint, raw and payload lengths, codec settings and round-trip verification. All 72 measured round trips passed.
+Use the public [benchmark runner](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/README.md#camera-inputs) on the three full camera cubes with PREVIOUS, BITPACK, LZ4 1.8.3 acceleration 1 and Zstd 1.5.7 level −1. The build was GCC 15.2 C11 Release with OpenMP and runtime AVX2 on an i9-12900HK on AC. Pin one worker to CPU 2 and four to CPUs 2, 4, 6 and 8. Run worker counts 1, 4, 4, 1 for each cube and codec. Each invocation uses one warm-up and three measured iterations. Check the observed team size, input fingerprint, raw and payload lengths, codec settings and round-trip verification. All 72 measured round trips passed.
 
 Times below are medians in milliseconds for each worker count. The last two columns divide the earlier one-worker stock time by the new one-worker time. The baseline was recorded separately on this host at `054e8e3` with the same inputs, worker count and codec settings. Clock speed and system load can vary between runs.
 

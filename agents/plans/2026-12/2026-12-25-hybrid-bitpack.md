@@ -2,7 +2,7 @@
 
 ## Goal and scope
 
-Test whether the [PWFS2 plane split](../../../../xrif-benchmarks/agents/plans/2026-12/2026-12-25-pwfs2-bitplanes.md) saves encode or decode time while preserving zlib's compression advantage. The split is a fixed policy measured on one cube. It makes no claim to be optimal for other cameras or noise levels.
+Test whether the [PWFS2 plane split](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/agents/plans/2026-12/2026-12-25-pwfs2-bitplanes.md) saves encode or decode time while preserving zlib's compression advantage. The split is a fixed policy measured on one cube. It makes no claim to be optimal for other cameras or noise levels.
 
 ## Design
 
@@ -15,7 +15,7 @@ Test whether the [PWFS2 plane split](../../../../xrif-benchmarks/agents/plans/20
 
 The [codec](../../../src/xrif_compress_hybrid.c) shares the transform's checked layout, the header's little-endian integer helpers and the ordinary zlib adapter's bounded stream transfer. Each parallel encoding job writes only to its own slot in the destination. Ordered compaction moves compressed data left, copying literal planes directly from the source. No additional whole-cube scratch space is needed. Each decode job owns its output plane. Validation precedes decoding and checks that the directory, optional first frame, all slices and the tail exactly fill the payload. Literal regions have no checksum.
 
-The [wire format](../../../doc/header-format.md#hybrid-bitpack-payload) specifies the mapping and stride. Configure BITPACK before selecting HYBRID or choose both in xrif_configure. Call xrif_set_compress_direction before decoding. The [benchmark runner](../../../../xrif-benchmarks/README.md#hybrid-bitpack-compression) exposes the method only with both dependencies.
+The [wire format](../../../doc/header-format.md#hybrid-bitpack-payload) specifies the mapping and stride. Configure BITPACK before selecting HYBRID or choose both in xrif_configure. Call xrif_set_compress_direction before decoding. The [benchmark runner](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/README.md#hybrid-bitpack-compression) exposes the method only with both dependencies.
 
 ## Measurements
 

@@ -2,7 +2,7 @@
 
 ## Problem
 
-The [camera plots](../../../../xrif-benchmarks/README.md) use PREVIOUS for every packed XRIF case. PREVIOUS exploits similarity between exposures. PIXELL can produce smaller payloads on PWFS2 but previously paid for a separate spatial transform and the older bitpack loops. Keep the existing predictor numbers and make the choice optional. Preserve the plots as a fixed PREVIOUS comparison.
+The [camera plots](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/README.md) use PREVIOUS for every packed XRIF case. PREVIOUS exploits similarity between exposures. PIXELL can produce smaller payloads on PWFS2 but previously paid for a separate spatial transform and the older bitpack loops. Keep the existing predictor numbers and make the choice optional. Preserve the plots as a fixed PREVIOUS comparison.
 
 ## Implementation
 
@@ -10,7 +10,7 @@ The [camera plots](../../../../xrif-benchmarks/README.md) use PREVIOUS for every
 2. Predict from zero at each depth-plane origin, from above at other row starts and from the left elsewhere. Use modulo-65536 arithmetic. The AVX2 path reconstructs with prefix sums, including carries across lanes and cache tiles. End each spatial vector within its row. A final overlapping vector covers complete bytes left over in a row, including the last 24 pixels at width 120. Only repeat pixels owned by that worker. Use portable C for small ranges, partial bytes and machines without AVX2. Parallel encoders own disjoint packed bytes. PIXELL decoders own complete spatial images, so a single plane decodes on one worker.
 3. Add [xrif_encode_auto](../../../src/xrif.h) through the [operation registry](../../../src/xrif_operations.h). Call it instead of xrif_encode on a configured handle containing 16-bit integer samples. Each call selects anew under the same exclusive access as encode. Include sampling in the first transform's time. Leave the selected method available through xrif_difference_method, subsequent fixed encodes and header writing. Restore the previous method on failure. The normal partial-buffer rules still apply.
 4. Keep the header unchanged. PREVIOUS is 101 and PIXELL is 310. A reader needs only the stored method. No decoder sampling, extra payload or new handle field is required.
-5. Support `--difference previous|pixell|auto` for all three packed methods in the [runner](../../../../xrif-benchmarks/README.md#choosing-a-predictor). Keep PREVIOUS as the default. CSV v1 uses `auto-previous` and `auto-pixell` for measured calls that include selection.
+5. Support `--difference previous|pixell|auto` for all three packed methods in the [runner](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/README.md#choosing-a-predictor). Keep PREVIOUS as the default. CSV v1 uses `auto-previous` and `auto-pixell` for measured calls that include selection.
 
 ## Estimator and limits
 
@@ -20,7 +20,7 @@ This estimates payload size. It does not estimate speed or model any particular 
 
 ## Camera measurements
 
-GCC 15.2, C11 Release, AVX2 and OpenMP on an i9-12900HK. Use the full cubes and fingerprints from the [AC suite](../../../../xrif-benchmarks/agents/plans/2026-12/2026-12-25-ac-camera-benchmarks.md), BITPACK, Zstd 1.5.7 level −1 and compression on raw. Pin one worker to CPU 2 or four workers to CPUs 2, 4, 6 and 8. Each case used one warm-up and three measured calls. All 54 measured round trips verified. Check the input fingerprint, worker count, codec settings and exact payload against the earlier staged results. Times below are median encode / decode milliseconds including the codec. Small timing differences are within run-to-run variation.
+GCC 15.2, C11 Release, AVX2 and OpenMP on an i9-12900HK. Use the full cubes and fingerprints from the [AC suite](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/agents/plans/2026-12/2026-12-25-ac-camera-benchmarks.md), BITPACK, Zstd 1.5.7 level −1 and compression on raw. Pin one worker to CPU 2 or four workers to CPUs 2, 4, 6 and 8. Each case used one warm-up and three measured calls. All 54 measured round trips verified. Check the input fingerprint, worker count, codec settings and exact payload against the earlier staged results. Times below are median encode / decode milliseconds including the codec. Small timing differences are within run-to-run variation.
 
 | Cube | Workers | PREVIOUS | PIXELL | Auto |
 |---|---:|---:|---:|---:|
@@ -51,6 +51,6 @@ On PWFS2, PIXELL reduces Zstd by 1.31% and zlib by 1.71% relative to PREVIOUS (4
 
 ## Validation
 
-- All 23 Release CTest cases passed. [Packing tests](../../../tests/xrif_test_packed_parallel.c) compare staged padded bytes and LZ4 payloads with one, two and four workers, both storage modes, signed and unsigned samples, every 16-bit delta, row boundaries, odd planes and a 4096-byte stride. They exercise predictor changes, ties, invalid inputs, failure restoration and fresh header readers. [Registry tests](../../../tests/xrif_test_registry.c) check conflicting access. [CLI tests](../../../../xrif-benchmarks/tests/cli.cmake) cover both output labels and invalid combinations.
+- All 23 Release CTest cases passed. [Packing tests](../../../tests/xrif_test_packed_parallel.c) compare staged padded bytes and LZ4 payloads with one, two and four workers, both storage modes, signed and unsigned samples, every 16-bit delta, row boundaries, odd planes and a 4096-byte stride. They exercise predictor changes, ties, invalid inputs, failure restoration and fresh header readers. [Registry tests](../../../tests/xrif_test_registry.c) check conflicting access. [CLI tests](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/tests/cli.cmake) cover both output labels and invalid combinations.
 - Five focused tests passed in each of the GCC portable build with XRIF_NO_AVX2 and the Clang 21 build without OpenMP. GCC ASan and UBSan passed packing, registry, capacities and decoder bounds with leak detection off. The separate size test was excluded from the sanitizer run due to the [known FastLZ alignment issue](2026-12-25-native-bitpack.md). No big-endian host was available.
 - C11 and C++17 consumers round-tripped through the static and shared libraries. The shared library retained all 230 previous exported symbols and added xrif_encode_auto. A reader compiled against the previous headers and shared library decoded both automatic choices from new headers and LZ4 payloads byte for byte.

@@ -70,7 +70,7 @@ static inline unsigned bit_length( unsigned t )
 int xrif_rice16_encode( const void *input, int count, unsigned char *stream, int capacity )
 {
     const unsigned char *pixels = input;
-    // See benchmarks/cfitsio/rice.md for the complete-stream bound.
+    // Allow two predictor bytes, two bytes per sample and four selector bits per 32 samples.
     if( !pixels || !stream || count <= 0 || capacity < 2 + 2LL * count + ( count + 63LL ) / 64 )
         return -1;
     writer w = { 0, 0, stream };

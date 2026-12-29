@@ -108,14 +108,17 @@ For N timestamps, set dimensions to `2 × 1 × 1 × N` with `XRIF_TYPECODE_UINT6
 
 For MagAO-X records use width five. Put the counter at raw word `5*i` for record i and pass acquisition and write timestamps as columns 0 and 1. See [timestamp records](doc/header-format.md#timestamp-records) for additional columns, carry handling and interval prediction. Use fixed encoding to retain this predictor.
 
-## Optional benchmarks
+## Benchmarks
 
-Configure with `-DXRIF_BUILD_BENCHMARKS=ON` to build the [benchmark runner](benchmarks/README.md).
-It generates synthetic inputs by default and can read camera cubes or frame ranges when CFITSIO is available.
-It times one XRIF, Rice, Blosc2 or JPEG XL case per invocation, checks every decoded byte and writes one CSV row per measured round trip.
-Use `--codec rice` for XRIF chunked Rice and `--backend rice` for the vendored single-stream reference. Use `--backend jxl` for [lossless JPEG XL effort 1](benchmarks/README.md#lossless-jpeg-xl). The benchmarks detect Blosc2 and libjxl separately.
-The optional [Python scripts](benchmarks/README.md#automated-sweeps) run sweeps, compare builds and regenerate plots.
-The default build leaves benchmarks disabled. The runner works with bundled LZ4 and `BUILD_TESTING=OFF`.
+The [xrif-benchmarks companion repository](https://github.com/jaredmales/xrif-benchmarks) contains the verified runner, camera sweeps, experimental predictors, external comparisons and plots. It can use an installed XRIF package. To benchmark this checkout with both repositories side by side, run from the XRIF root
+
+```sh
+cmake -S ../xrif-benchmarks -B ../xrif-benchmarks/build-dev -DCMAKE_BUILD_TYPE=Release -DXRIF_SOURCE_DIR="$PWD"
+cmake --build ../xrif-benchmarks/build-dev
+../xrif-benchmarks/build-dev/xrif_benchmark --list
+```
+
+XRIF builds and tests independently. The former `XRIF_BUILD_BENCHMARKS` option has been removed.
 
 # Handle migration and concurrency
 

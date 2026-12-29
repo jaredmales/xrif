@@ -2,25 +2,25 @@
 
 ## Question
 
-Can the [two-bit experiment](2026-12-24-two-bit-packing.md) accelerate one-bit packing while preserving stock bitpack streams? Keep the changes in [experiments/kpack](../../../experiments/kpack/README.md). Compare complete encode and decode times, transform times and payload lengths. A layout change would require a separate compatibility decision.
+Can the [two-bit experiment](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/agents/plans/2026-12/2026-12-24-two-bit-packing.md) accelerate one-bit packing while preserving stock bitpack streams? Keep the changes in [experiments/kpack](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/experiments/kpack/README.md). Compare complete encode and decode times, transform times and payload lengths. A layout change would require a separate compatibility decision.
 
 ## Implementation
 
-1. Share the [PREVIOUS predictor](../../../experiments/kpack/previous.h) and AVX2 detection with two-bit. The first frame uses the left neighbor, the pixel above at row starts and zero at the origin. Subsequent frames use the preceding frame at the same position. The signed 16-bit residual wraps modulo 65536. Store twice the magnitude plus the sign bit, reserving code 1 for −32768.
-2. Use [native bitpack](../../../experiments/kpack/bitpack.h) on little-endian hosts. Plane zero holds the sign. Each 16-pixel group occupies one word per plane with the first pixel at bit zero. For a reordered allocation of B bytes, each plane starts 2 × floor(B / 32) bytes after the preceding one. Follow the stock allocation of (frames + 1) × max(frame bytes, 16). Reject strides shorter than ceil(samples / 16) words before reading or writing. Assign every used byte, zero all unused bits and clear the gaps and trailing padding. The earlier width sweep used a different within-byte order and omitted this padding.
+1. Share the [PREVIOUS predictor](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/experiments/kpack/previous.h) and AVX2 detection with two-bit. The first frame uses the left neighbor, the pixel above at row starts and zero at the origin. Subsequent frames use the preceding frame at the same position. The signed 16-bit residual wraps modulo 65536. Store twice the magnitude plus the sign bit, reserving code 1 for −32768.
+2. Use [native bitpack](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/experiments/kpack/bitpack.h) on little-endian hosts. Plane zero holds the sign. Each 16-pixel group occupies one word per plane with the first pixel at bit zero. For a reordered allocation of B bytes, each plane starts 2 × floor(B / 32) bytes after the preceding one. Follow the stock allocation of (frames + 1) × max(frame bytes, 16). Reject strides shorter than ceil(samples / 16) words before reading or writing. Assign every used byte, zero all unused bits and clear the gaps and trailing padding. The earlier width sweep used a different within-byte order and omitted this padding.
 3. Fuse prediction and packing, and unpack directly into reconstructed pixels. The portable C loop transposes the low and high bytes of eight codes separately with three mask-and-shift exchanges. The transpose is its own inverse. Use this path for the first frame, groups crossing its end, short frames and tails. A partial group starts with zeroed lanes.
 4. On AVX2-capable x86-64 with GCC or Clang, fold 32 temporal differences at once. Gather bits from 32 byte lanes into each plane with a movemask and double the bytes for the next bit. The inverse groups four sets of eight plane bytes with shuffles and applies four parallel 8 × 8 transposes. Interleave low and high bytes, restore the sign and add the predictor. Require at least 32 pixels per frame so each predictor has already been decoded.
 5. When the plane stride is divisible by 4096, stage 512 samples in a 1 KiB tile. This moves 64 bytes per plane in one copy instead of repeatedly touching sixteen widely separated lines. On the science cube the stride is 67,239,936 bytes. Corresponding addresses map to the same L1 set on CPU 2, which has 64 sets, 64-byte lines and 12 ways. In exploratory runs, tiling reduced median forward transform time from 664 to 151 ms and inverse time from 163 to 142 ms. These were single batches of three post-warm-up trials. The main comparison uses the tiled version. Recheck the heuristic on other CPUs.
 
 ## Measurement protocol
 
-Use the [comparison runner](../../../experiments/kpack/two_bit_compare.c) with PREVIOUS on each full [camera cube](../../../benchmarks/README.md#camera-inputs). The two stock methods use XRIF encode and decode. Both prototypes use fused transforms and the direct XRIF codec calls on the same kind of handle. Fast bitpack uses XRIF's own bitpack buffer size. Two-bit uses its unpadded eight-plane layout. Total times include the codec and transform. Input loading, restoring the source, switching direction and checking the result are outside the timers. Differences include API bookkeeping as well as the transform and codec behavior.
+Use the [comparison runner](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/experiments/kpack/two_bit_compare.c) with PREVIOUS on each full [camera cube](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/README.md#camera-inputs). The two stock methods use XRIF encode and decode. Both prototypes use fused transforms and the direct XRIF codec calls on the same kind of handle. Fast bitpack uses XRIF's own bitpack buffer size. Two-bit uses its unpadded eight-plane layout. Total times include the codec and transform. Input loading, restoring the source, switching direction and checking the result are outside the timers. Differences include API bookkeeping as well as the transform and codec behavior.
 
 Use XRIF `054e8e3` plus the experiment, GCC 15.2 C11 Release, an i9-12900HK on AC, a single worker pinned to logical CPU 2, Zstd 1.5.7 level −1 and LZ4 1.8.3 acceleration 1. Both prototypes selected AVX2. Run renibble, two-bit, bitpack-fast and stock bitpack in order, then reverse the order. Each invocation includes one warm-up followed by three timed round trips. Report six-trial medians. Build checks ran on a separate core during parts of the sweep. Small timing differences can reflect system load or clock variation.
 
 ## Measurements
 
-The [timing CSV](../../../experiments/kpack/bitpack.csv) includes all measured trials. Pack includes differencing and unpack includes pixel reconstruction. Each time column is an independent median in milliseconds. Payload is the compressed fraction of raw bytes excluding headers.
+The [timing CSV](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/experiments/kpack/bitpack.csv) includes all measured trials. Pack includes differencing and unpack includes pixel reconstruction. Each time column is an independent median in milliseconds. Payload is the compressed fraction of raw bytes excluding headers.
 
 | Cube | Codec | Method | Payload | Encode | Decode | Pack | Unpack |
 |---|---|---|---:|---:|---:|---:|---:|
@@ -49,7 +49,7 @@ The [timing CSV](../../../experiments/kpack/bitpack.csv) includes all measured t
 | Science | Zstd | bitpack-fast | 52.554% | 571.874 | 286.838 | 157.305 | 150.939 |
 | Science | Zstd | bitpack | 52.554% | 5084.944 | 6683.073 | 4744.298 | 6555.155 |
 
-![Throughput for four packing implementations](../../../experiments/kpack/bitpack.png)
+![Throughput for four packing implementations](https://raw.githubusercontent.com/jaredmales/xrif-benchmarks/a4ef6756ebfa6b943865469de7584b74acfa68b0/experiments/kpack/bitpack.png)
 
 ## Findings
 
@@ -61,7 +61,7 @@ The [timing CSV](../../../experiments/kpack/bitpack.csv) includes all measured t
 ## Validation
 
 - Ran all 11 experiment tests in three C11 builds. GCC Release with OpenMP, Clang 21 Release without OpenMP and GCC with ASan and UBSan all passed. Leak checking was disabled. The changed C sources and headers passed clang-format 21 checks and strict warning checks with GCC and Clang.
-- The [compatibility test](../../../experiments/kpack/bitpack_check.c) exercises the scalar and AVX2 paths against stock XRIF. It covers every signed residual in every vector lane, row and frame boundaries, short strides, odd widths, partial words, tiled transfers and tails. Synthetic cases include both LZ4 and Zstd. Invalid overlapping planes are rejected before writing.
+- The [compatibility test](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/experiments/kpack/bitpack_check.c) exercises the scalar and AVX2 paths against stock XRIF. It covers every signed residual in every vector lane, row and frame boundaries, short strides, odd widths, partial words, tiled transfers and tails. Synthetic cases include both LZ4 and Zstd. Invalid overlapping planes are rejected before writing.
 - On each full camera cube, both the scalar and AVX2 paths reproduced every stock reordered byte including padding. The trial decoded stock LZ4 output and stock XRIF decoded trial LZ4 output to the original pixels.
 - All 144 measured round trips verified the original samples. Checked fingerprints, workers, codec versions and settings, payload lengths against the camera benchmarks or two-bit sweep, and all 48 plotted rates against the timing CSV. The earlier two-bit plot renders unchanged.
 

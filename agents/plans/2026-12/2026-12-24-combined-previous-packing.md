@@ -2,7 +2,7 @@
 
 ## Motivation and approach
 
-The [bytepack experiment](2026-12-24-parallel-packing-benchmarks.md) saved about 9% of serial and 23% of four-worker LZ4 encode time on camwfs. Test a production implementation for bytepack and renibble against the repaired two-stage library. Avoid the intermediate write of every difference and the parallel region per frame by reading immutable samples, subtracting the previous frame and writing the final packed layout directly.
+The [bytepack experiment](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/agents/plans/2026-12/2026-12-24-parallel-packing-benchmarks.md) saved about 9% of serial and 23% of four-worker LZ4 encode time on camwfs. Test a production implementation for bytepack and renibble against the repaired two-stage library. Avoid the intermediate write of every difference and the parallel region per frame by reading immutable samples, subtracting the previous frame and writing the final packed layout directly.
 
 1. Select this optimization only inside encode for multi-frame INT16 and UINT16 PREVIOUS with compression on raw. Keep standalone transforms, decode, separate compressed storage, other methods and single frames on their existing paths. Preserve the spatial prediction rule at each depth plane of frame zero, wrap differences modulo 65536, keep renibble pairs intact across boundaries and preserve padding.
 2. Validate the transform buffers before access. Keep the original codec, payload bounds and error propagation. Leave the raw input untouched until the codec starts. Stage failures still do not guarantee rollback.

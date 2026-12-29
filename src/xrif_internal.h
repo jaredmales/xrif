@@ -315,6 +315,14 @@ xrif_error_t xrif_zlib_transfer( z_stream   *stream,
 /// Update the bound during exclusive configuration. A missing geometry invalidates it.
 void xrif_refresh_zlib_bound( xrif_context handle, z_stream *fresh_deflater );
 
+/// Estimate whether to store a byte range literally instead of using zlib RLE.
+/** Sample 256 spans of 16 bytes. Return zero for ranges below 8192 bytes, sampled
+ * runs of four identical bytes or too many equal pairs. Among 4096 independent
+ * uniform bytes the expected pair count is 4096 * 4095 / (2 * 256) = 32760.
+ * Allow excess_percent (0 to 100) above that count.
+ */
+int xrif_zlib_store_sample( const unsigned char *input, size_t bytes, unsigned excess_percent );
+
 /// Compress validated, disjoint buffers with adaptive zlib blocks.
 /** The caller holds exclusive access. Read bytes from the reordered buffer and write at most
  * capacity bytes. Return the stream length or zero to retry with the ordinary encoder.

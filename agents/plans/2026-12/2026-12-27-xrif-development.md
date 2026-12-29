@@ -38,13 +38,13 @@ Matplotlib 3.10.7 rendered all 15 archived figures in both formats. Inspected ti
 
 Use ID 320 for Paeth within each plane and 211 for MEAN with a Paeth reference. These are explicit opt-ins. Distinct IDs protect against decoding the wrong reference on older builds. Compute distances in the sample domain, avoid overflow for 64-bit extrema and traverse in reverse raster order for in-place prediction. Verify an independent signed calculation, single images, fresh headers, all integer packing methods, staged and fused MEAN, one and four workers and the benchmark command line.
 
-The [one-worker measurements](../../../experiments/spatial/paeth.csv) use BITPACK and Zstd on the first 100 PWFS frames or 8 science frames, one warmup and three verified repetitions. Compared with PIXELL, Paeth changed bytes by −0.5%, +2.2% and +1.0% for PWFS1, PWFS2 and science. It cost considerably more processing time. Changing only the MEAN reference affected the payload by less than 0.06% on each prefix. Keep the existing defaults.
+The [one-worker measurements](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/experiments/spatial/paeth.csv) use BITPACK and Zstd on the first 100 PWFS frames or 8 science frames, one warmup and three verified repetitions. Compared with PIXELL, Paeth changed bytes by −0.5%, +2.2% and +1.0% for PWFS1, PWFS2 and science. It cost considerably more processing time. Changing only the MEAN reference affected the payload by less than 0.06% on each prefix. Keep the existing defaults.
 
 ## Fixed spatial predictors
 
 Test the [published fixed windows](https://doi.org/10.1088/1538-3873/ae54ca) separately from the [authors’ learned compressor](https://github.com/xavifeme00/Astronomy-Compressor). Use uniform averages with clipped causal neighborhoods and XRIF signed residuals. Check inverse traversal with the benchmark round-trip verifier and include prediction in wall time. Also validate the single-image MEAN-Paeth configuration against the effective Paeth selector.
 
-[Same setup as Paeth](../../../experiments/spatial/fixed.csv). The 2×2 predictor reduced bytes versus PIXELL by 2.3%, 2.4% and 2.8% respectively. The 9×9 predictor changed bytes by +3.1%, −4.3% and −4.3%. Both scalar implementations cost considerably more time. On the staged reference alone the largest saving was 0.92% of the total science payload. Retain both as experiments. All three benchmark suites passed.
+[Same setup as Paeth](https://github.com/jaredmales/xrif-benchmarks/blob/a4ef6756ebfa6b943865469de7584b74acfa68b0/experiments/spatial/fixed.csv). The 2×2 predictor reduced bytes versus PIXELL by 2.3%, 2.4% and 2.8% respectively. The 9×9 predictor changed bytes by +3.1%, −4.3% and −4.3%. Both scalar implementations cost considerably more time. On the staged reference alone the largest saving was 0.92% of the total science payload. Retain both as experiments. All three benchmark suites passed.
 
 ## Astronomy comparisons
 

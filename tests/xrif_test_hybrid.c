@@ -211,6 +211,71 @@ START_TEST( wire_layout )
 }
 END_TEST
 
+/// noisy_planes
+/**
+ * Check literal selection in xrif_compress() on a noisy plane. Preserve compression
+ * for substantial padding and for a plane whose last sample contains a long run.
+ * \ingroup xrif_test_hybrid
+ */
+START_TEST( noisy_planes )
+{
+    enum
+    {
+        stride = 320 * 1024
+    };
+    const unsigned frames = _i ? 63 : 255;
+    const unsigned width  = 8 * stride / ( frames + 1 );
+    xrif_t         id;
+    ck_assert_int_eq( xrif_new( &id ), 0 );
+    ck_assert_int_eq( xrif_set_size( id, width, 1, 1, frames, XRIF_TYPECODE_UINT16 ), 0 );
+    ck_assert_int_eq( xrif_configure( id, XRIF_DIFFERENCE_NONE, XRIF_REORDER_BITPACK, XRIF_COMPRESS_HYBRID ), 0 );
+    ck_assert_int_eq( xrif_allocate( id ), 0 );
+    ck_assert_uint_eq( xrif_min_reordered_size( id ), 16 * stride );
+    char *packed = xrif_reordered_buffer( id );
+    memset( packed, 0, 16 * stride );
+    uint32_t state = 7919;
+    for( size_t i = 0; i < stride - width / 8; ++i )
+    {
+        state     = 1664525u * state + 1013904223u;
+        packed[i] = (char)( state >> 24 );
+    }
+    memcpy( packed + 4 * stride, packed, stride - 32768 );
+    char *input = malloc( 16 * stride ), *reference = malloc( xrif_min_compressed_size( id ) );
+    ck_assert( input && reference );
+    memcpy( input, packed, 16 * stride );
+    size_t bytes = 0;
+    for( int workers = 1; workers <= 4; workers *= 2 )
+    {
+    #ifndef XRIF_NO_OMP
+        omp_set_num_threads( workers );
+    #endif
+        ck_assert_int_eq( xrif_set_omp_parallel( id, workers > 1 ), 0 );
+        ck_assert_int_eq( xrif_set_compress_direction( id, XRIF_DIRECTION_COMPRESS ), 0 );
+        ck_assert_int_eq( xrif_compress( id ), 0 );
+        char *payload = xrif_raw_buffer( id );
+        if( _i )
+            ck_assert_uint_lt( xrif_header_get( payload, 0, 8, 0 ), stride );
+        else
+            ck_assert_uint_eq( xrif_header_get( payload, 0, 8, 0 ), stride );
+        ck_assert_uint_lt( xrif_header_get( payload, 4 * 8, 8, 0 ), stride );
+        if( workers == 1 )
+        {
+            bytes = xrif_compressed_size( id );
+            memcpy( reference, payload, bytes );
+        }
+        ck_assert_uint_eq( xrif_compressed_size( id ), bytes );
+        ck_assert_int_eq( memcmp( payload, reference, bytes ), 0 );
+        memset( packed, 42, 16 * stride );
+        ck_assert_int_eq( xrif_set_compress_direction( id, XRIF_DIRECTION_DECOMPRESS ), 0 );
+        ck_assert_int_eq( xrif_decompress( id ), 0 );
+        ck_assert_int_eq( memcmp( packed, input, 16 * stride ), 0 );
+    }
+    free( reference );
+    free( input );
+    ck_assert_int_eq( xrif_delete( id ), 0 );
+}
+END_TEST
+
 /// malformed
 /**
  * Reject damaged directories and invalid zlib and Zstandard frames in xrif_decompress().
@@ -284,6 +349,7 @@ int main( void )
 #if XRIF_HAVE_ZLIB && XRIF_HAVE_ZSTD
     tcase_add_loop_test( tests, hybrid_roundtrip, 0, 5 );
     tcase_add_test( tests, wire_layout );
+    tcase_add_loop_test( tests, noisy_planes, 0, 2 );
     tcase_add_test( tests, malformed );
 #endif
     suite_add_tcase( suite, tests );

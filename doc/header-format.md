@@ -131,6 +131,8 @@ Compute the plane stride in bytes by subtracting the prefix length from the padd
 | 1–3 | Always literal |
 | 10–15 | One Zstandard frame, written with level −1 |
 
+The encoder may store a plane literally based on a sample of its bytes or after a compression attempt fails to shrink it. Decoders use only the stored length and plane index to select the decoding path.
+
 The 128-byte directory, prefix, 16 stored lengths and trailing padding must exactly account for the compressed size. The maximum payload is the padded BITPACK extent plus 128 bytes and must fit in PTRDIFF_MAX. Decoders validate lengths before decoding any plane, require one stride of output per plane and reject trailing stream bytes. Literal bytes have no checksum.
 
 ## Chunked Rice payload
@@ -141,7 +143,9 @@ Flatten the cube in sample order and split the N samples into C = ceil(N / 65536
 
 1. Read C unsigned 32-bit little-endian byte lengths at offset zero of the payload.
 2. Starting at byte 4 × C, read the C streams in order. Each length includes the stream's initial sample and final padding. There are no gaps or trailing bytes.
-3. Decode each stream using the 16-bit Rice algorithm described in `benchmarks/cfitsio/rice.md` with 32 samples per block. Each stream starts with its own big-endian 16-bit predictor, followed by the blocks in most-significant-bit order. The first difference is zero. Differences wrap modulo 65,536 for both sample types. The final byte has zero to seven low zero padding bits.
+3. Decode each 16-bit Rice stream in blocks of up to 32 samples. Each stream starts with its own big-endian 16-bit predictor, followed by the blocks in most-significant-bit order. The first difference is zero. Differences wrap modulo 65,536 for both sample types. The final byte has zero to seven low zero padding bits.
+
+The predictor initializes the stream without emitting a sample. Read a four-bit selector for each block. Selector 0 gives all zero differences without further bits. Selector 15 stores each folded difference as a 16-bit literal. Otherwise set `k = selector - 1`. For each difference count zeros up to and consume the next one bit to obtain the quotient `q`, then read `k` bits for the remainder. The folded value is `u = (q << k) + remainder`. An even value gives difference `u / 2` and an odd value gives `-(u + 1) / 2`. Add the difference to the predictor modulo 65,536, emit that sample and use it as the next predictor. The first zero difference counts toward the first block. Only the last block can contain fewer than 32 samples.
 
 A chunk of M samples occupies at least 2 + ceil(M / 64) bytes and at most 2 + 2 × M + ceil(M / 64) bytes. Validate every length and the total before decoding. The decoder rejects truncated codes, differences outside the 16-bit folded range, nonzero initial differences, nonzero padding and extra bytes. There is no checksum. Each chunk is an independent CFITSIO-compatible Rice stream. The enclosing XRIF payload includes the directory even for one chunk.
 

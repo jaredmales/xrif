@@ -16,22 +16,17 @@ enum
 {
     block_bytes = 256 * 1024,
     // An exhausted workspace triggers a retry with the ordinary encoder.
-    scratch_bytes = block_bytes + block_bytes / 8,
-    pair_limit    = 32760 * 102 / 100
+    scratch_bytes = block_bytes + block_bytes / 8
 };
 
-/// Estimate whether a block is better stored than run-length encoded.
-/** Sample 256 short spans. Among 4096 uniformly distributed bytes the expected
- * number of equal pairs is 4096 * 4095 / (2 * 256) = 32760. Allow 2% excess.
- * Also check for runs, since repeated strings can have a uniform histogram.
- */
-static int store_block( const Bytef *input, size_t bytes )
+int xrif_zlib_store_sample( const unsigned char *input, size_t bytes, unsigned excess_percent )
 {
     if( bytes < 8192 )
         return 0;
-    unsigned     counts[256] = { 0 };
-    unsigned     pairs       = 0;
-    const size_t step        = bytes / 256;
+    const unsigned pair_limit  = 32760 * ( 100 + excess_percent ) / 100;
+    unsigned       counts[256] = { 0 };
+    unsigned       pairs       = 0;
+    const size_t   step        = bytes / 256;
     for( unsigned i = 0; i < 256; ++i )
     {
         const Bytef *span = input + i * step + ( 37 * i ) % ( step - 15 );
@@ -101,7 +96,7 @@ size_t xrif_zlib_adaptive_encode( xrif_context handle, size_t bytes, unsigned ch
             const size_t offset = i * block_bytes;
             const Bytef *src    = input + offset;
             uInt         n      = bytes - offset < block_bytes ? (uInt)( bytes - offset ) : block_bytes;
-            int          store  = store_block( src, n );
+            int          store  = xrif_zlib_store_sample( src, n, 2 );
             size_t       size =
                 scratch ? deflate_block(
                               &streams[store], store ? 0 : handle->m_zlib_level, src, n, scratch, i + 1 == blocks )
